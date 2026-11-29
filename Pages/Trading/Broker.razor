@@ -15,15 +15,9 @@
 @using Microsoft.AspNetCore.WebUtilities
 
 <div class="ts-page broker-page">
-    <div class="ts-panel broker-hero">
-        <div class="broker-hero-text">
+    <header class="ts-panel broker-command-bar">
+        <div class="broker-command-title-row">
             <h1>@L["TradingNav_Broker"]</h1>
-            <p>@L["Trading_BrokerLead"]</p>
-        </div>
-        <div class="broker-header-actions">
-            <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="RefreshAllPrices" disabled="@_priceBusy">
-                @( _priceBusy ? L["Trading_RefreshingPrices"] : L["Trading_RefreshPrices"] )
-            </button>
             @if (_priceUpdatedAt is not null)
             {
                 <span class="broker-price-updated">@L["Trading_BrokerPriceUpdated", _priceUpdatedAt.Value.ToString("HH:mm:ss")]</span>
@@ -32,20 +26,36 @@
             {
                 <span class="broker-price-progress" role="status">@L["Trading_BrokerPriceProgress", _priceProgressDone, _priceProgressTotal]</span>
             }
+        </div>
+        <div class="broker-command-actions">
+            <button type="button"
+                    class="ts-btn @(_formOpen ? "ts-btn-outline" : "ts-btn-primary") ts-btn-sm"
+                    aria-expanded="@_formOpen"
+                    aria-controls="broker-add-drawer"
+                    @onclick="() => _formOpen = !_formOpen">
+                <i class="bi @(_formOpen ? "bi-x-lg" : "bi-plus-lg")" aria-hidden="true"></i>
+                <span>@L["Trading_BrokerFormTitle"]</span>
+            </button>
+            <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="RefreshAllPrices" disabled="@_priceBusy">
+                @( _priceBusy ? L["Trading_RefreshingPrices"] : L["Trading_RefreshPrices"] )
+            </button>
             <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ScanPortfolioMoneyFlow" disabled="@_moneyFlowBusy">
                 @( _moneyFlowBusy ? L["Trading_MF_Scanning"] : L["Trading_MF_ScanHoldings"] )
             </button>
-            <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ExportCsv">@L["Trading_BrokerExportCsv"]</button>
-            <label class="ts-btn ts-btn-outline ts-btn-sm broker-file-btn" for="broker-import-json">@L["Trading_BrokerImportJson"]</label>
-            <InputFile @key="_importInputKey"
-                       id="broker-import-json"
-                       class="broker-file-input"
-                       OnChange="ImportJson"
-                       accept=".json,application/json" />
-            <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ReloadFromServer" disabled="@_loading">@L["Trading_BrokerReloadFile"]</button>
-            <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ExportJson">@L["Trading_SaveJson"]</button>
+            <button type="button" class="ts-btn ts-btn-outline ts-btn-sm" aria-expanded="@_toolsOpen" aria-controls="broker-tools" @onclick="() => _toolsOpen = !_toolsOpen">@L["Trading_BrokerTools"]</button>
+            <div class="broker-command-group">
+                <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ExportCsv">@L["Trading_BrokerExportCsv"]</button>
+                <label class="ts-btn ts-btn-outline ts-btn-sm broker-file-btn" for="broker-import-json">@L["Trading_BrokerImportJson"]</label>
+                <InputFile @key="_importInputKey"
+                           id="broker-import-json"
+                           class="broker-file-input"
+                           OnChange="ImportJson"
+                           accept=".json,application/json" />
+                <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ReloadFromServer" disabled="@_loading">@L["Trading_BrokerReloadFile"]</button>
+                <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ExportJson">@L["Trading_SaveJson"]</button>
+            </div>
         </div>
-    </div>
+    </header>
 
     @if (_dirty)
     {
@@ -65,15 +75,14 @@
         </div>
     }
 
-    <div class="broker-header-actions">
-        <button type="button" class="ts-btn ts-btn-outline ts-btn-sm" aria-expanded="@_toolsOpen" aria-controls="broker-tools" @onclick="() => _toolsOpen = !_toolsOpen">@L["Trading_BrokerTools"]</button>
-    </div>
     @if (_toolsOpen)
     {
         <BrokerInsights OnPortfolioChanged="ReloadPortfolioSilent" />
     }
     <div class="broker-stack">
-        <section class="ts-panel broker-form-card">
+        @if (_formOpen)
+        {
+            <section id="broker-add-drawer" class="ts-panel broker-form-card broker-form-drawer">
             <div class="broker-form-card-head">
                 <span class="broker-form-icon" aria-hidden="true">+</span>
                 <div>
@@ -203,19 +212,22 @@
                     </button>
                 </section>
             </div>
-        </section>
+            </section>
+        }
 
-        <BrokerRecommendationBoard Portfolio="_portfolio"
-                                    OnBuy="PrefillBuyForm"
-                                    OnPlaceOrder="PlaceFromRecommendation"
-                                    OnSelect="SelectSymbol"
-                                    OnDrop="DropRecommendation"
-                                    OnReactivate="ReactivateRecommendation" />
+        <div class="broker-top-bento">
+            <BrokerRecommendationBoard Portfolio="_portfolio"
+                                        OnBuy="PrefillBuyForm"
+                                        OnPlaceOrder="PlaceFromRecommendation"
+                                        OnSelect="SelectSymbol"
+                                        OnDrop="DropRecommendation"
+                                        OnReactivate="ReactivateRecommendation" />
 
-        <BrokerAlertBoard Portfolio="_portfolio"
-                          Quotes="_quotes"
-                          OnSelect="SelectSymbol"
-                          OnQuickSell="OpenQuickSell" />
+            <BrokerAlertBoard Portfolio="_portfolio"
+                              Quotes="_quotes"
+                              OnSelect="SelectSymbol"
+                              OnQuickSell="OpenQuickSell" />
+        </div>
 
         <BrokerPnlSummaryPanel Portfolio="_portfolio" Quotes="_quotes" />
 
@@ -243,6 +255,7 @@
         @{
             var perf = BrokerPortfolioStatsCalculator.ComputePerformance(_portfolio);
         }
+        <div class="broker-analytics-grid">
         @if (perf.HasData)
         {
             <div class="broker-perf-panel ts-panel">
@@ -296,6 +309,7 @@
         }
 
         <BrokerCashFlowPanel Portfolio="_portfolio" />
+        </div>
 
         <BrokerAiExplain Portfolio="_portfolio" />
     </div>
@@ -308,24 +322,28 @@
 
     @if (Selected is not null)
     {
-        <div id="broker-detail-panel">
-            <BrokerPositionEditor @key="@(Selected.Id ?? $"{Selected.Symbol}_{(SelectedIsClosed ? "closed" : "open")}")"
-                                  Position="Selected"
-                                  CurrentPrice="@Quote(Selected.Symbol)"
-                                  OnSync="OnEditorSyncVoid"
-                                  OnSyncAsync="OnEditorSync"
-                                  OnLevelsChanged="RefreshPriceAlerts"
-                                  OnDeleted="DeleteSelected"
-                                  OnClosed="OnPositionClosed"
-                                  OnReopen="OnPositionReopened"
-                                  OnDeleteClosed="DeleteClosedSelected" />
-
-            <div class="ts-chart-wrap">
-                <iframe src="@($"https://stockchart.vietstock.vn/?stockcode={Selected.Symbol}")"
-                        width="100%" height="380" frameborder="0" loading="lazy"
-                        title="@L["Trading_BrokerChartTitle", Selected.Symbol]"></iframe>
+        <div id="broker-detail-panel" class="broker-detail-split">
+            <div class="broker-detail-editor-col">
+                <BrokerPositionEditor @key="@(Selected.Id ?? $"{Selected.Symbol}_{(SelectedIsClosed ? "closed" : "open")}")"
+                                      Position="Selected"
+                                      CurrentPrice="@Quote(Selected.Symbol)"
+                                      OnSync="OnEditorSyncVoid"
+                                      OnSyncAsync="OnEditorSync"
+                                      OnLevelsChanged="RefreshPriceAlerts"
+                                      OnDeleted="DeleteSelected"
+                                      OnClosed="OnPositionClosed"
+                                      OnReopen="OnPositionReopened"
+                                      OnDeleteClosed="DeleteClosedSelected" />
             </div>
-            <PriceAlertWidget Symbol="@Selected.Symbol" AssetType="stock" />
+
+            <aside class="broker-detail-chart-col">
+                <div class="ts-chart-wrap">
+                    <iframe src="@($"https://stockchart.vietstock.vn/?stockcode={Selected.Symbol}")"
+                            width="100%" height="420" frameborder="0" loading="lazy"
+                            title="@L["Trading_BrokerChartTitle", Selected.Symbol]"></iframe>
+                </div>
+                <PriceAlertWidget Symbol="@Selected.Symbol" AssetType="stock" />
+            </aside>
         </div>
     }
 </div>
@@ -371,6 +389,7 @@
     private bool _moneyFlowScanned;
     private bool _moneyFlowBusy;
     private bool _toolsOpen;
+    private bool _formOpen;
 
     private BrokerPosition? Selected
     {
@@ -409,6 +428,8 @@
         foreach (var p in _portfolio.Positions.Where(x => string.IsNullOrWhiteSpace(x.Sector)))
             p.Sector = await Sectors.FindSectorAsync(p.Symbol);
         _loading = false;
+        if (_portfolio.Positions.Count == 0 && (_portfolio.ClosedPositions?.Count ?? 0) == 0)
+            _formOpen = true;
         if (_portfolio.Positions.Count > 0)
             await RefreshPrices();
     }
@@ -799,6 +820,7 @@
         var pos = _portfolio.Positions.FirstOrDefault(p => p.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase));
         if (pos is null) return;
 
+        _formOpen = true;
         _newSymbol = pos.Symbol;
         if (pos.EntryLow is > 0)
             _newPrice = pos.EntryLow;
