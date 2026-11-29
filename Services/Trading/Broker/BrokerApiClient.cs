@@ -165,8 +165,54 @@ public sealed class BrokerApiClient : IBrokerApiClient
 
     // ── Position CRUD ──
 
-    public Task<(bool Ok, string? Error)> CreatePositionAsync(BrokerPosition pos, CancellationToken ct = default) =>
-        SendJsonAsync(HttpMethod.Post, "/api/positions", body: pos, ct: ct);
+    public async Task<(bool Ok, string? Error)> CreatePositionAsync(BrokerPosition pos, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(BaseUrl))
+            return (false, _L["Trading_BrokerApi_BaseUrlMissing"].Value);
+
+        try
+        {
+            using var request = await CreateAuthorizedRequestAsync(HttpMethod.Post, "/api/positions", ct);
+            if (request is null)
+                return (false, _L["Trading_BrokerApi_TokenMissing"].Value);
+
+            request.Content = JsonContent.Create(pos, options: BrokerJson.Options);
+
+            using var resp = await _http.SendAsync(request, ct);
+            if (await HandleUnauthorizedAsync(resp))
+                return (false, _L["Trading_BrokerApi_Unauthorized"].Value);
+
+            if (resp.IsSuccessStatusCode)
+            {
+                var json = await resp.Content.ReadAsStringAsync(ct);
+                if (!string.IsNullOrWhiteSpace(json))
+                {
+                    var created = JsonSerializer.Deserialize<BrokerPosition>(json, BrokerJson.Options);
+                    if (!string.IsNullOrWhiteSpace(created?.Id))
+                        pos.Id = created.Id;
+                }
+                return (true, null);
+            }
+
+            var respBody = await resp.Content.ReadAsStringAsync(ct);
+            return (false, $"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase} — {TruncateBody(respBody)}");
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "Broker POST /api/positions timed out");
+            return (false, _L["Trading_BrokerApi_Timeout", _http.Timeout.TotalSeconds, ex.Message].Value);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Broker POST /api/positions failed");
+            return (false, $"HttpRequestException: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Broker POST /api/positions failed");
+            return (false, $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
 
     public Task<(bool Ok, string? Error)> UpdatePositionAsync(string symbol, BrokerPosition pos, CancellationToken ct = default) =>
         SendJsonAsync(HttpMethod.Put, $"/api/positions/{Uri.EscapeDataString(symbol)}", body: pos, ct: ct);

@@ -23,6 +23,7 @@ public static class VnSettlementCalendar
             foreach (var sell in position.Sells.Where(s => s.Quantity is > 0 && s.Price > 0))
             {
                 var at = VnMarketRules.SettledAt(sell.SoldAt);
+                if (at < now.Date) continue;
                 var gross = BrokerMoney.PositionValueVnd(sell.Price, sell.Quantity!.Value);
                 var fee = sell.Fee ?? decimal.Round(gross * VnMarketRules.FeeRate, 0);
                 var tax = sell.Tax ?? decimal.Round(gross * VnMarketRules.SellTaxRate, 0);
@@ -31,6 +32,7 @@ public static class VnSettlementCalendar
             }
             foreach (var dividend in position.Dividends.Where(d => d.PayDate is not null && d.TotalAmount != 0))
             {
+                if (dividend.PayDate!.Value.Date < now.Date) continue;
                 rows.Add(new SettlementRow(dividend.PayDate!.Value, position.Symbol, "Cổ tức", dividend.TotalAmount, dividend.Note ?? ""));
             }
         }

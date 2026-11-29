@@ -38,6 +38,7 @@ public class BrokerPortfolio
 
 public class BrokerPosition
 {
+    public string? Id { get; set; }
     public string Symbol { get; set; } = "";
     public string Sector { get; set; } = "";
     public BrokerPositionStatus Status { get; set; } = BrokerPositionStatus.ChuaQuyet;
@@ -119,6 +120,18 @@ public class BrokerPosition
     }
 
     [JsonIgnore]
+    public decimal? RemainingCostBasis
+    {
+        get
+        {
+            var rem = RemainingQuantity;
+            var avg = AvgBuy;
+            if (rem is null or <= 0 || avg is null or <= 0) return null;
+            return BrokerMoney.PositionValueVnd(avg.Value, rem.Value);
+        }
+    }
+
+    [JsonIgnore]
     public bool HasPartialQtyLots
     {
         get
@@ -196,6 +209,47 @@ public class BrokerPosition
 
             return realized;
         }
+    }
+
+    /// <summary>Realized P&L (VND) broken down per sell order using FIFO matching.</summary>
+    public Dictionary<string, decimal> ComputePerSellRealized()
+    {
+        var result = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        if (Sells.Count == 0) return result;
+        var lots = Buys.Where(b => b.Price > 0 && b.Quantity is > 0)
+                      .OrderBy(b => b.BoughtAt)
+                      .ThenBy(b => b.Id)
+                      .Select(b => (Price: b.Price, Qty: b.Quantity!.Value))
+                      .ToList();
+        if (lots.Count == 0) return result;
+
+        var lotIdx = 0;
+        var lotRemaining = lots[0].Qty;
+
+        foreach (var sell in Sells.Where(s => s.Quantity is > 0 && s.Price > 0)
+                                   .OrderBy(s => s.SoldAt)
+                                   .ThenBy(s => s.Id))
+        {
+            var toMatch = sell.Quantity!.Value;
+            decimal sellRealized = 0m;
+            while (toMatch > 0 && lotIdx < lots.Count)
+            {
+                var take = Math.Min(toMatch, lotRemaining);
+                sellRealized += BrokerMoney.PositionValueVnd(sell.Price - lots[lotIdx].Price, take);
+                lotRemaining -= take;
+                toMatch -= take;
+                if (lotRemaining <= 0)
+                {
+                    lotIdx++;
+                    if (lotIdx < lots.Count) lotRemaining = lots[lotIdx].Qty;
+                }
+            }
+            sellRealized -= sell.Fee ?? 0m;
+            sellRealized -= sell.Tax ?? 0m;
+            result[sell.Id] = sellRealized;
+        }
+
+        return result;
     }
 
     [JsonIgnore]
@@ -505,8 +559,8 @@ public static class BrokerPortfolioStatsCalculator
         {
             if (p.IsClosed) continue;
 
-            var cost = p.CostBasis;
-            var qty = p.TotalQuantity;
+            var cost = p.RemainingCostBasis;
+            var qty = p.RemainingQuantity;
             if (qty is null or 0 || cost is null or 0)
             {
                 missingQty++;
@@ -562,24 +616,26 @@ public static class BrokerPortfolioStatsCalculator
         var closed = portfolio.ClosedPositions ?? [];
         var openWithSells = (portfolio.Positions ?? []).Where(p => p.Sells.Count > 0);
 
-        var allSells = closed.SelectMany(p => p.Sells, (p, s) => (Position: p, Sell: s))
-            .Concat(openWithSells.SelectMany(p => p.Sells, (p, s) => (Position: p, Sell: s)))
-            .Where(x => x.Sell.Quantity is > 0 && x.Sell.Price > 0)
+        var allPositions = closed.Concat(openWithSells).ToList();
+        var perSellPnl = allPositions
+            .SelectMany(p =>
+            {
+                var map = p.ComputePerSellRealized();
+                return p.Sells
+                    .Where(s => s.Quantity is > 0 && s.Price > 0)
+                    .Select(s => (Position: p, Sell: s, Pnl: map.TryGetValue(s.Id, out var v) ? v : 0m));
+            })
             .ToList();
 
-        if (allSells.Count == 0)
+        if (perSellPnl.Count == 0)
             return new BrokerPerformanceReport();
 
-        var byMonth = allSells
+        var byMonth = perSellPnl
             .GroupBy(x => new { x.Sell.SoldAt.Year, x.Sell.SoldAt.Month })
             .OrderByDescending(g => g.Key.Year * 100 + g.Key.Month)
             .Select(g =>
             {
-                var trades = g.Select(x =>
-                {
-                    var pnl = x.Position.RealizedPnl ?? 0m;
-                    return (Symbol: x.Position.Symbol, Pnl: pnl);
-                }).ToList();
+                var trades = g.Select(x => (Symbol: x.Position.Symbol, Pnl: x.Pnl)).ToList();
                 var wins = trades.Where(t => t.Pnl > 0).ToList();
                 var losses = trades.Where(t => t.Pnl < 0).ToList();
                 return new BrokerPerformanceMonth
@@ -649,6 +705,7 @@ public sealed class BrokerPnlEntry
     public string Sector { get; init; } = "";
     public decimal? CurrentPrice { get; init; }
     public decimal? AvgBuy { get; init; }
+    public decimal CostBasisVnd { get; init; }
     public decimal? PnlPct { get; init; }
     public decimal PnlAmount { get; init; }
     public decimal? RealizedPnl { get; init; }
@@ -715,6 +772,7 @@ public static class BrokerPnlSummaryCalculator
                 Sector = p.Sector ?? "",
                 CurrentPrice = current,
                 AvgBuy = p.AvgBuy,
+                CostBasisVnd = p.CostBasis ?? 0m,
                 PnlPct = p.PnlPct(current),
                 PnlAmount = pnlAmount + realized,
                 RealizedPnl = realized,
@@ -733,6 +791,7 @@ public static class BrokerPnlSummaryCalculator
                 Sector = p.Sector ?? "",
                 CurrentPrice = null,
                 AvgBuy = p.AvgBuy,
+                CostBasisVnd = p.CostBasis ?? 0m,
                 PnlPct = p.RealizedPnlPct,
                 PnlAmount = realized,
                 RealizedPnl = realized,
@@ -759,7 +818,7 @@ public static class BrokerPnlSummaryCalculator
             .Select(g =>
             {
                 var totalPnl = g.Sum(e => e.PnlAmount);
-                var totalCost = g.Sum(e => e.AvgBuy is > 0 ? e.AvgBuy.Value : 0m);
+                var totalCost = g.Sum(e => e.CostBasisVnd);
                 return new BrokerSectorPnl
                 {
                     Sector = g.Key,

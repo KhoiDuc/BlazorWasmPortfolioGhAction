@@ -327,7 +327,7 @@
                             var current = Quote(p.Symbol);
                             var pnl = p.PnlPct(current);
                             var pnlAmt = p.PnlAmount(current);
-                            var selected = p.Symbol.Equals(SelectedSymbol, StringComparison.OrdinalIgnoreCase);
+                            var selected = !SelectedIsClosed && p.Symbol.Equals(SelectedSymbol, StringComparison.OrdinalIgnoreCase);
                             var hitSl = !p.IsClosed && p.StopLoss is > 0 && current is > 0 && current <= p.StopLoss.Value;
                             var hitTp = !p.IsClosed && p.TargetPrice is > 0 && current is > 0 && current >= p.TargetPrice.Value;
                             var rowClass = new List<string>();
@@ -455,68 +455,70 @@
         }
 
         <p class="broker-table-foot">@L["Trading_BrokerWatchlist_Foot"]</p>
+    }
 
-        @if ((Portfolio.ClosedPositions?.Count ?? 0) > 0)
-        {
-            <div class="broker-sold-panel ts-panel">
-                <div class="broker-sold-panel-head">
-                    <div class="broker-sold-panel-title">
-                        <h2 class="ts-panel-title">@L["Trading_BrokerClosedPanelTitle"]</h2>
-                        <span class="broker-sold-panel-count">@L["Trading_BrokerWatchlist_ClosedCount", Portfolio.ClosedPositions!.Count]</span>
-                    </div>
-                    <div class="broker-sold-panel-realized @(_closedRealized >= 0 ? "ts-positive" : "ts-negative")">
-                        <span class="broker-sold-panel-realized-label">@L["Trading_BrokerWatchlist_ClosedRealized"]</span>
-                        <span class="broker-sold-panel-realized-value">@BrokerFormat.Vnd(_closedRealized)</span>
-                    </div>
+    @if ((Portfolio.ClosedPositions?.Count ?? 0) > 0)
+    {
+        <div class="broker-sold-panel ts-panel">
+            <div class="broker-sold-panel-head">
+                <div class="broker-sold-panel-title">
+                    <h2 class="ts-panel-title">@L["Trading_BrokerClosedPanelTitle"]</h2>
+                    <span class="broker-sold-panel-count">@L["Trading_BrokerWatchlist_ClosedCount", Portfolio.ClosedPositions!.Count]</span>
                 </div>
-
-                <div id="broker-closed-table" class="broker-table-scroll broker-closed-table">
-                    <table class="ts-table broker-table">
-                        <thead>
-                            <tr>
-                                <th><span class="broker-dt-th-inner">@L["Trading_Tcbs_Symbol"]</span></th>
-                                <th><span class="broker-dt-th-inner">@L["Trading_BrokerColSector"]</span></th>
-                                <th><span class="broker-dt-th-inner">@L["Trading_BrokerWatchlist_BuyCount"]</span></th>
-                                <th><span class="broker-dt-th-inner">@L["Trading_BrokerWatchlist_SellCount"]</span></th>
-                                <th><span class="broker-dt-th-inner">@L["Trading_BrokerDetail_SellQty"]</span></th>
-                                <th><span class="broker-dt-th-inner">@L["Trading_BrokerWatchlist_Avg"]</span></th>
-                                <th><span class="broker-dt-th-inner">@L["Trading_BrokerWatchlist_ClosedDate"]</span></th>
-                                <th><span class="broker-dt-th-inner">@L["Trading_BrokerRealized"]</span></th>
-                                <th><span class="broker-dt-th-inner">%</span></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var p in Portfolio.ClosedPositions!
-                                                            .OrderByDescending(x => x.ClosedAt ?? DateTime.MinValue)
-                                                            .ThenBy(x => x.Symbol, StringComparer.OrdinalIgnoreCase))
-                            {
-                                var selected = p.Symbol.Equals(SelectedSymbol, StringComparison.OrdinalIgnoreCase);
-                                <tr class="@(selected ? "selected" : "")"
-                                    role="button"
-                                    tabindex="0"
-                                    @onclick="() => OnSelectClosed.InvokeAsync(p.Symbol)"
-                                    @onkeydown='(e) => OnRowKeydownClosed(e, p.Symbol)'>
-                                    <td><span class="broker-symbol">@p.Symbol</span></td>
-                                    <td class="broker-sector">@DisplaySector(p.Sector)</td>
-                                    <td>@p.Buys.Count</td>
-                                    <td>@p.Sells.Count</td>
-                                    <td class="broker-num">@BrokerFormat.Quantity(p.SoldQuantity)</td>
-                                    <td class="broker-num">@(p.AvgBuy?.ToString("N2") ?? "—")</td>
-                                    <td class="broker-num">@(p.ClosedAt?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                    <td class="broker-num @(p.RealizedPnl is > 0 ? "ts-positive" : p.RealizedPnl is < 0 ? "ts-negative" : "")">
-                                        @BrokerFormat.Vnd(p.RealizedPnl)
-                                    </td>
-                                    <td class="broker-num @(p.RealizedPnlPct is > 0 ? "ts-positive" : p.RealizedPnlPct is < 0 ? "ts-negative" : "")">
-                                        @BrokerFormat.Pct(p.RealizedPnlPct)
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+                <div class="broker-sold-panel-realized @(_closedRealized >= 0 ? "ts-positive" : "ts-negative")">
+                    <span class="broker-sold-panel-realized-label">@L["Trading_BrokerWatchlist_ClosedRealized"]</span>
+                    <span class="broker-sold-panel-realized-value">@BrokerFormat.Vnd(_closedRealized)</span>
                 </div>
-                <p class="broker-sold-panel-foot">Bấm dòng để xem chi tiết vị thế đã đóng (chỉ đọc). Mua lại cùng mã sẽ tạo position mới trong danh mục khuyến nghị.</p>
             </div>
-        }
+
+            <div id="broker-closed-table" class="broker-table-scroll broker-closed-table">
+                <table class="ts-table broker-table">
+                    <thead>
+                        <tr>
+                            <th><span class="broker-dt-th-inner">@L["Trading_Tcbs_Symbol"]</span></th>
+                            <th><span class="broker-dt-th-inner">@L["Trading_BrokerColSector"]</span></th>
+                            <th><span class="broker-dt-th-inner">@L["Trading_BrokerWatchlist_BuyCount"]</span></th>
+                            <th><span class="broker-dt-th-inner">@L["Trading_BrokerWatchlist_SellCount"]</span></th>
+                            <th><span class="broker-dt-th-inner">@L["Trading_BrokerDetail_SellQty"]</span></th>
+                            <th><span class="broker-dt-th-inner">@L["Trading_BrokerWatchlist_Avg"]</span></th>
+                            <th><span class="broker-dt-th-inner">@L["Trading_BrokerWatchlist_ClosedDate"]</span></th>
+                            <th><span class="broker-dt-th-inner">@L["Trading_BrokerRealized"]</span></th>
+                            <th><span class="broker-dt-th-inner">%</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Portfolio.ClosedPositions!
+                                                        .OrderByDescending(x => x.ClosedAt ?? DateTime.MinValue)
+                                                        .ThenBy(x => x.Symbol, StringComparer.OrdinalIgnoreCase))
+                        {
+                            var selected = SelectedIsClosed && (!string.IsNullOrEmpty(SelectedId) && !string.IsNullOrEmpty(p.Id)
+                                ? p.Id == SelectedId
+                                : p.Symbol.Equals(SelectedSymbol, StringComparison.OrdinalIgnoreCase));
+                            <tr class="@(selected ? "selected" : "")"
+                                role="button"
+                                tabindex="0"
+                                @onclick="() => OnSelectClosed.InvokeAsync(p)"
+                                @onkeydown='(e) => OnRowKeydownClosed(e, p)'>
+                                <td><span class="broker-symbol">@p.Symbol</span></td>
+                                <td class="broker-sector">@DisplaySector(p.Sector)</td>
+                                <td>@p.Buys.Count</td>
+                                <td>@p.Sells.Count</td>
+                                <td class="broker-num">@BrokerFormat.Quantity(p.SoldQuantity)</td>
+                                <td class="broker-num">@(p.AvgBuy?.ToString("N2") ?? "—")</td>
+                                <td class="broker-num">@(p.ClosedAt?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td class="broker-num @(p.RealizedPnl is > 0 ? "ts-positive" : p.RealizedPnl is < 0 ? "ts-negative" : "")">
+                                    @BrokerFormat.Vnd(p.RealizedPnl)
+                                </td>
+                                <td class="broker-num @(p.RealizedPnlPct is > 0 ? "ts-positive" : p.RealizedPnlPct is < 0 ? "ts-negative" : "")">
+                                    @BrokerFormat.Pct(p.RealizedPnlPct)
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="broker-sold-panel-foot">Bấm dòng để xem chi tiết vị thế đã đóng (chỉ đọc). Mua lại cùng mã sẽ tạo position mới trong danh mục khuyến nghị.</p>
+        </div>
     }
 </div>
 
@@ -560,11 +562,13 @@
     [Parameter] public BrokerPortfolio Portfolio { get; set; } = new();
     [Parameter] public Dictionary<string, decimal> Quotes { get; set; } = new();
     [Parameter] public string? SelectedSymbol { get; set; }
+    [Parameter] public string? SelectedId { get; set; }
+    [Parameter] public bool SelectedIsClosed { get; set; }
     [Parameter] public bool PriceBusy { get; set; }
     [Parameter] public IReadOnlyDictionary<string, MoneyFlowSnapshot>? MoneyFlowBySymbol { get; set; }
     [Parameter] public bool MoneyFlowScanned { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
-    [Parameter] public EventCallback<string> OnSelectClosed { get; set; }
+    [Parameter] public EventCallback<BrokerPosition> OnSelectClosed { get; set; }
     [Parameter] public EventCallback<string> OnQuickSell { get; set; }
 
     private string _search = "";
@@ -751,10 +755,10 @@
             _ = OnSelect.InvokeAsync(symbol);
     }
 
-    private void OnRowKeydownClosed(KeyboardEventArgs e, string symbol)
+    private void OnRowKeydownClosed(KeyboardEventArgs e, BrokerPosition position)
     {
         if (e.Key is "Enter" or " ")
-            _ = OnSelectClosed.InvokeAsync(symbol);
+            _ = OnSelectClosed.InvokeAsync(position);
     }
 
 

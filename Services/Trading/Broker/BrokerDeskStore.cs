@@ -256,7 +256,7 @@ public sealed class BrokerDeskStore : IBrokerDeskStore
                 Csv(p.StopLoss?.ToString("0.##", CultureInfo.InvariantCulture)),
                 Csv(p.TargetPrice?.ToString("0.##", CultureInfo.InvariantCulture)),
                 Csv(p.WeightPct?.ToString("0.##", CultureInfo.InvariantCulture)),
-                Csv(BrokerStatusLabels.Vi(p.Status)),
+                Csv(_L[BrokerStatusLabels.Vi(p.Status)].Value),
                 Csv(p.RealizedPnl?.ToString("N0", CultureInfo.InvariantCulture)),
                 Csv(p.TotalDividends?.ToString("N0", CultureInfo.InvariantCulture)),
                 Csv(note)));

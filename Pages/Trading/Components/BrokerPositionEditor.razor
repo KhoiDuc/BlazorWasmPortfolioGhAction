@@ -40,7 +40,10 @@
                 <button class="ts-btn ts-btn-outline ts-btn-sm" type="button" @onclick="Reopen" aria-label="@L["Trading_BrokerDetail_ReopenAria"].Value">@L["Trading_BrokerReopen"]</button>
                 <button class="ts-btn ts-btn-outline ts-btn-sm broker-btn-danger" type="button" @onclick="DeleteClosed" aria-label="@L["Trading_BrokerDetail_DeleteClosedAria"].Value">@L["Trading_BrokerDeleteClosed"]</button>
             }
-            <button class="ts-btn ts-btn-outline ts-btn-sm" type="button" @onclick="Delete">@L["Trading_BrokerDeleteSymbol"]</button>
+            else
+            {
+                <button class="ts-btn ts-btn-outline ts-btn-sm" type="button" @onclick="Delete">@L["Trading_BrokerDeleteSymbol"]</button>
+            }
             @if (_dirty)
             {
                 <button class="ts-btn ts-btn-primary ts-btn-sm" type="button" disabled="@_saving" @onclick="SaveAll">
@@ -210,6 +213,7 @@
                     <div class="broker-lot-fields">
                         <div class="broker-field">
                             <label class="broker-field-label">@L["Trading_BrokerDetail_LotDate"]</label>
+                            <input class="ts-input" type="date" @bind="lot.Lot.BoughtAt" @bind:format="yyyy-MM-dd" @bind:after="() => ValidateLot(lot.Lot)" />
                         </div>
                         <div class="broker-field">
                             <label class="broker-field-label">@L["Trading_BrokerDetail_LotBuyPrice"]</label>
@@ -567,6 +571,7 @@
     [Parameter, EditorRequired] public BrokerPosition Position { get; set; } = new();
     [Parameter] public decimal? CurrentPrice { get; set; }
     [Parameter] public EventCallback<BrokerSyncAction> OnSync { get; set; }
+    [Parameter] public Func<BrokerSyncAction, Task<bool>>? OnSyncAsync { get; set; }
     [Parameter] public EventCallback OnLevelsChanged { get; set; }
     [Parameter] public EventCallback OnDeleted { get; set; }
     [Parameter] public EventCallback OnClosed { get; set; }
@@ -968,13 +973,22 @@
         try
         {
             // 1 API call — PUT full position, server syncs all nested in 1 transaction
-            await OnSync.InvokeAsync(new PositionSyncAction("update", Position));
-            _dirty = false;
+            var action = new PositionSyncAction("update", Position);
+            var ok = OnSyncAsync is not null
+                ? await OnSyncAsync(action)
+                : await InvokeSyncFallbackAsync(action);
+            if (ok) _dirty = false;
         }
         finally
         {
             _saving = false;
         }
+    }
+
+    private async Task<bool> InvokeSyncFallbackAsync(BrokerSyncAction action)
+    {
+        await OnSync.InvokeAsync(action);
+        return true;
     }
 
     private async Task Explain(BrokerNote note)
