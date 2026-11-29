@@ -43,17 +43,24 @@
                 @( _moneyFlowBusy ? L["Trading_MF_Scanning"] : L["Trading_MF_ScanHoldings"] )
             </button>
             <button type="button" class="ts-btn ts-btn-outline ts-btn-sm" aria-expanded="@_toolsOpen" aria-controls="broker-tools" @onclick="() => _toolsOpen = !_toolsOpen">@L["Trading_BrokerTools"]</button>
-            <div class="broker-command-group">
-                <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ExportCsv">@L["Trading_BrokerExportCsv"]</button>
-                <label class="ts-btn ts-btn-outline ts-btn-sm broker-file-btn" for="broker-import-json">@L["Trading_BrokerImportJson"]</label>
-                <InputFile @key="_importInputKey"
-                           id="broker-import-json"
-                           class="broker-file-input"
-                           OnChange="ImportJson"
-                           accept=".json,application/json" />
-                <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ReloadFromServer" disabled="@_loading">@L["Trading_BrokerReloadFile"]</button>
-                <button class="ts-btn ts-btn-outline ts-btn-sm" @onclick="ExportJson">@L["Trading_SaveJson"]</button>
-            </div>
+            <details class="broker-data-menu">
+                <summary class="ts-btn ts-btn-outline ts-btn-sm">
+                    <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                    <span>CSV / JSON</span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                </summary>
+                <div class="broker-data-menu-pop">
+                    <button type="button" class="broker-data-menu-item" @onclick="ExportCsv">@L["Trading_BrokerExportCsv"]</button>
+                    <label class="broker-data-menu-item broker-file-btn" for="broker-import-json">@L["Trading_BrokerImportJson"]</label>
+                    <button type="button" class="broker-data-menu-item" @onclick="ReloadFromServer" disabled="@_loading">@L["Trading_BrokerReloadFile"]</button>
+                    <button type="button" class="broker-data-menu-item" @onclick="ExportJson">@L["Trading_SaveJson"]</button>
+                </div>
+            </details>
+            <InputFile @key="_importInputKey"
+                       id="broker-import-json"
+                       class="broker-file-input"
+                       OnChange="ImportJson"
+                       accept=".json,application/json" />
         </div>
     </header>
 
@@ -215,19 +222,10 @@
             </section>
         }
 
-        <div class="broker-top-bento">
-            <BrokerRecommendationBoard Portfolio="_portfolio"
-                                        OnBuy="PrefillBuyForm"
-                                        OnPlaceOrder="PlaceFromRecommendation"
-                                        OnSelect="SelectSymbol"
-                                        OnDrop="DropRecommendation"
-                                        OnReactivate="ReactivateRecommendation" />
-
-            <BrokerAlertBoard Portfolio="_portfolio"
-                              Quotes="_quotes"
-                              OnSelect="SelectSymbol"
-                              OnQuickSell="OpenQuickSell" />
-        </div>
+        <BrokerAlertBoard Portfolio="_portfolio"
+                          Quotes="_quotes"
+                          OnSelect="SelectSymbol"
+                          OnQuickSell="OpenQuickSell" />
 
         <BrokerPnlSummaryPanel Portfolio="_portfolio" Quotes="_quotes" />
 
@@ -251,6 +249,40 @@
                                   OnSelectClosed="SelectClosed"
                                   OnQuickSell="OpenQuickSell" />
         }
+
+        @if (Selected is not null)
+        {
+            <div id="broker-detail-panel" class="broker-detail-split">
+                <div class="broker-detail-editor-col">
+                    <BrokerPositionEditor @key="@(Selected.Id ?? $"{Selected.Symbol}_{(SelectedIsClosed ? "closed" : "open")}")"
+                                          Position="Selected"
+                                          CurrentPrice="@Quote(Selected.Symbol)"
+                                          OnSync="OnEditorSyncVoid"
+                                          OnSyncAsync="OnEditorSync"
+                                          OnLevelsChanged="RefreshPriceAlerts"
+                                          OnDeleted="DeleteSelected"
+                                          OnClosed="OnPositionClosed"
+                                          OnReopen="OnPositionReopened"
+                                          OnDeleteClosed="DeleteClosedSelected" />
+                </div>
+
+                <aside class="broker-detail-chart-col">
+                    <div class="ts-chart-wrap">
+                        <iframe src="@($"https://stockchart.vietstock.vn/?stockcode={Selected.Symbol}")"
+                                width="100%" height="420" frameborder="0" loading="lazy"
+                                title="@L["Trading_BrokerChartTitle", Selected.Symbol]"></iframe>
+                    </div>
+                    <PriceAlertWidget Symbol="@Selected.Symbol" AssetType="stock" />
+                </aside>
+            </div>
+        }
+
+        <BrokerRecommendationBoard Portfolio="_portfolio"
+                                    OnBuy="PrefillBuyForm"
+                                    OnPlaceOrder="PlaceFromRecommendation"
+                                    OnSelect="SelectSymbol"
+                                    OnDrop="DropRecommendation"
+                                    OnReactivate="ReactivateRecommendation" />
 
         @{
             var perf = BrokerPortfolioStatsCalculator.ComputePerformance(_portfolio);
@@ -319,33 +351,6 @@
                           CurrentPrice="@(_quickSellPosition is not null ? Quote(_quickSellPosition.Symbol) : null)"
                           OnSubmitSell="SubmitQuickSell"
                           OnPlaceOrder="PlaceFromQuickSell" />
-
-    @if (Selected is not null)
-    {
-        <div id="broker-detail-panel" class="broker-detail-split">
-            <div class="broker-detail-editor-col">
-                <BrokerPositionEditor @key="@(Selected.Id ?? $"{Selected.Symbol}_{(SelectedIsClosed ? "closed" : "open")}")"
-                                      Position="Selected"
-                                      CurrentPrice="@Quote(Selected.Symbol)"
-                                      OnSync="OnEditorSyncVoid"
-                                      OnSyncAsync="OnEditorSync"
-                                      OnLevelsChanged="RefreshPriceAlerts"
-                                      OnDeleted="DeleteSelected"
-                                      OnClosed="OnPositionClosed"
-                                      OnReopen="OnPositionReopened"
-                                      OnDeleteClosed="DeleteClosedSelected" />
-            </div>
-
-            <aside class="broker-detail-chart-col">
-                <div class="ts-chart-wrap">
-                    <iframe src="@($"https://stockchart.vietstock.vn/?stockcode={Selected.Symbol}")"
-                            width="100%" height="420" frameborder="0" loading="lazy"
-                            title="@L["Trading_BrokerChartTitle", Selected.Symbol]"></iframe>
-                </div>
-                <PriceAlertWidget Symbol="@Selected.Symbol" AssetType="stock" />
-            </aside>
-        </div>
-    }
 </div>
 
 @code {
