@@ -20680,6 +20680,413 @@
           "content": ""
         }
       ]
+    },
+    {
+      "id": "iframe-security-series",
+      "category": "backend",
+      "title": "iframe Security Masterclass: Cross-Origin Embedding, postMessage, Domain Whitelist & CSP",
+      "titleVi": "Chuyên Đề Bảo Mật iframe: Nhúng Cross-Origin, postMessage, Whitelist Domain & Cấu Hình CSP",
+      "icon": "bi-window-stack",
+      "color": "#dc2626",
+      "badge": "5 Bài Viết",
+      "description": "Tất tần tật bảo mật iframe: Same-Origin Policy, sandbox attribute, nhúng cross-origin an toàn, postMessage API với targetOrigin whitelist, cấu hình Content-Security-Policy (frame-ancestors, frame-src, child-src) và phòng thủ clickjacking.",
+      "descriptionVi": "Tất tần tật bảo mật iframe: Same-Origin Policy, sandbox attribute, nhúng cross-origin an toàn, postMessage API với targetOrigin whitelist, cấu hình Content-Security-Policy (frame-ancestors, frame-src, child-src) và phòng thủ clickjacking.",
+      "articles": [
+        {
+          "id": "iframe-bai-1-same-origin-policy-va-sandbox",
+          "seriesId": "iframe-security-series",
+          "lessonNumber": "Bài 1",
+          "level": "Beginner",
+          "levelVi": "Cơ bản",
+          "levelOrder": 1,
+          "title": "Same-Origin Policy & iframe Sandbox: Nền Tảng Bảo Mật Trình Duyệt",
+          "titleVi": "Same-Origin Policy & iframe Sandbox: Nền Tảng Bảo Mật Trình Duyệt",
+          "readingTime": "14 phút đọc",
+          "publishedDate": "05/11/2026",
+          "summary": "Hiểu bản chất Same-Origin Policy (SOP) — quy tắc tối cao của trình duyệt cô lập tài liệu theo protocol + domain + port. Phân biệt iframe cùng origin vs cross-origin, các hạn chế truy cập DOM/cookie/localStorage, và sandbox attribute để khóa quyền iframe.",
+          "summaryVi": "Hiểu bản chất Same-Origin Policy (SOP) — quy tắc tối cao của trình duyệt cô lập tài liệu theo protocol + domain + port. Phân biệt iframe cùng origin vs cross-origin, các hạn chế truy cập DOM/cookie/localStorage, và sandbox attribute để khóa quyền iframe.",
+          "tags": [
+            "iframe",
+            "same-origin-policy",
+            "sandbox",
+            "browser-security",
+            "cross-origin"
+          ],
+          "sections": [
+            {
+              "heading": "1. Same-Origin Policy: Quy Tắc Tối Cao Của Trình Duyệt",
+              "headingVi": "1. Same-Origin Policy: Quy Tắc Tối Cao Của Trình Duyệt",
+              "paragraphs": [
+                "**Same-Origin Policy (SOP)** là quy tắc bảo mật nền tảng được mọi trình duyệt áp dụng từ những năm 1995. SOP quy định: hai tài liệu chỉ được tự do truy cập DOM, cookie, localStorage, XMLHttpRequest của nhau khi **cùng Origin**. Origin = Protocol + Domain + Port. Khác bất kỳ thành phần nào = Cross-Origin = bị chặn.",
+                "Ví dụ: `https://shop.example.com:443` và `https://api.example.com:443` là **cross-origin** (khác domain phụ). Trang `shop` nhúng iframe `api` thì JavaScript trong trang `shop` **KHÔNG** thể đọc `iframe.contentWindow.document` — trình duyệt ném lỗi `Blocked a frame with origin from accessing a cross-origin frame`.",
+                "SOP ngăn chặn: trang độc hại `evil.com` nhúng iframe `bank.com` (người dùng đã login) rồi đọc số dư tài khoản, cookie session, hoặc tự động submit form chuyển tiền. Đây là phòng tuyến đầu tiên chống Cross-Site Information Leak.",
+                "Tuy nhiên SOP không cấm **nhúng** iframe cross-origin — bạn vẫn có thể hiển thị trang khác trong iframe. SOP chỉ chặn **truy cập DOM/đọc dữ liệu** từ trang cha sang iframe con và ngược lại. Để giao tiếp an toàn giữa hai iframe cross-origin, ta dùng `postMessage` API (Bài 3)."
+              ],
+              "paragraphsVi": [
+                "**Same-Origin Policy (SOP)** là quy tắc bảo mật nền tảng được mọi trình duyệt áp dụng từ những năm 1995. SOP quy định: hai tài liệu chỉ được tự do truy cập DOM, cookie, localStorage, XMLHttpRequest của nhau khi **cùng Origin**. Origin = Protocol + Domain + Port. Khác bất kỳ thành phần nào = Cross-Origin = bị chặn.",
+                "Ví dụ: `https://shop.example.com:443` và `https://api.example.com:443` là **cross-origin** (khác domain phụ). Trang `shop` nhúng iframe `api` thì JavaScript trong trang `shop` **KHÔNG** thể đọc `iframe.contentWindow.document` — trình duyệt ném lỗi `Blocked a frame with origin from accessing a cross-origin frame`.",
+                "SOP ngăn chặn: trang độc hại `evil.com` nhúng iframe `bank.com` (người dùng đã login) rồi đọc số dư tài khoản, cookie session, hoặc tự động submit form chuyển tiền. Đây là phòng tuyến đầu tiên chống Cross-Site Information Leak.",
+                "Tuy nhiên SOP không cấm **nhúng** iframe cross-origin — bạn vẫn có thể hiển thị trang khác trong iframe. SOP chỉ chặn **truy cập DOM/đọc dữ liệu** từ trang cha sang iframe con và ngược lại. Để giao tiếp an toàn giữa hai iframe cross-origin, ta dùng `postMessage` API (Bài 3)."
+              ],
+              "codeTitle": "Bảng Same-Origin vs Cross-Origin — Truy cập gì bị chặn?",
+              "codeLanguage": "text",
+              "codeContent": "┌──────────────────────────────┬──────────────┬──────────────┬──────────────┐\n│ Cặp Origin                   │ Same-Origin? │ Đọc DOM?     │ Gửi request? │\n├──────────────────────────────┼──────────────┼──────────────┼──────────────┤\n│ https://a.com  vs  https://a.com  │   ✓ Cùng    │   Cho phép   │   Cho phép   │\n│ https://a.com  vs  http://a.com   │   ✗ Khác protocol │ Chặn   │   CORS cần   │\n│ https://a.com  vs  https://b.com  │   ✗ Khác domain   │ Chặn   │   CORS cần   │\n│ https://a.com  vs  https://a.com:8443 │ ✗ Khác port  │   Chặn       │   CORS cần   │\n│ https://shop.a.com vs https://api.a.com │ ✗ Subdomain │   Chặn   │   CORS cần   │\n└──────────────────────────────┴──────────────┴──────────────┴──────────────┘\n\n// Thử nghiệm trong DevTools Console (trang cha):\nvar iframe = document.getElementById('myFrame');\niframe.contentWindow.document;  // → SecurityError nếu cross-origin\niframe.contentWindow.location;  // → SecurityError (cross-origin)\niframe.contentWindow.length;    // → OK (số iframe con, không nhạy cảm)",
+              "calloutType": "warning",
+              "calloutTitle": "document.domain đã bị khai tử",
+              "calloutTitleVi": "document.domain đã bị khai tử",
+              "calloutText": "Trước đây, hai subdomain (`shop.example.com` và `api.example.com`) có thể thiết lập `document.domain = 'example.com'` để SOP cho phép truy cập DOM lẫn nhau. Từ Chrome 109+ (2023), API này đã bị loại bỏ do lỗ hổng bảo mật. Dùng `postMessage` thay thế hoàn toàn.",
+              "calloutTextVi": "Trước đây, hai subdomain (`shop.example.com` và `api.example.com`) có thể thiết lập `document.domain = 'example.com'` để SOP cho phép truy cập DOM lẫn nhau. Từ Chrome 109+ (2023), API này đã bị loại bỏ do lỗ hổng bảo mật. Dùng `postMessage` thay thế hoàn toàn."
+            },
+            {
+              "heading": "2. iframe sandbox Attribute: Khóa Quyền iframe Con",
+              "headingVi": "2. iframe sandbox Attribute: Khóa Quyền iframe Con",
+              "paragraphs": [
+                "Khi nhúng iframe cross-origin (ví dụ widget thanh toán, video YouTube, bản đồ), bạn **phải** thêm `sandbox` attribute để giới hạn quyền của iframe con. Không có sandbox, iframe con có thể: mở popup quảng cáo, chạy `top.location = 'evil.com'` (chuyển hướng trang cha), submit form tự động, truy cập cookie nếu cùng origin.",
+                "`sandbox` áp dụng nguyên tắc **deny-by-default**: mặc định khóa toàn bộ quyền, bạn phải explicitly enable từng quyền bằng giá trị trong attribute:",
+                "- `allow-scripts`: Cho phép chạy JavaScript (cần thiết cho widget tương tác).",
+                "- `allow-same-origin`: Giữ iframe ở origin của nó (mặc định sandbox biến iframe thành origin `null`, mất cookie/session).",
+                "- `allow-forms`: Cho phép submit form.",
+                "- `allow-popups`: Cho phép `window.open`.",
+                "- `allow-top-navigation`: Cho phép iframe thay đổi URL trang cha (NGUY HIỂM — chỉ dùng khi tin tưởng tuyệt đối).",
+                "**Quy tắc vàng**: Không bao giờ kết hợp `allow-scripts` + `allow-same-origin` với iframe không tin tưởng. Nếu iframe con có thể chạy script VÀ giữ same-origin, nó có thể thoát sandbox bằng cách sửa `sandbox` attribute của chính nó qua DOM."
+              ],
+              "paragraphsVi": [
+                "Khi nhúng iframe cross-origin (ví dụ widget thanh toán, video YouTube, bản đồ), bạn **phải** thêm `sandbox` attribute để giới hạn quyền của iframe con. Không có sandbox, iframe con có thể: mở popup quảng cáo, chạy `top.location = 'evil.com'` (chuyển hướng trang cha), submit form tự động, truy cập cookie nếu cùng origin.",
+                "`sandbox` áp dụng nguyên tắc **deny-by-default**: mặc định khóa toàn bộ quyền, bạn phải explicitly enable từng quyền bằng giá trị trong attribute:",
+                "- `allow-scripts`: Cho phép chạy JavaScript (cần thiết cho widget tương tác).",
+                "- `allow-same-origin`: Giữ iframe ở origin của nó (mặc định sandbox biến iframe thành origin `null`, mất cookie/session).",
+                "- `allow-forms`: Cho phép submit form.",
+                "- `allow-popups`: Cho phép `window.open`.",
+                "- `allow-top-navigation`: Cho phép iframe thay đổi URL trang cha (NGUY HIỂM — chỉ dùng khi tin tưởng tuyệt đối).",
+                "**Quy tắc vàng**: Không bao giờ kết hợp `allow-scripts` + `allow-same-origin` với iframe không tin tưởng. Nếu iframe con có thể chạy script VÀ giữ same-origin, nó có thể thoát sandbox bằng cách sửa `sandbox` attribute của chính nó qua DOM."
+              ],
+              "codeTitle": "iframe sandbox: Từ khóa toàn bộ đến enable từng quyền",
+              "codeLanguage": "html",
+              "codeContent": "<!-- 1. KHOÁ TOÀN BỘ (Widget tĩnh, không cần JS):\n     Iframe con không thể chạy script, submit form, mở popup, gì cả. -->\n<iframe\n  src=\"https://widget.example.com/static-banner\"\n  sandbox=\"\"\n  width=\"300\" height=\"250\">\n</iframe>\n\n<!-- 2. WIDGET TƯƠNG TÁC (Cần JS nhưng khóa navigation):\n     allow-scripts: chạy JS để render widget\n     KHÔNG có allow-same-origin: iframe chạy ở origin null, không đọc cookie\n     KHÔNG có allow-top-navigation: không thể redirect trang cha -->\n<iframe\n  src=\"https://payment.example.com/checkout-widget\"\n  sandbox=\"allow-scripts allow-forms allow-popups\"\n  width=\"400\" height=\"600\"\n  id=\"paymentWidget\">\n</iframe>\n\n<!-- 3. VIDEO YOUTUBE (Pattern chuẩn Google khuyến nghị): -->\n<iframe\n  src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\"\n  sandbox=\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox\"\n  allow=\"accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture\"\n  width=\"560\" height=\"315\">\n</iframe>\n\n<!-- 4. CẠM BẪY: KHÔNG BAO GIỜ làm vậy với iframe không tin tưởng! -->\n<!-- sandbox=\"allow-scripts allow-same-origin\" → iframe có thể thoát sandbox -->",
+              "calloutType": "danger",
+              "calloutTitle": "Sandbox Escape: allow-scripts + allow-same-origin",
+              "calloutTitleVi": "Sandbox Escape: allow-scripts + allow-same-origin",
+              "calloutText": "Khi iframe có cả `allow-scripts` và `allow-same-origin`, iframe con (nếu bị tấn công XSS) có thể dùng JavaScript để tìm element iframe chứa chính nó, xóa `sandbox` attribute, và tải lại với toàn quyền không giới hạn. Chỉ kết hợp hai quyền này khi bạn kiểm soát 100% code trong iframe (same-party widget).",
+              "calloutTextVi": "Khi iframe có cả `allow-scripts` và `allow-same-origin`, iframe con (nếu bị tấn công XSS) có thể dùng JavaScript để tìm element iframe chứa chính nó, xóa `sandbox` attribute, và tải lại với toàn quyền không giới hạn. Chỉ kết hợp hai quyền này khi bạn kiểm soát 100% code trong iframe (same-party widget)."
+            }
+          ],
+          "content": ""
+        },
+        {
+          "id": "iframe-bai-2-whitelist-domain-va-x-frame-options",
+          "seriesId": "iframe-security-series",
+          "lessonNumber": "Bài 2",
+          "level": "Intermediate",
+          "levelVi": "Trung cấp",
+          "levelOrder": 2,
+          "title": "Whitelist Domain & X-Frame-Options: Ai Được Phép Nhúng Trang Bạn?",
+          "titleVi": "Whitelist Domain & X-Frame-Options: Ai Được Phép Nhúng Trang Bạn?",
+          "readingTime": "15 phút đọc",
+          "publishedDate": "05/11/2026",
+          "summary": "Kiểm soát ai được nhúng trang bạn trong iframe: header X-Frame-Options (DENY/SAMEORIGIN), CSP frame-ancestors với whitelist domain, và防止 clickjacking attack. Cấu hình ASP.NET Core middleware whitelist động theo tenant.",
+          "summaryVi": "Kiểm soát ai được nhúng trang bạn trong iframe: header X-Frame-Options (DENY/SAMEORIGIN), CSP frame-ancestors với whitelist domain, và防止 clickjacking attack. Cấu hình ASP.NET Core middleware whitelist động theo tenant.",
+          "tags": [
+            "iframe",
+            "x-frame-options",
+            "content-security-policy",
+            "clickjacking",
+            "whitelist",
+            "aspnetcore"
+          ],
+          "sections": [
+            {
+              "heading": "1. Clickjacking: Khi iframe Trở Thành Vũ Khí Tấn Công",
+              "headingVi": "1. Clickjacking: Khi iframe Trở Thành Vũ Khí Tấn Công",
+              "paragraphs": [
+                "**Clickjacking** (UI Redress Attack): kẻ tấn công nhúng trang bạn (`bank.com/transfer`) trong iframe trong suốt, phủ lên trên một nút bấm giả mạo (\"Nhận quà miễn phí\"). Người dùng click nút \"quà\" nhưng thực chất click vào nút \"Chuyển tiền\" trên iframe bank.com trong suốt. Trình duyệt gửi cookie session kèm theo → giao dịch thành công.",
+                "Phòng thủ: trang bạn phải tự khai báo **ai được phép nhúng mình trong iframe** thông qua HTTP response headers. Có 2 cơ chế:",
+                "- **X-Frame-Options** (2010, legacy nhưng vẫn hỗ trợ): `DENY` (cấm tất cả), `SAMEORIGIN` (chỉ cùng origin), `ALLOW-FROM https://partner.com` (chrome không hỗ trợ ALLOW-FROM).",
+                "- **CSP `frame-ancestors`** (2014, hiện đại, hỗ trợ whitelist domain): `frame-ancestors 'self' https://partner1.com https://partner2.com`. CSP ưu tiên hơn X-Frame-Options nếu cả hai cùng có mặt.",
+                "**Quy tắc**: luôn dùng CSP `frame-ancestors` làm primary, giữ X-Frame-Options `SAMEORIGIN` làm fallback cho trình duyệt cũ (IE11, Safari < 10)."
+              ],
+              "paragraphsVi": [
+                "**Clickjacking** (UI Redress Attack): kẻ tấn công nhúng trang bạn (`bank.com/transfer`) trong iframe trong suốt, phủ lên trên một nút bấm giả mạo (\"Nhận quà miễn phí\"). Người dùng click nút \"quà\" nhưng thực chất click vào nút \"Chuyển tiền\" trên iframe bank.com trong suốt. Trình duyệt gửi cookie session kèm theo → giao dịch thành công.",
+                "Phòng thủ: trang bạn phải tự khai báo **ai được phép nhúng mình trong iframe** thông qua HTTP response headers. Có 2 cơ chế:",
+                "- **X-Frame-Options** (2010, legacy nhưng vẫn hỗ trợ): `DENY` (cấm tất cả), `SAMEORIGIN` (chỉ cùng origin), `ALLOW-FROM https://partner.com` (chrome không hỗ trợ ALLOW-FROM).",
+                "- **CSP `frame-ancestors`** (2014, hiện đại, hỗ trợ whitelist domain): `frame-ancestors 'self' https://partner1.com https://partner2.com`. CSP ưu tiên hơn X-Frame-Options nếu cả hai cùng có mặt.",
+                "**Quy tắc**: luôn dùng CSP `frame-ancestors` làm primary, giữ X-Frame-Options `SAMEORIGIN` làm fallback cho trình duyệt cũ (IE11, Safari < 10)."
+              ],
+              "codeTitle": "Clickjacking demo: iframe trong suốt phủ nút giả mạo",
+              "codeLanguage": "html",
+              "codeContent": "<!-- ==================== TRANG TẤN CÔNG (evil.com) ==================== -->\n<!DOCTYPE html>\n<html>\n<body>\n  <h1>Nhận iPhone 15 miễn phí!</h1>\n  <button style=\"position:relative; z-index:1; font-size:24px; padding:20px;\">\n    👉 CLICK NHẬN QUÀ 👈\n  </button>\n\n  <!-- iframe bank.com trong suốt, phủ lên trên nút bấm -->\n  <iframe\n    src=\"https://bank.com/transfer?to=attacker&amount=10000\"\n    style=\"position:absolute; top:50px; left:0; opacity:0; z-index:2;\"\n    width=\"300\" height=\"200\">\n  </iframe>\n  <!-- User click \"Nhận quà\" nhưng thực chất click nút \"Confirm Transfer\" -->\n  <!-- Cookie session bank.com tự động gửi → tiền chuyển đi -->\n</body>\n</html>\n\n<!-- ==================== PHÒNG THỦ (bank.com) ==================== -->\n<!-- Thêm header vào MỌI response: -->\n<!-- X-Frame-Options: DENY                      (cấm tất cả nhúng)     -->\n<!-- Content-Security-Policy: frame-ancestors 'none'  (CSP tương đương) -->\n<!-- → evil.com nhúng iframe bank.com → trình duyệt chặn, iframe trắng  -->",
+              "calloutType": "danger",
+              "calloutTitle": "Clickjacking không cần XSS",
+              "calloutTitleVi": "Clickjacking không cần XSS",
+              "calloutText": "Clickjacking khai thác chính cơ chế tự động gửi cookie của trình duyệt, không cần lỗ hổng XSS hay CSRF trên trang nạn nhân. Bất kỳ trang nào không có X-Frame-Options/CSP frame-ancestors đều có thể bị nhúng trong iframe và clickjacking.",
+              "calloutTextVi": "Clickjacking khai thác chính cơ chế tự động gửi cookie của trình duyệt, không cần lỗ hổng XSS hay CSRF trên trang nạn nhân. Bất kỳ trang nào không có X-Frame-Options/CSP frame-ancestors đều có thể bị nhúng trong iframe và clickjacking."
+            },
+            {
+              "heading": "2. ASP.NET Core Middleware: Whitelist Domain Động Theo Tenant",
+              "headingVi": "2. ASP.NET Core Middleware: Whitelist Domain Động Theo Tenant",
+              "paragraphs": [
+                "Trong SaaS multi-tenant, mỗi tenant có domain riêng (`tenant1.app.com`, `tenant2.app.com`) và chỉ tenant đó được nhúng widget iframe của bạn. Không thể hardcode CSP tĩnh — cần middleware đọc tenant từ request, tra cứu whitelist domain, và set header động.",
+                "Quy trình middleware: (1) parse `Origin` hoặc `Referer` header từ request → (2) tra cứu database/cache lấy whitelist domain của tenant → (3) nếu Origin trong whitelist → set `frame-ancestors` bao gồm domain đó → (4) nếu không → set `frame-ancestors 'none'` (cấm nhúng).",
+                "**Lưu ý quan trọng**: `frame-ancestors` chỉ kiểm soát ai được **nhúng trang bạn**. Để kiểm soát **bạn nhúng trang ai** (iframe src bên trong), dùng `frame-src` hoặc `child-src` (đã deprecated, thay bằng `frame-src`). Hai directive này khác nhau hoàn toàn!"
+              ],
+              "paragraphsVi": [
+                "Trong SaaS multi-tenant, mỗi tenant có domain riêng (`tenant1.app.com`, `tenant2.app.com`) và chỉ tenant đó được nhúng widget iframe của bạn. Không thể hardcode CSP tĩnh — cần middleware đọc tenant từ request, tra cứu whitelist domain, và set header động.",
+                "Quy trình middleware: (1) parse `Origin` hoặc `Referer` header từ request → (2) tra cứu database/cache lấy whitelist domain của tenant → (3) nếu Origin trong whitelist → set `frame-ancestors` bao gồm domain đó → (4) nếu không → set `frame-ancestors 'none'` (cấm nhúng).",
+                "**Lưu ý quan trọng**: `frame-ancestors` chỉ kiểm soát ai được **nhúng trang bạn**. Để kiểm soát **bạn nhúng trang ai** (iframe src bên trong), dùng `frame-src` hoặc `child-src` (đã deprecated, thay bằng `frame-src`). Hai directive này khác nhau hoàn toàn!"
+              ],
+              "codeTitle": "ASP.NET Core: Dynamic frame-ancestors whitelist middleware",
+              "codeLanguage": "csharp",
+              "codeContent": "// ==================== PROGRAM.CS: ĐĂNG KÝ MIDDLEWARE ====================\n// Thêm trước MapControllers, sau UseRouting\napp.Use(async (ctx, next) =>\n{\n    var origin = ctx.Request.Headers.Origin.ToString();\n    if (string.IsNullOrEmpty(origin))\n        origin = ctx.Request.Headers.Referer.ToString();\n\n    // Parse tenant từ subdomain: tenant1.app.com → \"tenant1\"\n    var host = ctx.Request.Host.Host; // tenant1.app.com\n    var subdomain = host.Split('.')[0];\n\n    // Tra cứu whitelist domain được nhúng widget của tenant này\n    // (thực tế: query Redis cache, không query DB mỗi request)\n    var allowedDomains = await GetWhitelistedDomains(subdomain, ctx.RequestAborted);\n    // Ví dụ: [\"https://shop-tenant1.com\", \"https://blog-tenant1.com\"]\n\n    // Xây CSP frame-ancestors động\n    var frameAncestors = allowedDomains.Count == 0\n        ? \"'none'\"\n        : \"'self' \" + string.Join(\" \", allowedDomains);\n\n    ctx.Response.Headers.ContentSecurityPolicy = $\"frame-ancestors {frameAncestors}\";\n    // Fallback cho trình duyệt cũ (IE11, Safari < 10)\n    ctx.Response.Headers.XFrameOptions = allowedDomains.Count <= 1 && allowedDomains.Contains(\"'self'\")\n        ? \"SAMEORIGIN\"\n        : \"SAMEORIGIN\"; // X-Frame-Options không hỗ trợ whitelist, chỉ DENY/SAMEORIGIN\n\n    await next();\n});\n\n// ==================== HÀM TRA CỨU WHITELIST (GIẢ LẬP) ====================\n// ponytail: thực tế dùng IDistributedCache (Redis) thay List in-memory\nstatic async Task<List<string>> GetWhitelistedDomains(string tenant, CancellationToken ct)\n{\n    // Query: SELECT AllowedEmbedDomain FROM TenantWhitelist WHERE TenantId = @tenant\n    var demo = new Dictionary<string, List<string>>\n    {\n        [\"tenant1\"] = new() { \"https://shop-tenant1.com\", \"https://blog-tenant1.com\" },\n        [\"tenant2\"] = new() { \"https://portal-tenant2.com\" },\n    };\n    return demo.TryGetValue(tenant, out var list) ? list : new List<string>();\n}",
+              "calloutType": "warning",
+              "calloutTitle": "X-Frame-Options không hỗ trợ whitelist nhiều domain",
+              "calloutTitleVi": "X-Frame-Options không hỗ trợ whitelist nhiều domain",
+              "calloutText": "X-Frame-Options chỉ có 3 giá trị: DENY, SAMEORIGIN, ALLOW-FROM <uri>. ALLOW-FROM chỉ chấp nhận 1 domain và Chrome/Firefox hiện đại không hỗ trợ. Khi cần whitelist nhiều domain, bắt buộc dùng CSP `frame-ancestors`. Giữ X-Frame-Options: SAMEORIGIN chỉ làm fallback.",
+              "calloutTextVi": "X-Frame-Options chỉ có 3 giá trị: DENY, SAMEORIGIN, ALLOW-FROM <uri>. ALLOW-FROM chỉ chấp nhận 1 domain và Chrome/Firefox hiện đại không hỗ trợ. Khi cần whitelist nhiều domain, bắt buộc dùng CSP `frame-ancestors`. Giữ X-Frame-Options: SAMEORIGIN chỉ làm fallback."
+            }
+          ],
+          "content": ""
+        },
+        {
+          "id": "iframe-bai-3-postmessage-targetorigin-whitelist",
+          "seriesId": "iframe-security-series",
+          "lessonNumber": "Bài 3",
+          "level": "Intermediate",
+          "levelVi": "Trung cấp",
+          "levelOrder": 3,
+          "title": "postMessage API: Giao Tiếp Cross-Origin An Toàn Với targetOrigin & event.origin Whitelist",
+          "titleVi": "postMessage API: Giao Tiếp Cross-Origin An Toàn Với targetOrigin & event.origin Whitelist",
+          "readingTime": "18 phút đọc",
+          "publishedDate": "05/11/2026",
+          "summary": "postMessage là cơ chế duy nhất giao tiếp an toàn giữa iframe cross-origin. Nắm vắng targetOrigin (chỉ nhận tin tại origin chỉ định), event.origin verification (kiểm tra người gửi), structured cloning, và pattern whitelist 2 chiều: parent ↔ child.",
+          "summaryVi": "postMessage là cơ chế duy nhất giao tiếp an toàn giữa iframe cross-origin. Nắm vắng targetOrigin (chỉ nhận tin tại origin chỉ định), event.origin verification (kiểm tra người gửi), structured cloning, và pattern whitelist 2 chiều: parent ↔ child.",
+          "tags": [
+            "postmessage",
+            "cross-origin",
+            "targetorigin",
+            "event-origin",
+            "iframe-communication",
+            "security"
+          ],
+          "sections": [
+            {
+              "heading": "1. postMessage: Cơ Chế Giao Tiếp Cross-Origin Duy Nhất Chuẩn W3C",
+              "headingVi": "1. postMessage: Cơ Chế Giao Tiếp Cross-Origin Duy Nhất Chuẩn W3C",
+              "paragraphs": [
+                "Khi iframe cross-origin không thể truy cập DOM lẫn nhau (SOP chặn), `window.postMessage()` là **cơ chế duy nhất** chuẩn W3C cho hai cửa sổ giao tiếp. Cú pháp: `targetWindow.postMessage(message, targetOrigin)`. `targetOrigin` là chuỗi origin của người nhận (ví dụ `\"https://child.example.com\"`), trình duyệt chỉ chuyển tin nếu origin của `targetWindow` khớp.",
+                "**Tại sao targetOrigin quan trọng?** Nếu bạn truyền `\"*\"` (wildcard), tin nhắn gửi đến **bất kỳ origin nào** đang sở hữu `targetWindow`. Nếu iframe bị redirect đến trang độc hại, tin nhắn của bạn (có thể chứa token, dữ liệu nhạy cảm) sẽ rơi vào tay kẻ tấn công. Luôn truyền origin cụ thể, không bao giờ dùng `\"*\"`.",
+                "Bên nhận, event handler nhận `MessageEvent` với 3 thuộc tính quan trọng: `event.data` (nội dung tin nhắn), `event.origin` (origin của người gửi — phải verify!), `event.source` (reference đến window người gửi, để reply).",
+                "**Pattern giao tiếp 2 chiều an toàn**:",
+                "- **Parent → Child**: parent gọi `iframe.contentWindow.postMessage(msg, \"https://child.com\")`. Child listener verify `event.origin === \"https://parent.com\"`.",
+                "- **Child → Parent**: child gọi `window.parent.postMessage(msg, \"https://parent.com\")`. Parent listener verify `event.origin === \"https://child.com\"`.",
+                "- **Reply**: người nhận dùng `event.source.postMessage(reply, event.origin)` — dùng chính `event.origin` làm targetOrigin cho reply."
+              ],
+              "paragraphsVi": [
+                "Khi iframe cross-origin không thể truy cập DOM lẫn nhau (SOP chặn), `window.postMessage()` là **cơ chế duy nhất** chuẩn W3C cho hai cửa sổ giao tiếp. Cú pháp: `targetWindow.postMessage(message, targetOrigin)`. `targetOrigin` là chuỗi origin của người nhận (ví dụ `\"https://child.example.com\"`), trình duyệt chỉ chuyển tin nếu origin của `targetWindow` khớp.",
+                "**Tại sao targetOrigin quan trọng?** Nếu bạn truyền `\"*\"` (wildcard), tin nhắn gửi đến **bất kỳ origin nào** đang sở hữu `targetWindow`. Nếu iframe bị redirect đến trang độc hại, tin nhắn của bạn (có thể chứa token, dữ liệu nhạy cảm) sẽ rơi vào tay kẻ tấn công. Luôn truyền origin cụ thể, không bao giờ dùng `\"*\"`.",
+                "Bên nhận, event handler nhận `MessageEvent` với 3 thuộc tính quan trọng: `event.data` (nội dung tin nhắn), `event.origin` (origin của người gửi — phải verify!), `event.source` (reference đến window người gửi, để reply).",
+                "**Pattern giao tiếp 2 chiều an toàn**:",
+                "- **Parent → Child**: parent gọi `iframe.contentWindow.postMessage(msg, \"https://child.com\")`. Child listener verify `event.origin === \"https://parent.com\"`.",
+                "- **Child → Parent**: child gọi `window.parent.postMessage(msg, \"https://parent.com\")`. Parent listener verify `event.origin === \"https://child.com\"`.",
+                "- **Reply**: người nhận dùng `event.source.postMessage(reply, event.origin)` — dùng chính `event.origin` làm targetOrigin cho reply."
+              ],
+              "codeTitle": "postMessage 2 chiều: Parent ↔ Child với targetOrigin + event.origin verify",
+              "codeLanguage": "javascript",
+              "codeContent": "// ==================== TRANG CHA (https://parent.example.com) ====================\nvar CHILD_ORIGIN = \"https://widget.example.com\";\nvar iframe = document.getElementById('widgetFrame');\n\n// 1. GỬI tin cho iframe con (targetOrigin = origin của con, KHÔNG dùng \"*\")\nfunction sendToChild(type, payload) {\n  iframe.contentWindow.postMessage(\n    { source: 'parent', type: type, payload: payload, nonce: crypto.randomUUID() },\n    CHILD_ORIGIN  // ← Trình duyệt chỉ chuyển nếu iframe con đang ở origin này\n  );\n}\n\n// 2. NHẬN tin từ iframe con — VERIFY event.origin BẮT BUỘC!\nwindow.addEventListener('message', function(event) {\n  // Bước 1: Kiểm tra origin người gửi có trong whitelist không\n  if (event.origin !== CHILD_ORIGIN) {\n    console.warn('Rejected message from unknown origin:', event.origin);\n    return; // ← Chặn tin từ origin không tin tưởng\n  }\n\n  // Bước 2: Kiểm tra cấu trúc message\n  if (!event.data || typeof event.data !== 'object') return;\n  if (event.data.source !== 'child') return;\n\n  // Bước 3: Switch theo message type\n  switch (event.data.type) {\n    case 'WIDGET_READY':\n      console.log('Widget loaded, sending config');\n      sendToChild('CONFIG', { theme: 'dark', userId: 12345 });\n      break;\n    case 'PAYMENT_SUCCESS':\n      console.log('Payment completed:', event.data.payload.orderId);\n      // Xử lý kết quả thanh toán\n      break;\n    case 'RESIZE_REQUEST':\n      iframe.style.height = event.data.payload.height + 'px';\n      break;\n  }\n});\n\n// Kickoff: gửi INIT khi iframe load xong\niframe.addEventListener('load', function() {\n  sendToChild('INIT', { apiKey: 'pk_live_xxx' });\n});\n\n// ==================== TRANG CON (https://widget.example.com) ====================\nvar PARENT_ORIGIN = \"https://parent.example.com\";\n\n// 1. GỬI tin cho trang cha\nfunction sendToParent(type, payload) {\n  window.parent.postMessage(\n    { source: 'child', type: type, payload: payload },\n    PARENT_ORIGIN  // ← KHÔNG BAO GIỜ dùng \"*\"\n  );\n}\n\n// 2. NHẬN tin từ trang cha — VERIFY event.origin BẮT BUỘC!\nwindow.addEventListener('message', function(event) {\n  if (event.origin !== PARENT_ORIGIN) {\n    console.warn('Rejected message from unknown origin:', event.origin);\n    return;\n  }\n\n  if (!event.data || event.data.source !== 'parent') return;\n\n  switch (event.data.type) {\n    case 'INIT':\n      // Khởi tạo widget với apiKey\n      initWidget(event.data.payload.apiKey);\n      // Báo cha rằng widget đã sẵn sàng\n      sendToParent('WIDGET_READY', { version: '1.0.0' });\n      break;\n    case 'CONFIG':\n      applyConfig(event.data.payload);\n      // Yêu cầu cha resize iframe\n      sendToParent('RESIZE_REQUEST', { height: document.body.scrollHeight });\n      break;\n  }\n});\n\n// Khi widget load xong, báo cha\nsendToParent('WIDGET_READY', { version: '1.0.0' });",
+              "calloutType": "danger",
+              "calloutTitle": "postMessage(\"*\") = Rò rỉ dữ liệu",
+              "calloutTitleVi": "postMessage(\"*\") = Rò rỉ dữ liệu",
+              "calloutText": "Gửi `postMessage(data, \"*\")` đồng nghĩa tin nhắn gửi đến bất kỳ origin nào sở hữu targetWindow. Nếu iframe bị navigate đến `evil.com` (qua redirect 302 hoặc XSS), dữ liệu nhạy cảm của bạn (token, config, user data) rơi thẳng vào tay kẻ tấn công. Luôn dùng origin cụ thể: `postMessage(data, \"https://exact-domain.com\")`.",
+              "calloutTextVi": "Gửi `postMessage(data, \"*\")` đồng nghĩa tin nhắn gửi đến bất kỳ origin nào sở hữu targetWindow. Nếu iframe bị navigate đến `evil.com` (qua redirect 302 hoặc XSS), dữ liệu nhạy cảm của bạn (token, config, user data) rơi thẳng vào tay kẻ tấn công. Luôn dùng origin cụ thể: `postMessage(data, \"https://exact-domain.com\")`."
+            },
+            {
+              "heading": "2. Whitelist Origin 2 Chiều & Protocol Message Pattern",
+              "headingVi": "2. Whitelist Origin 2 Chiều & Protocol Message Pattern",
+              "paragraphs": [
+                "Trong hệ thống thực tế, bạn có nhiều iframe con (widget thanh toán, widget chat, widget map) từ nhiều domain khác nhau. Không thể compare `event.origin` với 1 chuỗi cứng — cần **whitelist array** + **protocol message pattern**.",
+                "**Protocol message pattern**: mỗi message có cấu trúc `{ source, type, payload, messageId, replyTo }`. `type` là command dạng `VERB_NOUN` (ví dụ `REQUEST_PAYMENT`, `PAYMENT_RESULT`). `messageId` (UUID) để match request-reply. `replyTo` là messageId của request gốc nếu đây là response.",
+                "**Whitelist 2 chiều**: parent giữ array `[\"https://payment.com\", \"https://chat.com\", \"https://map.com\"]`. Mỗi iframe con giữ whitelist `[\"https://parent.com\"]`. Khi nhận message, kiểm tra `event.origin` có trong whitelist không, sau đó dispatch theo `type`.",
+                "**Lưu ý**: `event.origin` là chuỗi origin đầy đủ (protocol + domain + port), không có path. `\"https://example.com\"` ≠ `\"https://example.com:443\"` (dù port 443 là mặc định cho HTTPS, một số trình duyệt vẫn phân biệt). Normalize origin trước khi compare."
+              ],
+              "paragraphsVi": [
+                "Trong hệ thống thực tế, bạn có nhiều iframe con (widget thanh toán, widget chat, widget map) từ nhiều domain khác nhau. Không thể compare `event.origin` với 1 chuỗi cứng — cần **whitelist array** + **protocol message pattern**.",
+                "**Protocol message pattern**: mỗi message có cấu trúc `{ source, type, payload, messageId, replyTo }`. `type` là command dạng `VERB_NOUN` (ví dụ `REQUEST_PAYMENT`, `PAYMENT_RESULT`). `messageId` (UUID) để match request-reply. `replyTo` là messageId của request gốc nếu đây là response.",
+                "**Whitelist 2 chiều**: parent giữ array `[\"https://payment.com\", \"https://chat.com\", \"https://map.com\"]`. Mỗi iframe con giữ whitelist `[\"https://parent.com\"]`. Khi nhận message, kiểm tra `event.origin` có trong whitelist không, sau đó dispatch theo `type`.",
+                "**Lưu ý**: `event.origin` là chuỗi origin đầy đủ (protocol + domain + port), không có path. `\"https://example.com\"` ≠ `\"https://example.com:443\"` (dù port 443 là mặc định cho HTTPS, một số trình duyệt vẫn phân biệt). Normalize origin trước khi compare."
+              ],
+              "codeTitle": "IframeMessageBus: Whitelist + Protocol pattern + Request-Reply",
+              "codeLanguage": "javascript",
+              "codeContent": "// ==================== IFrameMessageBus (trang cha) ====================\nclass IframeMessageBus {\n  constructor(allowedChildOrigins) {\n    this.allowedOrigins = new Set(allowedChildOrigins); // whitelist\n    this.pendingRequests = new Map(); // messageId → resolve/reject\n    this.handlers = new Map();        // type → handler function\n    this.myOrigin = window.location.origin;\n\n    window.addEventListener('message', this._onMessage.bind(this));\n  }\n\n  // Normalize origin: thêm port mặc định nếu thiếu\n  _normalizeOrigin(origin) {\n    try {\n      var u = new URL(origin);\n      return u.origin; // URL.origin tự normalize: https://x.com:443 → https://x.com\n    } catch { return ''; }\n  }\n\n  _onMessage(event) {\n    // 1. Verify origin trong whitelist\n    var normalized = this._normalizeOrigin(event.origin);\n    if (!this.allowedOrigins.has(normalized)) {\n      console.warn('[Bus] Rejected from:', event.origin);\n      return;\n    }\n\n    var msg = event.data;\n    if (!msg || typeof msg !== 'object') return;\n\n    // 2. Nếu là REPLY (có replyTo) → resolve pending request\n    if (msg.replyTo && this.pendingRequests.has(msg.replyTo)) {\n      var pending = this.pendingRequests.get(msg.replyTo);\n      clearTimeout(pending.timeout);\n      this.pendingRequests.delete(msg.replyTo);\n      if (msg.type === 'ERROR') pending.reject(msg.payload);\n      else pending.resolve(msg.payload);\n      return;\n    }\n\n    // 3. Dispatch theo type\n    var handler = this.handlers.get(msg.type);\n    if (handler) handler(msg.payload, event.source, msg);\n  }\n\n  // Gửi request đến iframe con, trả về Promise (reply qua postMessage)\n  send(targetWindow, targetOrigin, type, payload, timeoutMs = 5000) {\n    return new Promise((resolve, reject) => {\n      var messageId = crypto.randomUUID();\n      var timeout = setTimeout(() => {\n        this.pendingRequests.delete(messageId);\n        reject(new Error('postMessage timeout: ' + type));\n      }, timeoutMs);\n\n      this.pendingRequests.set(messageId, { resolve, reject, timeout });\n      targetWindow.postMessage(\n        { source: 'parent', type, payload, messageId },\n        targetOrigin // ← luôn origin cụ thể, KHÔNG \"*\"\n      );\n    });\n  }\n\n  // Đăng ký handler cho message type\n  on(type, handler) { this.handlers.set(type, handler); }\n}\n\n// ==================== SỬ DỤNG ====================\nvar bus = new IframeMessageBus([\n  'https://payment.example.com',\n  'https://chat.example.com'\n]);\n\nbus.on('PAYMENT_RESULT', function(payload, source, msg) {\n  console.log('Payment:', payload.orderId, payload.status);\n});\n\n// Gửi request và await reply\nvar paymentFrame = document.getElementById('paymentWidget');\nbus.send(paymentFrame.contentWindow, 'https://payment.example.com',\n  'REQUEST_PAYMENT', { amount: 999000, currency: 'VND' }\n).then(function(result) {\n  console.log('Payment confirmed:', result.transactionId);\n}).catch(function(err) {\n  console.error('Payment failed:', err.message);\n});",
+              "calloutType": "tip",
+              "calloutTitle": "Normalize origin trước khi compare",
+              "calloutTitleVi": "Normalize origin trước khi compare",
+              "calloutText": "`new URL(origin).origin` tự động normalize: `https://x.com:443` → `https://x.com`, `HTTPS://X.COM` → `https://x.com`. Luôn normalize cả `event.origin` và entries trong whitelist trước khi compare, tránh mismatch do port mặc định hoặc chữ hoa/thường.",
+              "calloutTextVi": "`new URL(origin).origin` tự động normalize: `https://x.com:443` → `https://x.com`, `HTTPS://X.COM` → `https://x.com`. Luôn normalize cả `event.origin` và entries trong whitelist trước khi compare, tránh mismatch do port mặc định hoặc chữ hoa/thường."
+            }
+          ],
+          "content": ""
+        },
+        {
+          "id": "iframe-bai-4-csp-frame-ancestors-frame-src-setup",
+          "seriesId": "iframe-security-series",
+          "lessonNumber": "Bài 4",
+          "level": "Advanced",
+          "levelVi": "Nâng cao",
+          "levelOrder": 4,
+          "title": "CSP Setup Toàn Diện: frame-ancestors, frame-src, child-src & Các Directive Liên Quan",
+          "titleVi": "CSP Setup Toàn Diện: frame-ancestors, frame-src, child-src & Các Directive Liên Quan",
+          "readingTime": "17 phút đọc",
+          "publishedDate": "05/11/2026",
+          "summary": "Cấu hình Content-Security-Policy đầy đủ cho iframe: frame-ancestors (ai nhúng bạn), frame-src (bạn nhúng ai), navigate-to, sandbox CSP directive. Phân biệt child-src (deprecated) vs frame-src. Setup CSP ASP.NET Core với nonce-based script-src và report-only mode.",
+          "summaryVi": "Cấu hình Content-Security-Policy đầy đủ cho iframe: frame-ancestors (ai nhúng bạn), frame-src (bạn nhúng ai), navigate-to, sandbox CSP directive. Phân biệt child-src (deprecated) vs frame-src. Setup CSP ASP.NET Core với nonce-based script-src và report-only mode.",
+          "tags": [
+            "content-security-policy",
+            "csp",
+            "frame-ancestors",
+            "frame-src",
+            "aspnetcore",
+            "security-headers"
+          ],
+          "sections": [
+            {
+              "heading": "1. Bản Đồ CSP Directive Liên Quan iframe",
+              "headingVi": "1. Bản Đồ CSP Directive Liên Quan iframe",
+              "paragraphs": [
+                "Content-Security-Policy (CSP) có nhiều directive kiểm soát iframe, mỗi cái chịu trách nhiệm một hướng khác nhau. Nhầm lẫn giữa chúng là lỗi phổ biến nhất:",
+                "- **`frame-ancestors`**: Ai được phép **nhúng trang bạn** trong iframe. Directive này bảo vệ trang bạn khỏi clickjacking. Tương đương X-Frame-Options nhưng mạnh hơn (hỗ trợ whitelist nhiều domain). Ví dụ: `frame-ancestors 'self' https://partner1.com https://partner2.com`.",
+                "- **`frame-src`**: Trang bạn được phép **nhúng iframe từ domain nào**. Kiểm soát `<iframe src=\"...\">`. Ví dụ: `frame-src https://youtube.com https://maps.google.com`.",
+                "- **`child-src`**: Đã **deprecated** từ CSP3, thay bằng `frame-src` (cho iframe) + `worker-src` (for Web Workers). Trình duyệt vẫn hỗ trợ backward compat nhưng không nên dùng mới.",
+                "- **`sandbox`** (CSP directive, không phải iframe attribute): Áp dụng sandbox cho **toàn bộ trang** như thể nó đang trong iframe sandbox. Hiếm dùng, thường dùng iframe sandbox attribute thay thế.",
+                "**Quy tắc vàng**: `frame-ancestors` = vào (ai nhúng bạn), `frame-src` = ra (bạn nhúng ai). Hai hướng độc lập, cần cấu hình cả hai."
+              ],
+              "paragraphsVi": [
+                "Content-Security-Policy (CSP) có nhiều directive kiểm soát iframe, mỗi cái chịu trách nhiệm một hướng khác nhau. Nhầm lẫn giữa chúng là lỗi phổ biến nhất:",
+                "- **`frame-ancestors`**: Ai được phép **nhúng trang bạn** trong iframe. Directive này bảo vệ trang bạn khỏi clickjacking. Tương đương X-Frame-Options nhưng mạnh hơn (hỗ trợ whitelist nhiều domain). Ví dụ: `frame-ancestors 'self' https://partner1.com https://partner2.com`.",
+                "- **`frame-src`**: Trang bạn được phép **nhúng iframe từ domain nào**. Kiểm soát `<iframe src=\"...\">`. Ví dụ: `frame-src https://youtube.com https://maps.google.com`.",
+                "- **`child-src`**: Đã **deprecated** từ CSP3, thay bằng `frame-src` (cho iframe) + `worker-src` (for Web Workers). Trình duyệt vẫn hỗ trợ backward compat nhưng không nên dùng mới.",
+                "- **`sandbox`** (CSP directive, không phải iframe attribute): Áp dụng sandbox cho **toàn bộ trang** như thể nó đang trong iframe sandbox. Hiếm dùng, thường dùng iframe sandbox attribute thay thế.",
+                "**Quy tắc vàng**: `frame-ancestors` = vào (ai nhúng bạn), `frame-src` = ra (bạn nhúng ai). Hai hướng độc lập, cần cấu hình cả hai."
+              ],
+              "codeTitle": "Bảng so sánh CSP iframe directives: Hướng & Mục đích",
+              "codeLanguage": "text",
+              "codeContent": "┌──────────────────┬───────────────┬────────────────────────────────────┬──────────────────────┐\n│ Directive        │ Hướng         │ Mục đích                           │ Tương đương          │\n├──────────────────┼───────────────┼────────────────────────────────────┼──────────────────────┤\n│ frame-ancestors  │ VÀO (ai nhúng)│ Bảo vệ clickjacking: ai được nhúng │ X-Frame-Options      │\n│                  │               │ trang bạn trong iframe             │ (nhưng mạnh hơn)     │\n├──────────────────┼───────────────┼────────────────────────────────────┼──────────────────────┤\n│ frame-src        │ RA (bạn nhúng)│ Bạn được nhúng iframe từ domain nào│ <iframe src> check   │\n│                  │               │ (kiểm soát src attribute)          │                      │\n├──────────────────┼───────────────┼────────────────────────────────────┼──────────────────────┤\n│ child-src        │ RA (deprecated)│ Cũ: frame-src + worker-src        │ → frame-src +        │\n│                  │               │ KHÔNG dùng mới (CSP3 deprecated)   │   worker-src         │\n├──────────────────┼───────────────┼────────────────────────────────────┼──────────────────────┤\n│ sandbox (CSP)    │ Tự áp         │ Áp sandbox cho toàn trang          │ <iframe sandbox>     │\n│                  │               │ (hiếm dùng)                        │                      │\n└──────────────────┴───────────────┴────────────────────────────────────┴──────────────────────┘\n\n// Ví dụ CSP đầy đủ cho trang có cả nhúng và bị nhúng:\n// Content-Security-Policy:\n//   frame-ancestors 'self' https://trusted-partner.com;   ← ai được nhúng mình\n//   frame-src https://youtube.com https://maps.google.com; ← mình được nhúng ai\n//   script-src 'self' 'nonce-abc123';                      ← JS chỉ từ self + nonce\n//   report-uri /csp-report;                                ← báo cáo vi phạm",
+              "calloutType": "info",
+              "calloutTitle": "frame-ancestors override X-Frame-Options",
+              "calloutTitleVi": "frame-ancestors override X-Frame-Options",
+              "calloutText": "Khi cả `Content-Security-Policy: frame-ancestors` và `X-Frame-Options` cùng có mặt trong response, trình duyệt hiện đại ưu tiên CSP `frame-ancestors` và bỏ qua X-Frame-Options. Giữ X-Frame-Options chỉ để fallback cho trình duyệt cũ không hỗ trợ CSP.",
+              "calloutTextVi": "Khi cả `Content-Security-Policy: frame-ancestors` và `X-Frame-Options` cùng có mặt trong response, trình duyệt hiện đại ưu tiên CSP `frame-ancestors` và bỏ qua X-Frame-Options. Giữ X-Frame-Options chỉ để fallback cho trình duyệt cũ không hỗ trợ CSP."
+            },
+            {
+              "heading": "2. ASP.NET Core CSP Middleware: Nonce-based script-src + frame-ancestors + frame-src",
+              "headingVi": "2. ASP.NET Core CSP Middleware: Nonce-based script-src + frame-ancestors + frame-src",
+              "paragraphs": [
+                "CSP mạnh nhất khi kết hợp `nonce` (number-used-once) cho `script-src` — mỗi request tạo nonce ngẫu nhiên, chỉ script tag có nonce khớp mới được chạy, chặn inline script injection (XSS). Middleware tạo nonce, gán vào HttpContext.Items, Razor view đọc nonce render vào `<script nonce=\"...\">`.",
+                "CSP `report-uri` (hoặc `report-to` mới hơn): cấu hình endpoint nhận báo cáo khi trình duyệt phát hiện vi phạm CSP (script từ domain không whitelisted, iframe từ domain không cho phép). Dùng `Content-Security-Policy-Report-Only` thay cho `Content-Security-Policy` trong giai đoạn test — trình duyệt báo cáo vi phạm nhưng **không chặn**, cho phép dry-run trước khi enforce.",
+                "Quy trình setup 3 bước: (1) Middleware tạo nonce + set CSP header. (2) Razor view inject nonce vào script tag. (3) Endpoint `/csp-report` nhận violation report, log ra Seq/ELK.",
+                "**Lưu ý**: CSP `frame-ancestors` và `frame-src` không hỗ trợ nonce/hash — chỉ hỗ trợ source list (`'self'`, `'none'`, domain cụ thể, scheme, wildcard `*.example.com`)."
+              ],
+              "paragraphsVi": [
+                "CSP mạnh nhất khi kết hợp `nonce` (number-used-once) cho `script-src` — mỗi request tạo nonce ngẫu nhiên, chỉ script tag có nonce khớp mới được chạy, chặn inline script injection (XSS). Middleware tạo nonce, gán vào HttpContext.Items, Razor view đọc nonce render vào `<script nonce=\"...\">`.",
+                "CSP `report-uri` (hoặc `report-to` mới hơn): cấu hình endpoint nhận báo cáo khi trình duyệt phát hiện vi phạm CSP (script từ domain không whitelisted, iframe từ domain không cho phép). Dùng `Content-Security-Policy-Report-Only` thay cho `Content-Security-Policy` trong giai đoạn test — trình duyệt báo cáo vi phạm nhưng **không chặn**, cho phép dry-run trước khi enforce.",
+                "Quy trình setup 3 bước: (1) Middleware tạo nonce + set CSP header. (2) Razor view inject nonce vào script tag. (3) Endpoint `/csp-report` nhận violation report, log ra Seq/ELK.",
+                "**Lưu ý**: CSP `frame-ancestors` và `frame-src` không hỗ trợ nonce/hash — chỉ hỗ trợ source list (`'self'`, `'none'`, domain cụ thể, scheme, wildcard `*.example.com`)."
+              ],
+              "codeTitle": "ASP.NET Core: CSP Middleware với nonce + frame-ancestors + frame-src + report endpoint",
+              "codeLanguage": "csharp",
+              "codeContent": "// ==================== PROGRAM.CS: CSP MIDDLEWARE ====================\napp.Use(async (ctx, next) =>\n{\n    // 1. Tạo nonce ngẫu nhiên cho mỗi request (16 bytes base64)\n    var nonce = Convert.ToBase64String(Guid.NewGuid().ToByteArray());\n    ctx.Items[\"CspNonce\"] = nonce;\n\n    // 2. Tra cứu whitelist domain cho frame-ancestors (ai được nhúng mình)\n    //    ponytail: thực tế query Redis, demo hardcode\n    var allowedEmbedders = new[] { \"https://shop.partner1.com\", \"https://blog.partner2.com\" };\n\n    // 3. Whitelist domain cho frame-src (mình được nhúng ai)\n    var allowedEmbeds = new[] { \"https://youtube.com\", \"https://maps.google.com\" };\n\n    // 4. Xây CSP header đầy đủ\n    var csp = string.Join(\"; \", new[]\n    {\n        // Script: chỉ self + nonce (chặn inline không nonce, chặn external domain)\n        $\"script-src 'self' 'nonce-{nonce}'\",\n        // Style: self + nonce\n        $\"style-src 'self' 'nonce-{nonce}'\",\n        // AI NHÚNG MÌNH: chỉ self + whitelist domain\n        $\"frame-ancestors 'self' {string.Join(\" \", allowedEmbedders)}\",\n        // MÌNH NHÚNG AI: chỉ whitelist domain\n        $\"frame-src 'self' {string.Join(\" \", allowedEmbeds)}\",\n        // Chặn mọi hình ảnh ngoài self + whitelist\n        $\"img-src 'self' data: https://cdn.example.com\",\n        // Connect API: chỉ self (chặn fetch đến domain lạ)\n        $\"connect-src 'self'\",\n        // Báo cáo vi phạm CSP về endpoint\n        $\"report-uri /csp-report\",\n        $\"report-to csp-endpoint\"\n    });\n\n    // 5. Dùng Report-Only khi test (không chặn, chỉ báo cáo)\n    //    Khi confident, đổi sang: Content-Security-Policy (enforce)\n    ctx.Response.Headers.ContentSecurityPolicy = csp;\n    // Fallback X-Frame-Options cho trình duyệt cũ\n    ctx.Response.Headers.XFrameOptions = \"SAMEORIGIN\";\n    // Reporting endpoint header (newer spec)\n    ctx.Response.Headers[\"Reporting-Endpoints\"] =\n        \"csp-endpoint=\\\"https://example.com/csp-report\\\"\";\n\n    await next();\n});\n\n// ==================== ENDPOINT NHẬN CSP VIOLATION REPORT ====================\napp.MapPost(\"/csp-report\", async (HttpContext ctx) =>\n{\n    var report = await ctx.Request.ReadFromJsonAsync<CspViolationReport>();\n    // Log ra Seq/ELK/Splunk để monitor attack attempts\n    Console.WriteLine($\"[CSP VIOLATION] {report?.ViolatedDirective} \" +\n        $\"from {report?.BlockedURI} on page {report?.DocumentURI}\");\n    return Results.Ok();\n}).AllowAnonymous(); // CSP report từ trình duyệt, không có auth token\n\n// ==================== RAZOR VIEW: INJECT NONCE VÀO SCRIPT ====================\n// Trong .cshtml:\n//   <script nonce=\"@Context.Items[\"CspNonce\"]\">\n//     console.log('This inline script runs because it has the nonce');\n//   </script>\n//\n//   <!-- External script cũng cần nonce: -->\n//   <script src=\"/js/app.js\" nonce=\"@Context.Items[\"CspNonce\"]\"></script>\n//\n//   <!-- Iframe nhúng YouTube (phải trong frame-src whitelist): -->\n//   <iframe src=\"https://youtube.com/embed/abc\"\n//     sandbox=\"allow-scripts allow-same-origin allow-popups\"></iframe>\n\n// ==================== DTO ====================\npublic class CspViolationReport\n{\n    public string? ViolatedDirective { get; set; }\n    public string? BlockedURI { get; set; }\n    public string? DocumentURI { get; set; }\n    public string? OriginalPolicy { get; set; }\n    public string? ScriptSample { get; set; } // 40 ký tự đầu của script bị chặn\n}",
+              "calloutType": "tip",
+              "calloutTitle": "CSP Report-Only: Dry-run trước khi enforce",
+              "calloutTitleVi": "CSP Report-Only: Dry-run trước khi enforce",
+              "calloutText": "Khi áp dụng CSP lần đầu, dùng header `Content-Security-Policy-Report-Only` thay vì `Content-Security-Policy`. Trình duyệt sẽ log viOperationException vào console + gửi report đến `report-uri` nhưng **không chặn** gì cả. Chạy 1-2 tuần, review logs, whitelist thêm domain cần thiết, rồi đổi sang `Content-Security-Policy` (enforce mode).",
+              "calloutTextVi": "Khi áp dụng CSP lần đầu, dùng header `Content-Security-Policy-Report-Only` thay vì `Content-Security-Policy`. Trình duyệt sẽ log vi phạm vào console + gửi report đến `report-uri` nhưng **không chặn** gì cả. Chạy 1-2 tuần, review logs, whitelist thêm domain cần thiết, rồi đổi sang `Content-Security-Policy` (enforce mode)."
+            }
+          ],
+          "content": ""
+        },
+        {
+          "id": "iframe-bai-5-production-checklist-traps",
+          "seriesId": "iframe-security-series",
+          "lessonNumber": "Bài 5",
+          "level": "Advanced",
+          "levelVi": "Nâng cao",
+          "levelOrder": 5,
+          "title": "Production Checklist: 15 Cạm Bẫy Bảo Mật iframe & postMessage Phải Tránh",
+          "titleVi": "Production Checklist: 15 Cạm Bẫy Bảo Mật iframe & postMessage Phải Tránh",
+          "readingTime": "16 phút đọc",
+          "publishedDate": "05/11/2026",
+          "summary": "Tổng kết 15 lỗi phổ biến và best practice khi dùng iframe + postMessage + CSP trên production: wildcard targetOrigin, không verify event.origin, thiếu sandbox, CSP quá lỏng, cookie SameSite trong iframe, resize observer, và anti-patterns.",
+          "summaryVi": "Tổng kết 15 lỗi phổ biến và best practice khi dùng iframe + postMessage + CSP trên production: wildcard targetOrigin, không verify event.origin, thiếu sandbox, CSP quá lỏng, cookie SameSite trong iframe, resize observer, và anti-patterns.",
+          "tags": [
+            "iframe",
+            "postmessage",
+            "csp",
+            "security-checklist",
+            "production",
+            "best-practices"
+          ],
+          "sections": [
+            {
+              "heading": "1. 10 Cạm Bẫy Chết Người Với iframe & postMessage",
+              "headingVi": "1. 10 Cạm Bẫy Chết Người Với iframe & postMessage",
+              "paragraphs": [
+                "**Lỗi 1: `postMessage(data, \"*\")`** — Gửi tin đến bất kỳ origin nào sở hữu targetWindow. Nếu iframe bị redirect đến evil.com, dữ liệu rò rỉ. **Fix**: luôn truyền origin cụ thể.",
+                "**Lỗi 2: Không verify `event.origin`** — Bất kỳ trang nào cũng có thể `window.open` hoặc nhúng iframe và gửi postMessage đến bạn. Nếu không kiểm tra origin, attacker inject script gửi `{ type: 'PAYMENT_SUCCESS', orderId: 'fake' }` để lừa parent xử lý thanh toán giả. **Fix**: whitelist array, compare `new URL(event.origin).origin`.",
+                "**Lỗi 3: `sandbox=\"allow-scripts allow-same-origin\"` với iframe không tin tưởng** — Iframe con có thể sửa `sandbox` attribute của chính nó, thoát sandbox. **Fix**: chỉ kết hợp hai quyền này khi bạn kiểm soát 100% code iframe.",
+                "**Lỗi 4: Thiếu `frame-ancestors` CSP** — Trang bạn có thể bị clickjacking bởi bất kỳ ai. **Fix**: luôn set `frame-ancestors 'self'` hoặc whitelist.",
+                "**Lỗi 5: Cookie `SameSite=Strict` trong iframe** — Khi trang cha nhúng iframe cross-origin, cookie `SameSite=Strict` **KHÔNG** được gửi (trình duyệt coi iframe cross-origin là cross-site). Iframe mất session. **Fix**: dùng `SameSite=None; Secure` + CORS `Allow-Credentials` cho iframe cross-origin.",
+                "**Lỗi 6: `child-src` thay vì `frame-src`** — `child-src` đã deprecated từ CSP3. Trình duyệt vẫn hỗ trợ nhưng sẽ gỡ bỏ. **Fix**: dùng `frame-src` cho iframe, `worker-src` cho Web Workers.",
+                "**Lỗi 7: CSP `frame-src *`** — Cho phép nhúng iframe từ bất kỳ domain nào, kể cả evil.com. **Fix**: whitelist cụ thể từng domain.",
+                "**Lỗi 8: Không xử lý iframe load timeout** — Iframe cross-origin có thể chậm/treo. Parent chờ `WIDGET_READY` message mãi mãi. **Fix**: setTimeout reject, retry 3 lần, fallback UI.",
+                "**Lỗi 9: `event.source` null sau redirect** — Nếu iframe con redirect, `event.source` reference cũ bị invalid. Reply `event.source.postMessage` ném lỗi. **Fix**: check `event.source && !event.source.closed` trước khi reply.",
+                "**Lỗi 10: Structured clone không hỗ trợ Function/Symbol** — `postMessage` dùng structured cloning, không truyền được Function, Symbol, DOM nodes. **Fix**: serialize data thành plain object JSON trước khi gửi."
+              ],
+              "paragraphsVi": [
+                "**Lỗi 1: `postMessage(data, \"*\")`** — Gửi tin đến bất kỳ origin nào sở hữu targetWindow. Nếu iframe bị redirect đến evil.com, dữ liệu rò rỉ. **Fix**: luôn truyền origin cụ thể.",
+                "**Lỗi 2: Không verify `event.origin`** — Bất kỳ trang nào cũng có thể `window.open` hoặc nhúng iframe và gửi postMessage đến bạn. Nếu không kiểm tra origin, attacker inject script gửi `{ type: 'PAYMENT_SUCCESS', orderId: 'fake' }` để lừa parent xử lý thanh toán giả. **Fix**: whitelist array, compare `new URL(event.origin).origin`.",
+                "**Lỗi 3: `sandbox=\"allow-scripts allow-same-origin\"` với iframe không tin tưởng** — Iframe con có thể sửa `sandbox` attribute của chính nó, thoát sandbox. **Fix**: chỉ kết hợp hai quyền này khi bạn kiểm soát 100% code iframe.",
+                "**Lỗi 4: Thiếu `frame-ancestors` CSP** — Trang bạn có thể bị clickjacking bởi bất kỳ ai. **Fix**: luôn set `frame-ancestors 'self'` hoặc whitelist.",
+                "**Lỗi 5: Cookie `SameSite=Strict` trong iframe** — Khi trang cha nhúng iframe cross-origin, cookie `SameSite=Strict` **KHÔNG** được gửi (trình duyệt coi iframe cross-origin là cross-site). Iframe mất session. **Fix**: dùng `SameSite=None; Secure` + CORS `Allow-Credentials` cho iframe cross-origin.",
+                "**Lỗi 6: `child-src` thay vì `frame-src`** — `child-src` đã deprecated từ CSP3. Trình duyệt vẫn hỗ trợ nhưng sẽ gỡ bỏ. **Fix**: dùng `frame-src` cho iframe, `worker-src` cho Web Workers.",
+                "**Lỗi 7: CSP `frame-src *`** — Cho phép nhúng iframe từ bất kỳ domain nào, kể cả evil.com. **Fix**: whitelist cụ thể từng domain.",
+                "**Lỗi 8: Không xử lý iframe load timeout** — Iframe cross-origin có thể chậm/treo. Parent chờ `WIDGET_READY` message mãi mãi. **Fix**: setTimeout reject, retry 3 lần, fallback UI.",
+                "**Lỗi 9: `event.source` null sau redirect** — Nếu iframe con redirect, `event.source` reference cũ bị invalid. Reply `event.source.postMessage` ném lỗi. **Fix**: check `event.source && !event.source.closed` trước khi reply.",
+                "**Lỗi 10: Structured clone không hỗ trợ Function/Symbol** — `postMessage` dùng structured cloning, không truyền được Function, Symbol, DOM nodes. **Fix**: serialize data thành plain object JSON trước khi gửi."
+              ],
+              "codeTitle": "Anti-pattern vs Best Practice: Before/After",
+              "codeLanguage": "javascript",
+              "codeContent": "// ==================== ❌ ANTI-PATTERN (Sai) ====================\n\n// Lỗi 1: Wildcard targetOrigin\niframe.contentWindow.postMessage({ token: 'secret123' }, '*');\n\n// Lỗi 2: Không verify event.origin\nwindow.addEventListener('message', function(event) {\n  if (event.data.type === 'PAYMENT_SUCCESS') processPayment(event.data);\n});\n\n// Lỗi 3: Sandbox escape\n// <iframe sandbox=\"allow-scripts allow-same-origin\" src=\"https://untrusted.com\">\n\n// Lỗi 5: Cookie SameSite=Strict trong iframe cross-origin\n// options.Cookie.SameSite = SameSiteMode.Strict;\n// → iframe không nhận cookie → mất session\n\n// ==================== ✅ BEST PRACTICE (Đúng) ====================\n\n// Fix 1: targetOrigin cụ thể\nvar CHILD = 'https://widget.example.com';\niframe.contentWindow.postMessage({ token: 'secret123' }, CHILD);\n\n// Fix 2: Verify event.origin + whitelist\nvar ALLOWED = new Set(['https://widget.example.com', 'https://chat.example.com']);\nwindow.addEventListener('message', function(event) {\n  var origin = new URL(event.origin).origin; // normalize\n  if (!ALLOWED.has(origin)) return; // ← reject unknown origin\n\n  // Verify message structure\n  if (!event.data || typeof event.data !== 'object') return;\n  if (typeof event.data.type !== 'string') return;\n\n  // Verify event.source still valid\n  if (!event.source || event.source.closed) return;\n\n  switch (event.data.type) {\n    case 'PAYMENT_SUCCESS':\n      if (typeof event.data.orderId === 'string') {\n        processPayment(event.data.orderId);\n      }\n      break;\n  }\n});\n\n// Fix 3: Sandbox an toàn (không kết hợp allow-scripts + allow-same-origin với untrusted)\n// <iframe sandbox=\"allow-scripts allow-forms\" src=\"https://widget.example.com\">\n//   → iframe chạy JS (allow-scripts) nhưng ở origin null (không allow-same-origin)\n//   → không đọc được cookie, không thoát sandbox\n\n// Fix 5: Cookie SameSite=None cho iframe cross-origin\n// options.Cookie.SameSite = SameSiteMode.None;\n// options.Cookie.Secure = true; // bắt buộc khi SameSite=None\n// + CORS: builder.AllowAnyOrigin().AllowCredentials();\n//   hoặc builder.WithOrigins(\"https://parent.com\").AllowCredentials();",
+              "calloutType": "info",
+              "calloutTitle": "5 Best Practice追加 (Lỗi 11-15)",
+              "calloutTitleVi": "5 Best Practice追加 (Lỗi 11-15)",
+              "calloutText": "Lỗi 11: Resize iframe qua postMessage (truyền scrollHeight, parent set iframe.style.height). Lỗi 12: `loading=\"lazy\"` cho iframe dưới fold. Lỗi 13: `referrerpolicy=\"no-referrer\"` nếu không muốn leak URL cha. Lỗi 14: `allow=\"camera; microphone\"` cho permission policy (thay vì attribute trên iframe). Lỗi 15: Test CSP với `report-only` trước, enforce sau 1-2 tuần.",
+              "calloutTextVi": "Lỗi 11: Resize iframe qua postMessage (truyền scrollHeight, parent set iframe.style.height). Lỗi 12: `loading=\"lazy\"` cho iframe dưới fold. Lỗi 13: `referrerpolicy=\"no-referrer\"` nếu không muốn leak URL cha. Lỗi 14: `allow=\"camera; microphone\"` cho permission policy (thay vì attribute trên iframe). Lỗi 15: Test CSP với `report-only` trước, enforce sau 1-2 tuần."
+            },
+            {
+              "heading": "2. Production Checklist: 20 Tick-Box Trước Khi Ship",
+              "headingVi": "2. Production Checklist: 20 Tick-Box Trước Khi Ship",
+              "paragraphs": [
+                "Dành cho dev/reviewer, checklist 20 mục audit trước khi ship tính năng iframe:",
+                "**Phía iframe nhúng (parent)**: (1) `sandbox` attribute có đúng quyền tối thiểu? (2) `frame-src` CSP whitelist domain iframe src? (3) `loading=\"lazy\"` cho iframe ngoài viewport? (4) postMessage gửi với targetOrigin cụ thể (không `\"*\"`)? (5) `message` event handler verify `event.origin`? (6) Timeout + retry nếu iframe không gửi `READY`? (7) `referrerpolicy` nếu cần ẩn URL cha? (8) `title` attribute cho accessibility (screen reader)?",
+                "**Phía bị nhúng (child/iframe content)**: (9) `frame-ancestors` CSP set `'self'` + whitelist domain? (10) X-Frame-Options SAMEORIGIN fallback? (11) Cookie `SameSite=None; Secure` nếu iframe cross-origin cần session? (12) CORS `Allow-Credentials` + whitelist origin cha? (13) `message` handler verify `event.origin` chỉ chấp nhận parent origin? (14) Không check `window.parent === window` (iframe luôn có parent ≠ self)? (15) Resize message gửi `scrollHeight` cho parent auto-resize?",
+                "**CSP tổng thể**: (16) `script-src` dùng nonce (không `'unsafe-inline'`)? (17) `report-uri` / `report-to` endpoint log violation? (18) Test với `Content-Security-Policy-Report-Only` trước khi enforce? (19) `object-src 'none'` (chặn Flash/plugin)? (20) `base-uri 'self'` (chặn `<base>` injection)?"
+              ],
+              "paragraphsVi": [
+                "Dành cho dev/reviewer, checklist 20 mục audit trước khi ship tính năng iframe:",
+                "**Phía iframe nhúng (parent)**: (1) `sandbox` attribute có đúng quyền tối thiểu? (2) `frame-src` CSP whitelist domain iframe src? (3) `loading=\"lazy\"` cho iframe ngoài viewport? (4) postMessage gửi với targetOrigin cụ thể (không `\"*\"`)? (5) `message` event handler verify `event.origin`? (6) Timeout + retry nếu iframe không gửi `READY`? (7) `referrerpolicy` nếu cần ẩn URL cha? (8) `title` attribute cho accessibility (screen reader)?",
+                "**Phía bị nhúng (child/iframe content)**: (9) `frame-ancestors` CSP set `'self'` + whitelist domain? (10) X-Frame-Options SAMEORIGIN fallback? (11) Cookie `SameSite=None; Secure` nếu iframe cross-origin cần session? (12) CORS `Allow-Credentials` + whitelist origin cha? (13) `message` handler verify `event.origin` chỉ chấp nhận parent origin? (14) Không check `window.parent === window` (iframe luôn có parent ≠ self)? (15) Resize message gửi `scrollHeight` cho parent auto-resize?",
+                "**CSP tổng thể**: (16) `script-src` dùng nonce (không `'unsafe-inline'`)? (17) `report-uri` / `report-to` endpoint log violation? (18) Test với `Content-Security-Policy-Report-Only` trước khi enforce? (19) `object-src 'none'` (chặn Flash/plugin)? (20) `base-uri 'self'` (chặn `<base>` injection)?"
+              ],
+              "codeTitle": "CSP Audit Snippet: DevTools Console check nhanh",
+              "codeLanguage": "javascript",
+              "codeContent": "// ==================== AUDIT CSP HIỆN TẠI TRONG DEVTOOLS ====================\n// Paste vào Console, chạy trên trang cần audit:\n\n// 1. Đọc CSP header hiện tại\nfetch(location.href, { method: 'GET' }).then(r => {\n  var csp = r.headers.get('Content-Security-Policy');\n  var xfo = r.headers.get('X-Frame-Options');\n  console.log('CSP:', csp || '(KHÔNG CÓ — NGUY HIỂM!)');\n  console.log('X-Frame-Options:', xfo || '(KHÔNG CÓ — NGUY HIỂM!)');\n\n  if (!csp) { console.error('❌ THIẾU CSP — clickjacking risk!'); return; }\n\n  // Parse CSP directives\n  var directives = {};\n  csp.split(';').forEach(function(d) {\n    var parts = d.trim().split(/\\s+/);\n    if (parts[0]) directives[parts[0]] = parts.slice(1);\n  });\n\n  // Audit từng directive iframe-related\n  console.log('\\n=== IFRAME AUDIT ===');\n  console.log('frame-ancestors:', directives['frame-ancestors'] || '(missing — ai cũng nhúng được!)');\n  console.log('frame-src:', directives['frame-src'] || '(missing — nhúng được từ bất kỳ đâu!)');\n  console.log('child-src:', directives['child-src'] || '(ok — deprecated anyway)');\n\n  // Warning flags\n  if (!directives['frame-ancestors']) console.warn('❌ frame-ancestors missing');\n  if (directives['frame-ancestors']?.includes('*')) console.warn('❌ frame-ancestors *');\n  if (directives['frame-src']?.includes('*')) console.warn('❌ frame-src *');\n  if (directives['script-src']?.includes(\"'unsafe-inline'\")) console.warn('❌ unsafe-inline');\n});\n\n// 2. Test postMessage security: giả lập tấn công\n//    Kẻ tấn công mở popup gửi message độc hại:\n//    var w = window.open('https://victim.com');\n//    w.postMessage({ type: 'PAYMENT_SUCCESS', orderId: 'HACKED' }, '*');\n//    → Nếu victim không verify event.origin → xử lý thanh toán giả!",
+              "calloutType": "tip",
+              "calloutTitle": "Review Checklist Template cho PR",
+              "calloutTitleVi": "Review Checklist Template cho PR",
+              "calloutText": "Tạo PR template trên GitHub với 20 tick-box trên. Yêu cầu reviewer tick từng mục trước khi approve. Đặc biệt mục (4) targetOrigin và (9) frame-ancestors — hai lỗi phổ biến nhất, chiếm 80% incident iframe security.",
+              "calloutTextVi": "Tạo PR template trên GitHub với 20 tick-box trên. Yêu cầu reviewer tick từng mục trước khi approve. Đặc biệt mục (4) targetOrigin và (9) frame-ancestors — hai lỗi phổ biến nhất, chiếm 80% incident iframe security."
+            }
+          ],
+          "content": ""
+        }
+      ]
     }
   ]
 }
