@@ -1,5 +1,5 @@
-// Dedicated TOEIC topic audio lesson player using the browser Web Speech API.
-// Supports continuous playback, word repetition, shadowing pauses, loop mode, and live UI sync.
+// Dedicated TOEIC topic audio lesson player using the browser Web Speech API
+// with an automatic HTML5 audio fallback for Vietnamese when no local vi-VN voice exists.
 window.ToeicAudio = (() => {
     let dotNetRef = null;
     let items = [];
@@ -9,6 +9,7 @@ window.ToeicAudio = (() => {
     let isPlaying = false;
     let isPaused = false;
     let pauseTimer = null;
+    let currentAudio = null;
     let sessionToken = 0;
 
     let options = {
@@ -23,16 +24,37 @@ window.ToeicAudio = (() => {
     function pickVoice(langPrefix) {
         if (!("speechSynthesis" in window)) return null;
         const voices = window.speechSynthesis.getVoices() || [];
-        const exact = voices.find(v => v.lang.toLowerCase().startsWith(langPrefix + "-") && v.localService)
-            || voices.find(v => v.lang.toLowerCase().startsWith(langPrefix + "-"))
-            || voices.find(v => v.lang.toLowerCase().startsWith(langPrefix));
-        return exact || null;
+        const p = langPrefix.toLowerCase();
+        return voices.find(v => {
+                const l = v.lang.toLowerCase();
+                return (l.startsWith(p + "-") || l.startsWith(p + "_")) && v.localService;
+            })
+            || voices.find(v => {
+                const l = v.lang.toLowerCase();
+                return l.startsWith(p + "-") || l.startsWith(p + "_");
+            })
+            || voices.find(v => v.lang.toLowerCase().startsWith(p))
+            || null;
     }
 
     function clearTimers() {
         if (pauseTimer !== null) {
             clearTimeout(pauseTimer);
             pauseTimer = null;
+        }
+    }
+
+    function stopCurrentAudio() {
+        if (currentAudio) {
+            try {
+                currentAudio.onended = null;
+                currentAudio.onerror = null;
+                currentAudio.pause();
+                currentAudio.src = "";
+            } catch {
+                // Ignore cleanup errors
+            }
+            currentAudio = null;
         }
     }
 
@@ -54,10 +76,33 @@ window.ToeicAudio = (() => {
         }
     }
 
+    // Play Vietnamese meaning via fallback audio stream when browser lacks a vi-VN SpeechSynthesis voice.
+    function speakVietnameseFallback(text, token) {
+        stopCurrentAudio();
+        const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=${encodeURIComponent(text)}`;
+        const audio = new Audio(url);
+        audio.playbackRate = Math.min(1.25, Math.max(0.75, (options.rate || 0.9) + 0.05));
+        currentAudio = audio;
+
+        const advance = () => {
+            if (currentAudio === audio) currentAudio = null;
+            if (token !== sessionToken || !isPlaying || isPaused) return;
+            queueIndex++;
+            stepQueue(token);
+        };
+
+        audio.onended = advance;
+        audio.onerror = advance;
+
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(() => advance());
+        }
+    }
+
     // Build a flat segment queue starting from startWordIdx.
     function buildQueue(startWordIdx) {
         const result = [];
-        const hasViVoice = !!pickVoice("vi");
         const repeatCount = Math.max(1, Math.min(3, options.repeatWord || 1));
 
         for (let wIdx = startWordIdx; wIdx < items.length; wIdx++) {
@@ -83,8 +128,8 @@ window.ToeicAudio = (() => {
                 }
             }
 
-            // 2. Vietnamese meaning (only spoken if a Vietnamese voice is available)
-            if ((options.mode === "en_vi" || options.mode === "en_vi_ex") && item.vi && hasViVoice) {
+            // 2. Vietnamese meaning (uses native vi-VN voice or automatic fallback audio)
+            if ((options.mode === "en_vi" || options.mode === "en_vi_ex") && item.vi) {
                 result.push({
                     type: "speak",
                     lang: "vi-VN",
@@ -148,11 +193,17 @@ window.ToeicAudio = (() => {
             return;
         }
 
+        const isVi = seg.lang.startsWith("vi");
+        const voice = pickVoice(isVi ? "vi" : "en");
+
+        if (isVi && !voice) {
+            speakVietnameseFallback(seg.text, token);
+            return;
+        }
+
         const utterance = new SpeechSynthesisUtterance(seg.text);
         utterance.lang = seg.lang;
-        utterance.rate = seg.lang.startsWith("vi") ? Math.min(1.1, (options.rate || 0.9) + 0.05) : (options.rate || 0.9);
-
-        const voice = pickVoice(seg.lang.startsWith("vi") ? "vi" : "en");
+        utterance.rate = isVi ? Math.min(1.1, (options.rate || 0.9) + 0.05) : (options.rate || 0.9);
         if (voice) {
             utterance.voice = voice;
         }
@@ -175,6 +226,7 @@ window.ToeicAudio = (() => {
     function stopInternal(notify) {
         sessionToken++;
         clearTimers();
+        stopCurrentAudio();
         if ("speechSynthesis" in window) {
             window.speechSynthesis.cancel();
         }
@@ -189,8 +241,16 @@ window.ToeicAudio = (() => {
         init(ref) {
             dotNetRef = ref;
             if ("speechSynthesis" in window) {
-                // Trigger voice list population in Chromium browsers
                 window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = () => {
+                    if (dotNetRef) {
+                        try {
+                            dotNetRef.invokeMethodAsync("OnVoicesUpdated", this.checkVoices());
+                        } catch {
+                            // Ignore if disposed
+                        }
+                    }
+                };
             }
         },
 
@@ -232,6 +292,7 @@ window.ToeicAudio = (() => {
             isPaused = true;
             sessionToken++;
             clearTimers();
+            stopCurrentAudio();
             if ("speechSynthesis" in window) {
                 window.speechSynthesis.cancel();
             }
@@ -241,7 +302,6 @@ window.ToeicAudio = (() => {
         resume() {
             if (!isPlaying || !isPaused) return;
             isPaused = false;
-            // Re-align queueIndex to the start of the current word so the resumed word plays cleanly
             const wordStartIdx = queue.findIndex(q => q.wordIndex === currentWordIndex);
             if (wordStartIdx >= 0) {
                 queueIndex = wordStartIdx;
@@ -293,6 +353,9 @@ window.ToeicAudio = (() => {
 
         dispose() {
             stopInternal(false);
+            if ("speechSynthesis" in window) {
+                window.speechSynthesis.onvoiceschanged = null;
+            }
             dotNetRef = null;
             items = [];
             queue = [];
