@@ -162,4 +162,25 @@ public class ToeicJsonTest
             }
         }
     }
+
+    [Fact]
+    public void TestNoDuplicateWordsAcrossAllCategories()
+    {
+        var data = LoadToeicData();
+        var seenGlobal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var category in data.VocabCategories)
+        {
+            foreach (var item in category.Items)
+            {
+                var en = item.En.Trim();
+                Assert.False(
+                    seenGlobal.TryGetValue(en, out var firstCat),
+                    $"Duplicate word '{en}' found in '{category.Id}' (already present in '{firstCat}')");
+                seenGlobal[en] = category.Id;
+            }
+        }
+
+        Assert.Equal(2050, seenGlobal.Count);
+    }
 }

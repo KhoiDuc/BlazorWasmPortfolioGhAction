@@ -2,6 +2,7 @@
 @using BlazorWasmPortfolioGhAction.Services.Toeic
 @using BlazorWasmPortfolioGhAction.Services.Trading.Broker
 @using BlazorWasmPortfolioGhAction.Pages.ToeicTabs
+@implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject IDailyVocabService DailyVocabService
 @inject IBrokerAuthService BrokerAuth
@@ -22,37 +23,37 @@
     <div class="toeic-filter-pills" style="margin-bottom: 2rem;">
         <button type="button"
                 class="toeic-filter-chip @(_vocabMode == "daily" ? "active" : "")"
-                @onclick='() => _vocabMode = "daily"'>
+                @onclick='() => SwitchVocabMode("daily")'>
             <i class="bi bi-stars me-1 text-info"></i> 🎯 Hôm nay (@(_dailyResult?.Words.Count ?? 0) từ)
         </button>
         <button type="button"
                 class="toeic-filter-chip @(_vocabMode == "flashcard" ? "active" : "")"
-                @onclick='() => _vocabMode = "flashcard"'>
+                @onclick='() => SwitchVocabMode("flashcard")'>
             <i class="bi bi-card-heading me-1 text-warning"></i> Thẻ Nhớ 3D (@AllWords.Count từ)
         </button>
         <button type="button"
                 class="toeic-filter-chip @(_vocabMode == "confusing" ? "active" : "")"
-                @onclick='() => _vocabMode = "confusing"'>
+                @onclick='() => SwitchVocabMode("confusing")'>
             <i class="bi bi-slash-circle me-1 text-danger"></i> Cặp Từ Dễ Nhầm Lẫn (@(Data.ConfusingWords?.Count ?? 0) cặp)
         </button>
         <button type="button"
                 class="toeic-filter-chip @(_vocabMode == "phrasal" ? "active" : "")"
-                @onclick='() => _vocabMode = "phrasal"'>
+                @onclick='() => SwitchVocabMode("phrasal")'>
             <i class="bi bi-lightning-charge-fill me-1 text-primary"></i> Cụm Động Từ Hay Gặp (@(Data.PhrasalVerbs?.Count ?? 0) cụm)
         </button>
         <button type="button"
                 class="toeic-filter-chip @(_vocabMode == "game" ? "active" : "")"
-                @onclick='() => _vocabMode = "game"'>
+                @onclick='() => SwitchVocabMode("game")'>
             <i class="bi bi-controller me-1 text-success"></i> 🎮 Game Ôn Tập
         </button>
         <button type="button"
                 class="toeic-filter-chip @(_vocabMode == "vocab" ? "active" : "")"
-                @onclick='() => _vocabMode = "vocab"'>
+                @onclick='() => SwitchVocabMode("vocab")'>
             <i class="bi bi-grid-fill me-1"></i> Danh Sách Từ Vựng @Data.VocabCategories.Count Chủ Đề
         </button>
         <button type="button"
                 class="toeic-filter-chip @(_vocabMode == "paraphrase" ? "active" : "")"
-                @onclick='() => _vocabMode = "paraphrase"'>
+                @onclick='() => SwitchVocabMode("paraphrase")'>
             <i class="bi bi-arrow-left-right me-1"></i> Ma Trận Paraphrase
         </button>
     </div>
@@ -414,7 +415,7 @@
                 {
                     <button type="button"
                             class="toeic-filter-chip @(_selectedCatId == cat.Id ? "active" : "")"
-                            @onclick="() => _selectedCatId = cat.Id">
+                            @onclick="() => SelectVocabCategory(cat.Id)">
                         <i class="bi @cat.Icon me-1"></i> @cat.Name
                     </button>
                 }
@@ -422,7 +423,7 @@
         }
 
         <div class="toeic-vocab-section">
-            <div style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 0.75rem;">
                 <div>
                     <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--color-brand-symbol, #ca8a04); margin: 0 0 0.25rem;">
                         @(isSearching && _searchAcrossAllCategories ? "Kết Quả Tìm Kiếm Toàn Diện" : currentCat.NameVi)
@@ -431,7 +432,178 @@
                         @displayedWords.Count từ vựng hiển thị
                     </span>
                 </div>
+
+                @if (!isSearching || !_searchAcrossAllCategories)
+                {
+                    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                        <button type="button"
+                                class="toeic-timer-btn @(_showAudioPlayer ? "secondary" : "primary")"
+                                @onclick="() => ToggleAudioPlayer(currentCat)">
+                            <i class="bi @(_audioIsPlaying && _audioCatId == currentCat.Id ? "bi-soundwave" : "bi-headphones") me-1"></i>
+                            @(_showAudioPlayer ? "Thu gọn Bài Nghe" : $"Nghe Toàn Bộ Chủ Đề ({currentCat.Items.Count} từ)")
+                        </button>
+                    </div>
+                }
             </div>
+
+            @if (_showAudioPlayer && (!isSearching || !_searchAcrossAllCategories))
+            {
+                var playingWord = AudioCurrentWord;
+                var pct = _audioPlaylist.Count > 0 ? Math.Round((double)(_audioCurrentIndex + 1) / _audioPlaylist.Count * 100, 1) : 0;
+                <div class="toeic-audio-player">
+                    <div class="toeic-audio-header">
+                        <div class="toeic-audio-title-wrap">
+                            <span class="toeic-audio-badge">
+                                <i class="bi bi-broadcast me-1"></i> Bài Nghe Shadowing
+                            </span>
+                            <strong class="toeic-audio-cat-name">@currentCat.Name</strong>
+                            <span class="toeic-audio-counter">
+                                @if (_audioPlaylist.Count > 0)
+                                {
+                                    @($"Từ {_audioCurrentIndex + 1} / {_audioPlaylist.Count}")
+                                }
+                                else
+                                {
+                                    @("0 từ")
+                                }
+                            </span>
+                        </div>
+                        @if (_audioIsPlaying)
+                        {
+                            <span class="toeic-audio-phase-pill @(_audioIsPaused ? "paused" : _audioPhase)">
+                                @GetAudioPhaseLabel()
+                            </span>
+                        }
+                    </div>
+
+                    @if (!_audioSupported)
+                    {
+                        <div class="toeic-audio-notice warn">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                            Trình duyệt hiện tại không hỗ trợ Web Speech API để phát âm thanh tự động.
+                        </div>
+                    }
+                    else if (!_audioHasVi && _audioMode != "en_only")
+                    {
+                        <div class="toeic-audio-notice info">
+                            <i class="bi bi-info-circle-fill me-1"></i>
+                            Trình duyệt/hệ điều hành chưa cài giọng đọc tiếng Việt (vi-VN), hệ thống sẽ tự động đọc phần tiếng Anh và giữ khoảng nghỉ để bạn nhẩm nghĩa &amp; nhại theo.
+                        </div>
+                    }
+
+                    @if (playingWord != null)
+                    {
+                        <div class="toeic-audio-spotlight">
+                            <div class="toeic-audio-spot-main">
+                                <span class="toeic-audio-spot-en">@playingWord.En</span>
+                                <span class="toeic-audio-spot-ipa">@playingWord.Ipa</span>
+                                <span class="toeic-word-pos">@playingWord.Pos</span>
+                            </div>
+                            <div class="toeic-audio-spot-vi">@playingWord.Vi</div>
+                            <div class="toeic-audio-spot-ex">"@playingWord.Example"</div>
+                        </div>
+                    }
+
+                    <div class="toeic-audio-progress-track">
+                        <div class="toeic-audio-progress-fill" style="width: @(pct)%;"></div>
+                    </div>
+
+                    <div class="toeic-audio-controls">
+                        <div class="toeic-audio-transport">
+                            <button type="button" class="toeic-tool-btn" title="Từ trước"
+                                    disabled="@(!_audioIsPlaying || _audioCurrentIndex <= 0)"
+                                    @onclick="PrevAudioWord">
+                                <i class="bi bi-skip-backward-fill"></i>
+                            </button>
+
+                            @if (!_audioIsPlaying)
+                            {
+                                <button type="button" class="toeic-timer-btn primary" @onclick="() => StartAudioLesson(currentCat, 0)">
+                                    <i class="bi bi-play-fill me-1"></i> Phát Bài Nghe
+                                </button>
+                            }
+                            else if (_audioIsPaused)
+                            {
+                                <button type="button" class="toeic-timer-btn primary" @onclick="ResumeAudioLesson">
+                                    <i class="bi bi-play-fill me-1"></i> Tiếp tục
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="toeic-timer-btn primary" @onclick="PauseAudioLesson">
+                                    <i class="bi bi-pause-fill me-1"></i> Tạm dừng
+                                </button>
+                            }
+
+                            <button type="button" class="toeic-tool-btn" title="Từ tiếp theo"
+                                    disabled="@(!_audioIsPlaying || _audioCurrentIndex >= _audioPlaylist.Count - 1)"
+                                    @onclick="NextAudioWord">
+                                <i class="bi bi-skip-forward-fill"></i>
+                            </button>
+
+                            @if (_audioIsPlaying)
+                            {
+                                <button type="button" class="toeic-timer-btn secondary" title="Dừng hẳn" @onclick="StopAudioLesson">
+                                    <i class="bi bi-stop-fill me-1"></i> Dừng
+                                </button>
+                            }
+                        </div>
+
+                        <div class="toeic-audio-settings">
+                            <label class="toeic-audio-setting">
+                                <span>Nội dung</span>
+                                <select value="@_audioMode" @onchange="OnAudioModeChanged">
+                                    <option value="en_vi_ex">Từ + Nghĩa + Ví dụ</option>
+                                    <option value="en_vi">Từ + Nghĩa</option>
+                                    <option value="en_only">Chỉ tiếng Anh (Nhại)</option>
+                                </select>
+                            </label>
+
+                            <label class="toeic-audio-setting">
+                                <span>Tốc độ</span>
+                                <select value="@_audioRate" @onchange="OnAudioRateChanged">
+                                    <option value="0.75">0.75x</option>
+                                    <option value="0.9">0.9x</option>
+                                    <option value="1">1.0x</option>
+                                    <option value="1.2">1.2x</option>
+                                </select>
+                            </label>
+
+                            <label class="toeic-audio-setting">
+                                <span>Lặp từ</span>
+                                <select value="@_audioRepeatWord" @onchange="OnAudioRepeatChanged">
+                                    <option value="1">1x</option>
+                                    <option value="2">2x</option>
+                                    <option value="3">3x</option>
+                                </select>
+                            </label>
+
+                            <label class="toeic-audio-setting">
+                                <span>Nghỉ nhại</span>
+                                <select value="@_audioShadowPauseMs" @onchange="OnAudioPauseChanged">
+                                    <option value="0">0s</option>
+                                    <option value="1500">1.5s</option>
+                                    <option value="3000">3s</option>
+                                </select>
+                            </label>
+
+                            <button type="button"
+                                    class="toeic-audio-toggle @(_audioLoopAll ? "active" : "")"
+                                    title="Tự động lặp lại toàn bộ chủ đề"
+                                    @onclick="ToggleAudioLoop">
+                                <i class="bi bi-repeat me-1"></i> Lặp cả bài
+                            </button>
+
+                            <button type="button"
+                                    class="toeic-audio-toggle @(_audioUnlearnedOnly ? "active" : "")"
+                                    title="Chỉ nghe những từ chưa đánh dấu đã thuộc"
+                                    @onclick="() => ToggleAudioScope(currentCat)">
+                                <i class="bi bi-funnel me-1"></i> Chỉ từ chưa thuộc
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
 
             @if (!displayedWords.Any())
             {
@@ -450,7 +622,9 @@
                     @foreach (var word in displayedWords)
                     {
                         var isLearned = _learnedWords.Contains(word.En);
-                        <div class="toeic-word-card">
+                        var isSpeaking = _audioIsPlaying && AudioCurrentWord != null &&
+                                         string.Equals(AudioCurrentWord.En, word.En, StringComparison.OrdinalIgnoreCase);
+                        <div class="toeic-word-card @(isSpeaking ? "is-speaking" : "")">
                             <div class="toeic-word-top-row">
                                 <span class="toeic-word-en">@word.En</span>
                                 <div style="display: flex; gap: 0.35rem; align-items: center;">
@@ -467,12 +641,23 @@
 
                             <div class="toeic-word-ipa-row">
                                 <span class="toeic-word-ipa">@word.Ipa</span>
-                                <button type="button"
-                                        class="toeic-tts-btn"
-                                        title="Phát âm tiếng Anh chuẩn"
-                                        @onclick="() => PlayAudio(word.En)">
-                                    <i class="bi bi-volume-up-fill"></i>
-                                </button>
+                                <div style="display: flex; gap: 0.25rem; align-items: center;">
+                                    @if (!isSearching || !_searchAcrossAllCategories)
+                                    {
+                                        <button type="button"
+                                                class="toeic-tts-btn"
+                                                title="Nghe bài giảng từ từ này"
+                                                @onclick="() => PlayLessonFromWord(currentCat, word)">
+                                            <i class="bi bi-play-circle-fill"></i>
+                                        </button>
+                                    }
+                                    <button type="button"
+                                            class="toeic-tts-btn"
+                                            title="Phát âm tiếng Anh chuẩn"
+                                            @onclick="() => PlayAudio(word.En)">
+                                        <i class="bi bi-volume-up-fill"></i>
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="toeic-word-vi">@word.Vi</div>
@@ -975,5 +1160,282 @@
     private async Task PlayAudio(string text)
     {
         await OnSpeak.InvokeAsync(text);
+    }
+
+    // Topic Audio Lesson (Shadowing Player) state and handlers
+    private DotNetObjectReference<ToeicVocabTab>? _audioDotNetRef;
+    private bool _showAudioPlayer = false;
+    private bool _audioIsPlaying = false;
+    private bool _audioIsPaused = false;
+    private int _audioCurrentIndex = 0;
+    private string _audioPhase = "idle";
+    private string _audioCatId = "";
+    private string _audioMode = "en_vi_ex";
+    private double _audioRate = 0.9;
+    private int _audioRepeatWord = 1;
+    private int _audioShadowPauseMs = 1500;
+    private bool _audioLoopAll = false;
+    private bool _audioUnlearnedOnly = false;
+    private bool _audioSupported = true;
+    private bool _audioHasVi = true;
+    private List<ToeicWordItem> _audioPlaylist = new();
+
+    private ToeicWordItem? AudioCurrentWord =>
+        _audioCurrentIndex >= 0 && _audioCurrentIndex < _audioPlaylist.Count
+            ? _audioPlaylist[_audioCurrentIndex]
+            : null;
+
+    private async Task SwitchVocabMode(string mode)
+    {
+        if (_vocabMode != mode && _audioIsPlaying)
+        {
+            await StopAudioLesson();
+        }
+        _vocabMode = mode;
+    }
+
+    private async Task EnsureAudioInitializedAsync()
+    {
+        if (_audioDotNetRef == null)
+        {
+            _audioDotNetRef = DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("ToeicAudio.init", _audioDotNetRef);
+            }
+            catch { }
+        }
+
+        try
+        {
+            var status = await JS.InvokeAsync<AudioVoiceStatus>("ToeicAudio.checkVoices");
+            _audioSupported = status.Supported;
+            _audioHasVi = status.HasVi;
+        }
+        catch { }
+    }
+
+    private async Task SelectVocabCategory(string catId)
+    {
+        if (_selectedCatId != catId)
+        {
+            _selectedCatId = catId;
+            if (_audioIsPlaying)
+            {
+                await StopAudioLesson();
+            }
+            var cat = Data.VocabCategories.FirstOrDefault(c => c.Id == catId);
+            if (cat != null && _showAudioPlayer)
+            {
+                RebuildPlaylist(cat);
+                _audioCurrentIndex = 0;
+            }
+        }
+    }
+
+    private void RebuildPlaylist(ToeicVocabCategory cat)
+    {
+        _audioCatId = cat.Id;
+        _audioPlaylist = _audioUnlearnedOnly
+            ? cat.Items.Where(w => !_learnedWords.Contains(w.En)).ToList()
+            : cat.Items.ToList();
+    }
+
+    private async Task ToggleAudioPlayer(ToeicVocabCategory cat)
+    {
+        _showAudioPlayer = !_showAudioPlayer;
+        if (_showAudioPlayer)
+        {
+            await EnsureAudioInitializedAsync();
+            RebuildPlaylist(cat);
+            if (!_audioIsPlaying) _audioCurrentIndex = 0;
+        }
+        else if (_audioIsPlaying)
+        {
+            await StopAudioLesson();
+        }
+    }
+
+    private async Task StartAudioLesson(ToeicVocabCategory cat, int startIndex)
+    {
+        await EnsureAudioInitializedAsync();
+        RebuildPlaylist(cat);
+        if (_audioPlaylist.Count == 0 || !_audioSupported) return;
+
+        var safeIndex = Math.Clamp(startIndex, 0, _audioPlaylist.Count - 1);
+        _audioCurrentIndex = safeIndex;
+        _audioIsPlaying = true;
+        _audioIsPaused = false;
+        _audioPhase = "en";
+
+        var payload = _audioPlaylist.Select(w => new { en = w.En, vi = w.Vi, example = w.Example }).ToList();
+        var opts = BuildAudioOptions();
+        await JS.InvokeVoidAsync("ToeicAudio.startLesson", payload, opts, safeIndex);
+    }
+
+    private async Task PlayLessonFromWord(ToeicVocabCategory cat, ToeicWordItem word)
+    {
+        _showAudioPlayer = true;
+        RebuildPlaylist(cat);
+        var idx = _audioPlaylist.FindIndex(w => string.Equals(w.En, word.En, StringComparison.OrdinalIgnoreCase));
+        if (idx < 0)
+        {
+            // Fallback to full category list if word is not in unlearned filter
+            _audioUnlearnedOnly = false;
+            RebuildPlaylist(cat);
+            idx = _audioPlaylist.FindIndex(w => string.Equals(w.En, word.En, StringComparison.OrdinalIgnoreCase));
+        }
+        await StartAudioLesson(cat, Math.Max(0, idx));
+    }
+
+    private async Task PauseAudioLesson()
+    {
+        await JS.InvokeVoidAsync("ToeicAudio.pause");
+    }
+
+    private async Task ResumeAudioLesson()
+    {
+        await JS.InvokeVoidAsync("ToeicAudio.resume");
+    }
+
+    private async Task StopAudioLesson()
+    {
+        _audioIsPlaying = false;
+        _audioIsPaused = false;
+        _audioPhase = "idle";
+        try
+        {
+            await JS.InvokeVoidAsync("ToeicAudio.stop");
+        }
+        catch { }
+    }
+
+    private async Task PrevAudioWord()
+    {
+        if (_audioCurrentIndex > 0)
+        {
+            await JS.InvokeVoidAsync("ToeicAudio.jumpToWord", _audioCurrentIndex - 1);
+        }
+    }
+
+    private async Task NextAudioWord()
+    {
+        if (_audioCurrentIndex < _audioPlaylist.Count - 1)
+        {
+            await JS.InvokeVoidAsync("ToeicAudio.jumpToWord", _audioCurrentIndex + 1);
+        }
+    }
+
+    private object BuildAudioOptions() => new
+    {
+        mode = _audioMode,
+        rate = _audioRate,
+        repeatWord = _audioRepeatWord,
+        shadowPauseMs = _audioShadowPauseMs,
+        loopAll = _audioLoopAll
+    };
+
+    private async Task SyncAudioOptionsAsync()
+    {
+        if (_audioDotNetRef != null)
+        {
+            await JS.InvokeVoidAsync("ToeicAudio.updateOptions", BuildAudioOptions());
+        }
+    }
+
+    private async Task OnAudioModeChanged(ChangeEventArgs e)
+    {
+        _audioMode = e.Value?.ToString() ?? "en_vi_ex";
+        await SyncAudioOptionsAsync();
+    }
+
+    private async Task OnAudioRateChanged(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var rate))
+        {
+            _audioRate = rate;
+            await SyncAudioOptionsAsync();
+        }
+    }
+
+    private async Task OnAudioRepeatChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var rep))
+        {
+            _audioRepeatWord = rep;
+            await SyncAudioOptionsAsync();
+        }
+    }
+
+    private async Task OnAudioPauseChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var pauseMs))
+        {
+            _audioShadowPauseMs = pauseMs;
+            await SyncAudioOptionsAsync();
+        }
+    }
+
+    private async Task ToggleAudioLoop()
+    {
+        _audioLoopAll = !_audioLoopAll;
+        await SyncAudioOptionsAsync();
+    }
+
+    private async Task ToggleAudioScope(ToeicVocabCategory cat)
+    {
+        _audioUnlearnedOnly = !_audioUnlearnedOnly;
+        if (_audioIsPlaying)
+        {
+            await StopAudioLesson();
+        }
+        RebuildPlaylist(cat);
+        _audioCurrentIndex = 0;
+    }
+
+    private string GetAudioPhaseLabel() => _audioIsPaused ? "Tạm dừng" : _audioPhase switch
+    {
+        "en" => "Đang đọc từ",
+        "vi" => "Nghĩa tiếng Việt",
+        "example" => "Câu ví dụ",
+        "shadow" => "Nghỉ nhại lại...",
+        _ => "Đang phát"
+    };
+
+    [JSInvokable]
+    public void OnAudioProgress(int wordIndex, string phase, bool isPlaying, bool isPaused)
+    {
+        _audioCurrentIndex = wordIndex;
+        _audioPhase = phase;
+        _audioIsPlaying = isPlaying;
+        _audioIsPaused = isPaused;
+        InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void OnAudioCompleted()
+    {
+        _audioIsPlaying = false;
+        _audioIsPaused = false;
+        _audioPhase = "idle";
+        InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("ToeicAudio.dispose");
+        }
+        catch { }
+        _audioDotNetRef?.Dispose();
+        _audioDotNetRef = null;
+    }
+
+    private sealed class AudioVoiceStatus
+    {
+        public bool Supported { get; set; }
+        public bool HasEn { get; set; }
+        public bool HasVi { get; set; }
     }
 }
