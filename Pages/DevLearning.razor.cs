@@ -31,6 +31,7 @@ public partial class DevLearning
     private string _searchTerm = "";
     private bool _showOnlyBookmarks = false;
     private string? _copiedCodeId = null;
+    private readonly Dictionary<string, DevSeries> _loadedSeries = new(StringComparer.OrdinalIgnoreCase);
 
     private string _catalogSearch = "";
     private string _selectedCatalogCategory = "all";
@@ -62,12 +63,12 @@ public partial class DevLearning
     {
         try
         {
-            _data = await Http.GetFromJsonAsync<DevBlogData>($"sample-data/dev-learning.json?v={DateTime.UtcNow.Ticks}", _jsonOpts);
-            ApplyRouteParameters();
+            _data = await Http.GetFromJsonAsync<DevBlogData>($"sample-data/dev-learning-index.json?v={DateTime.UtcNow.Ticks}", _jsonOpts);
+            await ApplyRouteParametersAsync();
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading dev-learning.json: {ex.Message}");
+            Console.WriteLine($"Error loading dev-learning-index.json: {ex.Message}");
         }
         finally
         {
@@ -75,15 +76,33 @@ public partial class DevLearning
         }
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         if (_data != null)
         {
-            ApplyRouteParameters();
+            await ApplyRouteParametersAsync();
         }
     }
 
-    private void ApplyRouteParameters()
+    private async Task<DevSeries?> LoadSeriesAsync(string seriesId)
+    {
+        if (_loadedSeries.TryGetValue(seriesId, out var cached))
+            return cached;
+        try
+        {
+            var full = await Http.GetFromJsonAsync<DevSeries>($"sample-data/dev-learning/{seriesId}.json?v={DateTime.UtcNow.Ticks}", _jsonOpts);
+            if (full != null)
+                _loadedSeries[seriesId] = full;
+            return full;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading series {seriesId}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private async Task ApplyRouteParametersAsync()
     {
         if (_data == null || _data.SeriesList == null || _data.SeriesList.Count == 0) return;
 
@@ -98,14 +117,26 @@ public partial class DevLearning
 
         if (!string.IsNullOrEmpty(ArticleId))
         {
+            // Find article metadata in index
             var matchedArticle = _data.SeriesList
                 .SelectMany(s => s.Articles)
                 .FirstOrDefault(a => string.Equals(a.Id, ArticleId, StringComparison.OrdinalIgnoreCase));
 
             if (matchedArticle != null)
             {
-                _activeArticle = matchedArticle;
-                _selectedSeries = _data.SeriesList.FirstOrDefault(s => s.Id == matchedArticle.SeriesId) ?? _selectedSeries;
+                // Lazy load full series to get article sections/content
+                var fullSeries = await LoadSeriesAsync(matchedArticle.SeriesId);
+                if (fullSeries != null)
+                {
+                    var fullArticle = fullSeries.Articles.FirstOrDefault(a => string.Equals(a.Id, ArticleId, StringComparison.OrdinalIgnoreCase));
+                    _activeArticle = fullArticle ?? matchedArticle;
+                    _selectedSeries = fullSeries;
+                }
+                else
+                {
+                    _activeArticle = matchedArticle;
+                    _selectedSeries = _data.SeriesList.FirstOrDefault(s => s.Id == matchedArticle.SeriesId) ?? _selectedSeries;
+                }
                 _viewMode = ViewMode.Reader;
                 try
                 {
@@ -123,7 +154,9 @@ public partial class DevLearning
 
             if (matchedSeries != null)
             {
-                _selectedSeries = matchedSeries;
+                // Lazy load full series for article list with sections
+                var fullSeries = await LoadSeriesAsync(matchedSeries.Id);
+                _selectedSeries = fullSeries ?? matchedSeries;
                 _activeArticle = null;
                 _viewMode = ViewMode.Feed;
                 return;

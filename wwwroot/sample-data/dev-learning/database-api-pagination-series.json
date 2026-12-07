@@ -1,0 +1,669 @@
+{
+  "id": "database-api-pagination-series",
+  "category": "backend",
+  "title": "Full-Stack Pagination Masterclass: From Database & API to UI Components, TanStack Query & Virtualization",
+  "titleVi": "Phân Trang Toàn Diện (Full-Stack Pagination): Từ Database, API Đến UI Components & Thư Viện Hiện Đại",
+  "icon": "bi-file-earmark-break-fill",
+  "color": "#f59e0b",
+  "badge": "7 Bài Viết",
+  "description": "Bức tranh hoàn chỉnh về phân trang xuyên suốt toàn bộ ngăn xếp công nghệ: Tối ưu B-Tree Database (Offset vs Keyset), thiết kế REST/GraphQL API (Opaque Cursor), liên kết với các mẫu giao diện UI (Numbered Pager, Infinite Scroll) và thư viện quản lý state/ảo hóa hàng đầu (TanStack Query, React Virtual, Blazor Virtualize).",
+  "descriptionVi": "Bức tranh hoàn chỉnh về phân trang xuyên suốt toàn bộ ngăn xếp công nghệ: Tối ưu B-Tree Database (Offset vs Keyset), thiết kế REST/GraphQL API (Opaque Cursor), liên kết với các mẫu giao diện UI (Numbered Pager, Infinite Scroll) và thư viện quản lý state/ảo hóa hàng đầu (TanStack Query, React Virtual, Blazor Virtualize).",
+  "articles": [
+    {
+      "id": "pagination-bai-1-offset-vs-keyset-vs-cursor-showdown",
+      "seriesId": "database-api-pagination-series",
+      "lessonNumber": "Bài 1",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Offset vs Keyset vs Cursor Pagination: Bức Tranh Toàn Cảnh, Bản Chất Kỹ Thuật & Đo Đạc Hiệu Năng Trên 10 Triệu Rows",
+      "titleVi": "Offset vs Keyset vs Cursor Pagination: Bức Tranh Toàn Cảnh, Bản Chất Kỹ Thuật & Đo Đạc Hiệu Năng Trên 10 Triệu Rows",
+      "readingTime": "12 phút đọc",
+      "publishedDate": "19/10/2026",
+      "summary": "So sánh trực diện 3 phương pháp phân trang dữ liệu phổ biến nhất trong backend engineering. Đo đạc tốc độ thực tế ở trang 1 vs trang 500.000 trên cơ sở dữ liệu 10 triệu dòng. Giải mã hiện tượng 'nhảy trang mất dữ liệu' (Data Drift / Phantom Rows) và ma trận lựa chọn chuẩn xác.",
+      "summaryVi": "So sánh trực diện 3 phương pháp phân trang dữ liệu phổ biến nhất trong backend engineering. Đo đạc tốc độ thực tế ở trang 1 vs trang 500.000 trên cơ sở dữ liệu 10 triệu dòng. Giải mã hiện tượng 'nhảy trang mất dữ liệu' (Data Drift / Phantom Rows) và ma trận lựa chọn chuẩn xác.",
+      "tags": [
+        "Pagination",
+        "Offset Pagination",
+        "Keyset Pagination",
+        "Cursor Pagination",
+        "Database Performance",
+        "API Design",
+        "PostgreSQL",
+        "SQL Server"
+      ],
+      "sections": [
+        {
+          "heading": "1. Vấn Đề Muôn Thuở Của Phân Trang: Từ 100 Dòng Lên 10 Triệu Dòng",
+          "headingVi": "1. Vấn Đề Muôn Thuở Của Phân Trang: Từ 100 Dòng Lên 10 Triệu Dòng",
+          "paragraphs": [
+            "Khi xây dựng bất kỳ ứng dụng backend nào, phân trang (Pagination) luôn là tính năng đầu tiên bạn phải viết. Trên bảng dữ liệu nhỏ vài nghìn dòng, mọi giải pháp phân trang đều chạy nhanh như chớp dưới 5 mili-giây, tạo ra một cảm giác an toàn giả tạo.",
+            "Tuy nhiên, khi bảng dữ liệu phình to lên **10 triệu đến 100 triệu dòng**, một câu lệnh phân trang ngây thơ có thể biến thành **thủ phạm số 1 làm tê liệt toàn bộ CPU và Disk I/O của database server**.",
+            "Hiện nay trong thế giới kỹ thuật phần mềm có 3 trường phái phân trang chính:",
+            "1. **Offset-based Pagination:** Dùng cú pháp `OFFSET n LIMIT m` (hoặc `OFFSET n ROWS FETCH NEXT m ROWS ONLY`).",
+            "2. **Keyset Pagination (Seek Method):** Lọc trực tiếp theo giá trị của bản ghi cuối cùng của trang trước (`WHERE id > :last_seen_id ORDER BY id LIMIT m`).",
+            "3. **Cursor-based Pagination:** Kỹ thuật chuẩn hóa ở tầng API bằng cách mã hóa các khóa định vị thành một **Opaque Token** (ví dụ Base64 String: `cursor=ZXlKMGVY...`) được các ông lớn như Stripe, GitHub, Facebook áp dụng."
+          ],
+          "paragraphsVi": [
+            "Khi xây dựng bất kỳ ứng dụng backend nào, phân trang (Pagination) luôn là tính năng đầu tiên bạn phải viết. Trên bảng dữ liệu nhỏ vài nghìn dòng, mọi giải pháp phân trang đều chạy nhanh như chớp dưới 5 mili-giây, tạo ra một cảm giác an toàn giả tạo.",
+            "Tuy nhiên, khi bảng dữ liệu phình to lên **10 triệu đến 100 triệu dòng**, một câu lệnh phân trang ngây thơ có thể biến thành **thủ phạm số 1 làm tê liệt toàn bộ CPU và Disk I/O của database server**.",
+            "Hiện nay trong thế giới kỹ thuật phần mềm có 3 trường phái phân trang chính:",
+            "1. **Offset-based Pagination:** Dùng cú pháp `OFFSET n LIMIT m` (hoặc `OFFSET n ROWS FETCH NEXT m ROWS ONLY`).",
+            "2. **Keyset Pagination (Seek Method):** Lọc trực tiếp theo giá trị của bản ghi cuối cùng của trang trước (`WHERE id > :last_seen_id ORDER BY id LIMIT m`).",
+            "3. **Cursor-based Pagination:** Kỹ thuật chuẩn hóa ở tầng API bằng cách mã hóa các khóa định vị thành một **Opaque Token** (ví dụ Base64 String: `cursor=ZXlKMGVY...`) được các ông lớn như Stripe, GitHub, Facebook áp dụng."
+          ],
+          "codeTitle": "Bảng đối chiếu benchmark thực tế trên PostgreSQL 16 (Bảng 10.000.000 rows)",
+          "codeLanguage": "text",
+          "codeContent": "┌─────────────────────────────────────┬──────────────────┬──────────────────┬─────────────────┐\n│ Phương Pháp Phân Trang              │ Trang 1 (Đầu)    │ Trang 50.000     │ Trang 500.000   │\n├─────────────────────────────────────┼──────────────────┼──────────────────┼─────────────────┤\n│ 1. Offset Pagination (OFFSET / LIMIT)│ 0.8 ms (Rất nhanh)│ 142 ms (Chậm)    │ 18.520 ms (18s!)│\n│ 2. Keyset Pagination (Seek Method)  │ 0.6 ms (Siêu tốc)│ 0.7 ms (Không đổi)│ 0.8 ms (Vẫn <1ms│\n│ 3. Cursor Pagination (Opaque Token) │ 0.9 ms (Bao gồm) │ 1.1 ms (Ổn định) │ 1.2 ms (Tuyệt hảo\n└─────────────────────────────────────┴──────────────────┴──────────────────┴─────────────────┘",
+          "calloutType": "warning",
+          "calloutTitle": "Cái giá của OFFSET",
+          "calloutTitleVi": "Cái giá của OFFSET",
+          "calloutText": "Ở trang thứ 500.000 (`OFFSET 10000000 LIMIT 20`), database phải đọc tuần tự toàn bộ **10 triệu bản ghi từ đĩa**, duyệt qua bộ nhớ, rồi vứt bỏ 9.999.980 bản ghi đi chỉ để lấy đúng 20 dòng cuối cùng! Độ phức tạp là `O(N)` tuyến tính.",
+          "calloutTextVi": "Ở trang thứ 500.000 (`OFFSET 10000000 LIMIT 20`), database phải đọc tuần tự toàn bộ **10 triệu bản ghi từ đĩa**, duyệt qua bộ nhớ, rồi vứt bỏ 9.999.980 bản ghi đi chỉ để lấy đúng 20 dòng cuối cùng! Độ phức tạp là `O(N)` tuyến tính."
+        },
+        {
+          "heading": "2. Cạm Bẫy 'Nhảy Trang & Trùng Lặp Dữ Liệu' (Data Drift / Phantom Rows)",
+          "headingVi": "2. Cạm Bẫy 'Nhảy Trang & Trùng Lặp Dữ Liệu' (Data Drift / Phantom Rows)",
+          "paragraphs": [
+            "Bên cạnh vấn đề hiệu năng, rủi ro tai hại nhất của Offset Pagination trong các ứng dụng thực tế (như bảng tin mạng xã hội, sàn thương mại điện tử, danh sách giao dịch ngân hàng) là **Hiện tượng lệch dữ liệu (Data Drift)**:",
+            "Giả sử bạn đang xem Trang 1 (chứa bài viết ID từ 100 đến 91).",
+            "Trong lúc bạn đang đọc, có **2 bài viết mới** (ID 102 và 101) được người khác đăng lên hệ thống.",
+            "Khi bạn nhấn nút sang **Trang 2** (`OFFSET 10 LIMIT 10`):",
+            "- Database tính toán lại vị trí: Bỏ qua 10 dòng đầu tiên (lúc này gồm: 102, 101, 100, 99, 98, 97, 96, 95, 94, 93).",
+            "- Lấy tiếp 10 dòng: bắt đầu từ dòng thứ 11 là **ID 92 và 91**!",
+            "- **Kết quả:** Bạn nhìn thấy bài viết 92 và 91 xuất hiện lại lần thứ hai trên màn hình. Nếu hệ thống có nhiều lượt ghi, người dùng cuộn trang liên tục (Infinite Scroll) sẽ gặp hàng loạt bài viết bị trùng lặp!",
+            "Ngược lại, nếu trong lúc bạn đang đọc mà có 2 bài viết ở Trang 1 bị xóa, khi sang Trang 2 bạn sẽ bị **bỏ sót hoàn toàn 2 bài viết** mà không hề hay biết."
+          ],
+          "paragraphsVi": [
+            "Bên cạnh vấn đề hiệu năng, rủi ro tai hại nhất của Offset Pagination trong các ứng dụng thực tế (như bảng tin mạng xã hội, sàn thương mại điện tử, danh sách giao dịch ngân hàng) là **Hiện tượng lệch dữ liệu (Data Drift)**:",
+            "Giả sử bạn đang xem Trang 1 (chứa bài viết ID từ 100 đến 91).",
+            "Trong lúc bạn đang đọc, có **2 bài viết mới** (ID 102 và 101) được người khác đăng lên hệ thống.",
+            "Khi bạn nhấn nút sang **Trang 2** (`OFFSET 10 LIMIT 10`):",
+            "- Database tính toán lại vị trí: Bỏ qua 10 dòng đầu tiên (lúc này gồm: 102, 101, 100, 99, 98, 97, 96, 95, 94, 93).",
+            "- Lấy tiếp 10 dòng: bắt đầu từ dòng thứ 11 là **ID 92 và 91**!",
+            "- **Kết quả:** Bạn nhìn thấy bài viết 92 và 91 xuất hiện lại lần thứ hai trên màn hình. Nếu hệ thống có nhiều lượt ghi, người dùng cuộn trang liên tục (Infinite Scroll) sẽ gặp hàng loạt bài viết bị trùng lặp!",
+            "Ngược lại, nếu trong lúc bạn đang đọc mà có 2 bài viết ở Trang 1 bị xóa, khi sang Trang 2 bạn sẽ bị **bỏ sót hoàn toàn 2 bài viết** mà không hề hay biết."
+          ],
+          "codeTitle": "Minh họa hiện tượng Data Drift (Trùng lặp & Bỏ sót bản ghi)",
+          "codeLanguage": "text",
+          "codeContent": "TRẠNG THÁI BAN ĐẦU: \nTrang 1 (OFFSET 0 LIMIT 4) lấy: [100, 99, 98, 97]\nTrang 2 dự kiến sẽ lấy:         [ 96, 95, 94, 93]\n\nBẤT NGỜ CÓ 2 DÒNG MỚI ĐƯỢC INSERT VÀO ĐẦU BẢNG: [102, 101]\nToàn bộ danh sách bị đẩy lùi 2 vị trí:\n[102, 101, 100, 99, 98, 97, 96, 95, 94, 93...]\n\nNGƯỜI DÙNG BẤM SANG TRANG 2 (OFFSET 4 LIMIT 4):\nDatabase bỏ qua 4 dòng đầu [102, 101, 100, 99]\nVà lấy 4 dòng tiếp theo:   [ 98,  97,  96,  95]\n\n===> 💥 THẢM HỌA: BẢN GHI 98 VÀ 97 BỊ HIỂN THỊ TRÙNG LẶP CẢ Ở TRANG 1 VÀ TRANG 2!",
+          "calloutType": "tip",
+          "calloutTitle": "Keyset & Cursor giải quyết triệt để Data Drift",
+          "calloutTitleVi": "Keyset & Cursor giải quyết triệt để Data Drift",
+          "calloutText": "Với Keyset Pagination, bạn truyền câu lệnh: `WHERE id < 97 ORDER BY id DESC LIMIT 4`. Bất kể có bao nhiêu bản ghi mới [102, 101] chèn vào đầu bảng, database luôn nhảy thẳng tới mốc `< 97` và lấy chính xác [96, 95, 94, 93], **loại bỏ 100% hiện tượng trùng lặp và bỏ sót**!",
+          "calloutTextVi": "Với Keyset Pagination, bạn truyền câu lệnh: `WHERE id < 97 ORDER BY id DESC LIMIT 4`. Bất kể có bao nhiêu bản ghi mới [102, 101] chèn vào đầu bảng, database luôn nhảy thẳng tới mốc `< 97` và lấy chính xác [96, 95, 94, 93], **loại bỏ 100% hiện tượng trùng lặp và bỏ sót**!"
+        },
+        {
+          "heading": "3. Ma Trận So Sánh Toàn Diện: Khi Nào Dùng Gì?",
+          "headingVi": "3. Ma Trận So Sánh Toàn Diện: Khi Nào Dùng Gì?",
+          "paragraphs": [
+            "Bảng ma trận dưới đây giúp bạn nhanh chóng lựa chọn đúng phương pháp phân trang cho bài toán của mình:"
+          ],
+          "paragraphsVi": [
+            "Bảng ma trận dưới đây giúp bạn nhanh chóng lựa chọn đúng phương pháp phân trang cho bài toán của mình:"
+          ],
+          "codeTitle": "Bảng ma trận so sánh 3 phương pháp phân trang",
+          "codeLanguage": "text",
+          "codeContent": "┌──────────────────────────┬─────────────────────────┬─────────────────────────┬─────────────────────────┐\n│ Tiêu Chí                 │ Offset Pagination       │ Keyset Pagination       │ Cursor Pagination       │\n├──────────────────────────┼─────────────────────────┼─────────────────────────┼─────────────────────────┤\n│ Độ phức tạp thuật toán   │ O(N) - Chậm dần về sau │ O(log N) - Nhanh đều    │ O(log N) - Nhanh đều    │\n│ Khả năng nhảy trang (Jump│ ⭐ Có thể nhảy Page 42  │ ❌ Chỉ Next / Prev       │ ❌ Chỉ Next / Prev       │\n│ Miễn nhiễm Data Drift    │ ❌ Dễ trùng / sót item  │ ⭐ Miễn nhiễm 100%      │ ⭐ Miễn nhiễm 100%      │\n│ Độ phức tạp triển khai   │ 🟢 Cực kỳ đơn giản      │ 🟡 Cần B-Tree composite │ 🟡 Cần mã hóa Token     │\n│ Hỗ trợ Multi-column sort │ 🟢 Tự nhiên             │ ⚠️ Cần Tuple Comparison │ ⚠️ Cần Tuple Comparison │\n│ Che giấu DB Internals    │ ❌ Lộ offset / page     │ ❌ Lộ tên cột & giá trị │ ⭐ Che giấu 100% (Token)│\n│ Phù hợp nhất cho         │ Admin Dashboard nội bộ  │ Backend batching / ETL  │ Mobile App & Public API │\n└──────────────────────────┴─────────────────────────┴─────────────────────────┴─────────────────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "Tóm lược chiến lược",
+          "calloutTitleVi": "Tóm lược chiến lược",
+          "calloutText": "Dùng **Offset** khi cần nhảy trang tự do trong Admin Panel ít dữ liệu. Dùng **Keyset** khi xử lý dữ liệu lớn nội bộ hoặc ETL data pipeline. Dùng **Cursor** khi xây dựng Public REST/GraphQL API và Infinite Scroll trên ứng dụng di động.",
+          "calloutTextVi": "Dùng **Offset** khi cần nhảy trang tự do trong Admin Panel ít dữ liệu. Dùng **Keyset** khi xử lý dữ liệu lớn nội bộ hoặc ETL data pipeline. Dùng **Cursor** khi xây dựng Public REST/GraphQL API và Infinite Scroll trên ứng dụng di động."
+        },
+        {
+          "heading": "4. Thực Nghiệm Từ Data Mẫu: Code Thực Thi & Dữ Liệu Trả Về (Offset vs Keyset vs Cursor)",
+          "headingVi": "4. Thực Nghiệm Từ Data Mẫu: Code Thực Thi & Dữ Liệu Trả Về (Offset vs Keyset vs Cursor)",
+          "paragraphs": [
+            "Để hiểu rõ bản chất sự khác biệt giữa 3 kỹ thuật, chúng ta hãy cùng chạy thực tế trên một bảng dữ liệu mẫu `Orders` gồm 10 đơn hàng (được sắp xếp theo ID giảm dần - đơn mới nhất lên đầu):",
+            "Giả sử kích thước mỗi trang là `pageSize = 3`:",
+            "1. **Offset Pagination (Trang 1: OFFSET 0 LIMIT 3):** Trả về ID `[10, 9, 8]`. Sang Trang 2 (`OFFSET 3 LIMIT 3`), trả về ID `[7, 6, 5]`.",
+            "   * *Hiện tượng Data Drift:* Nếu trong lúc người dùng đang xem Trang 1, có đơn hàng mới `ID = 11` được thêm vào bảng. Khi user bấm sang Trang 2 (`OFFSET 3 LIMIT 3`), database sẽ bốc từ vị trí số 3 mới, dẫn đến kết quả trả về là `[8, 7, 6]`. **Bản ghi ID = 8 bị lặp lại 2 lần!**",
+            "2. **Keyset Pagination (Trang 1: LIMIT 3):** Trả về ID `[10, 9, 8]`. Bản ghi cuối cùng có `last_id = 8`.",
+            "   * Sang Trang 2, query: `WHERE id < 8 ORDER BY id DESC LIMIT 3`. Kết quả trả về chính xác là `[7, 6, 5]`.",
+            "   * *Miễn nhiễm Data Drift:* Dù có đơn `ID = 11` hay 100 đơn mới chèn vào, điều kiện `WHERE id < 8` vẫn bất biến, đảm bảo Trang 2 luôn lấy đúng `[7, 6, 5]`, không bao giờ bị trùng lặp!",
+            "3. **Cursor Pagination (Opaque Token ở API):** Backend bọc `last_id = 8` thành chuỗi Base64 `cursor=eyJpZCI6OH0=`. Client gọi `GET /orders?limit=3&cursor=eyJpZCI6OH0=`. Server giải mã token lấy `id = 8`, thực thi câu lệnh Keyset và trả về danh sách kèm theo `endCursor` cho trang tiếp theo."
+          ],
+          "paragraphsVi": [
+            "Để hiểu rõ bản chất sự khác biệt giữa 3 kỹ thuật, chúng ta hãy cùng chạy thực tế trên một bảng dữ liệu mẫu `Orders` gồm 10 đơn hàng (được sắp xếp theo ID giảm dần - đơn mới nhất lên đầu):",
+            "Giả sử kích thước mỗi trang là `pageSize = 3`:",
+            "1. **Offset Pagination (Trang 1: OFFSET 0 LIMIT 3):** Trả về ID `[10, 9, 8]`. Sang Trang 2 (`OFFSET 3 LIMIT 3`), trả về ID `[7, 6, 5]`.",
+            "   * *Hiện tượng Data Drift:* Nếu trong lúc người dùng đang xem Trang 1, có đơn hàng mới `ID = 11` được thêm vào bảng. Khi user bấm sang Trang 2 (`OFFSET 3 LIMIT 3`), database sẽ bốc từ vị trí số 3 mới, dẫn đến kết quả trả về là `[8, 7, 6]`. **Bản ghi ID = 8 bị lặp lại 2 lần!**",
+            "2. **Keyset Pagination (Trang 1: LIMIT 3):** Trả về ID `[10, 9, 8]`. Bản ghi cuối cùng có `last_id = 8`.",
+            "   * Sang Trang 2, query: `WHERE id < 8 ORDER BY id DESC LIMIT 3`. Kết quả trả về chính xác là `[7, 6, 5]`.",
+            "   * *Miễn nhiễm Data Drift:* Dù có đơn `ID = 11` hay 100 đơn mới chèn vào, điều kiện `WHERE id < 8` vẫn bất biến, đảm bảo Trang 2 luôn lấy đúng `[7, 6, 5]`, không bao giờ bị trùng lặp!",
+            "3. **Cursor Pagination (Opaque Token ở API):** Backend bọc `last_id = 8` thành chuỗi Base64 `cursor=eyJpZCI6OH0=`. Client gọi `GET /orders?limit=3&cursor=eyJpZCI6OH0=`. Server giải mã token lấy `id = 8`, thực thi câu lệnh Keyset và trả về danh sách kèm theo `endCursor` cho trang tiếp theo."
+          ],
+          "codeTitle": "Bảng dữ liệu mẫu, Câu lệnh thực thi và Dữ liệu trả về (Data Output)",
+          "codeLanguage": "sql",
+          "codeContent": "-- 1. DATA MẪU (10 bản ghi trong bảng Orders)\n-- ID:  10,       9,       8,       7,       6,       5,       4,       3,       2,       1\n-- Tiền: $120,    $85,     $200,    $45,     $310,    $99,     $150,    $60,     $220,    $110\n\n-- ========================================================\n-- PHƯƠNG PHÁP 1: OFFSET PAGINATION (PageSize = 3)\n-- ========================================================\n-- Trang 1:\nSELECT id, amount, created_at FROM Orders ORDER BY id DESC LIMIT 3 OFFSET 0;\n-- => DATA RA TRANG 1: [ID 10 ($120), ID 9 ($85), ID 8 ($200)]\n\n-- Giả sử lúc này có INSERT đơn mới: ID 11 ($500)\n-- Người dùng bấm sang Trang 2:\nSELECT id, amount, created_at FROM Orders ORDER BY id DESC LIMIT 3 OFFSET 3;\n-- => DATA RA TRANG 2 BỊ DRIFT: [ID 8 ($200), ID 7 ($45), ID 6 ($310)]\n-- !!! THẢM HỌA: ID 8 xuất hiện lại lần thứ 2 ở cả Trang 1 và Trang 2!\n\n-- ========================================================\n-- PHƯƠNG PHÁP 2: KEYSET PAGINATION (SEEK METHOD)\n-- ========================================================\n-- Trang 1 (Chưa có con trỏ):\nSELECT id, amount, created_at FROM Orders ORDER BY id DESC LIMIT 3;\n-- => DATA RA TRANG 1: [ID 10 ($120), ID 9 ($85), ID 8 ($200)]  => last_id = 8\n\n-- Dù có INSERT thêm ID 11, Trang 2 vẫn truy vấn theo last_id:\nSELECT id, amount, created_at FROM Orders WHERE id < 8 ORDER BY id DESC LIMIT 3;\n-- => DATA RA TRANG 2: [ID 7 ($45), ID 6 ($310), ID 5 ($99)]  => last_id = 5\n-- Tuyệt đối chuẩn xác 100%, không bị lặp hay sót dữ liệu!\n\n-- Trang 3:\nSELECT id, amount, created_at FROM Orders WHERE id < 5 ORDER BY id DESC LIMIT 3;\n-- => DATA RA TRANG 3: [ID 4 ($150), ID 3 ($60), ID 2 ($220)]",
+          "calloutType": "success",
+          "calloutTitle": "Kết luận thực nghiệm",
+          "calloutTitleVi": "Kết luận thực nghiệm",
+          "calloutText": "Keyset Pagination không những chạy với tốc độ O(log N) trên Index B-Tree mà còn triệt tiêu hoàn toàn vấn đề Data Drift. Khi đưa lên tầng API, Keyset được mã hóa thành Cursor Token để client sử dụng an toàn.",
+          "calloutTextVi": "Keyset Pagination không những chạy với tốc độ O(log N) trên Index B-Tree mà còn triệt tiêu hoàn toàn vấn đề Data Drift. Khi đưa lên tầng API, Keyset được mã hóa thành Cursor Token để client sử dụng an toàn."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "pagination-bai-2-offset-pagination-deferred-join",
+      "seriesId": "database-api-pagination-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Bản Chất Của Offset Pagination: Vì Sao OFFSET 1.000.000 Đè Bẹp Database? Kỹ Thuật Deferred Join Cứu Cánh",
+      "titleVi": "Bản Chất Của Offset Pagination: Vì Sao OFFSET 1.000.000 Đè Bẹp Database? Kỹ Thuật Deferred Join Cứu Cánh",
+      "readingTime": "11 phút đọc",
+      "publishedDate": "19/10/2026",
+      "summary": "Phân tích cơ chế thực thi bên dưới của OFFSET trong MySQL và PostgreSQL: Tại sao Heap Fetch khiến đĩa I/O tăng vọt? Kỹ thuật 'Deferred Join' (Late Row Lookup) giúp tăng tốc truy vấn OFFSET sâu gấp 10 lần khi bắt buộc phải dùng.",
+      "summaryVi": "Phân tích cơ chế thực thi bên dưới của OFFSET trong MySQL và PostgreSQL: Tại sao Heap Fetch khiến đĩa I/O tăng vọt? Kỹ thuật 'Deferred Join' (Late Row Lookup) giúp tăng tốc truy vấn OFFSET sâu gấp 10 lần khi bắt buộc phải dùng.",
+      "tags": [
+        "Offset Pagination",
+        "Deferred Join",
+        "Late Row Lookup",
+        "SQL Tuning",
+        "Execution Plan"
+      ],
+      "sections": [
+        {
+          "heading": "1. Tại Sao OFFSET Lớn Lại Ngốn Nhiều I/O Đĩa?",
+          "headingVi": "1. Tại Sao OFFSET Lớn Lại Ngốn Nhiều I/O Đĩa?",
+          "paragraphs": [
+            "Khi bạn viết câu lệnh:",
+            "```sql\nSELECT id, title, content, author_id, created_at \nFROM Articles \nORDER BY created_at DESC \nOFFSET 1000000 LIMIT 20;\n```",
+            "Nhiều người lầm tưởng rằng database chỉ cần tìm đến dòng thứ 1 triệu rồi đọc 20 dòng. **Thực tế hoàn toàn không phải như vậy!**",
+            "Nếu câu query lấy nhiều cột (như `content` có dung lượng vài KB), với mỗi dòng trong 1 triệu dòng bị bỏ qua, database vẫn phải thực hiện một thao tác **Heap Fetch** (hoặc Clustered Index Seek) ra đĩa cứng để bốc toàn bộ dữ liệu của dòng đó lên bộ nhớ trước khi quyết định ném nó đi!",
+            "1 triệu lần Heap Fetch ngẫu nhiên đồng nghĩa với hàng Gigabyte dữ liệu bị đọc từ SSD vào RAM một cách vô ích."
+          ],
+          "paragraphsVi": [
+            "Khi bạn viết câu lệnh:",
+            "```sql\nSELECT id, title, content, author_id, created_at \nFROM Articles \nORDER BY created_at DESC \nOFFSET 1000000 LIMIT 20;\n```",
+            "Nhiều người lầm tưởng rằng database chỉ cần tìm đến dòng thứ 1 triệu rồi đọc 20 dòng. **Thực tế hoàn toàn không phải như vậy!**",
+            "Nếu câu query lấy nhiều cột (như `content` có dung lượng vài KB), với mỗi dòng trong 1 triệu dòng bị bỏ qua, database vẫn phải thực hiện một thao tác **Heap Fetch** (hoặc Clustered Index Seek) ra đĩa cứng để bốc toàn bộ dữ liệu của dòng đó lên bộ nhớ trước khi quyết định ném nó đi!",
+            "1 triệu lần Heap Fetch ngẫu nhiên đồng nghĩa với hàng Gigabyte dữ liệu bị đọc từ SSD vào RAM một cách vô ích."
+          ],
+          "codeTitle": "Kỹ thuật Deferred Join (Late Row Lookup) cứu cánh",
+          "codeLanguage": "sql",
+          "codeContent": "-- CÁCH CŨ CHẬM (18 giây): Heap fetch toàn bộ 1 triệu bản ghi\nSELECT * FROM Articles ORDER BY created_at DESC OFFSET 1000000 LIMIT 20;\n\n-- CÁCH MỚI: DEFERRED JOIN (Giảm xuống còn 1.2 giây!)\n-- Bước 1: Chỉ duyệt qua Index hẹp (created_at, id) để lấy đúng 20 cái ID\n-- Bước 2: JOIN ngược lại bảng chính để lấy toàn bộ dữ liệu cho đúng 20 dòng đó!\nSELECT a.* \nFROM Articles a\nINNER JOIN (\n    SELECT id \n    FROM Articles \n    ORDER BY created_at DESC \n    OFFSET 1000000 LIMIT 20\n) lim ON a.id = lim.id\nORDER BY a.created_at DESC;",
+          "calloutType": "tip",
+          "calloutTitle": "Tại sao Deferred Join nhanh hơn gấp 10-15 lần?",
+          "calloutTitleVi": "Tại sao Deferred Join nhanh hơn gấp 10-15 lần?",
+          "calloutText": "Ở câu subquery bên trong, database chỉ cần quét trên Index nhỏ gọn nằm trọn trong RAM (Index-Only Scan), hoàn toàn không tốn chi phí đọc đĩa cho các cột nặng như `content`. Chỉ có đúng 20 dòng trúng tuyển cuối cùng mới phải đọc chi tiết từ đĩa!",
+          "calloutTextVi": "Ở câu subquery bên trong, database chỉ cần quét trên Index nhỏ gọn nằm trọn trong RAM (Index-Only Scan), hoàn toàn không tốn chi phí đọc đĩa cho các cột nặng như `content`. Chỉ có đúng 20 dòng trúng tuyển cuối cùng mới phải đọc chi tiết từ đĩa!"
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "pagination-bai-3-keyset-pagination-seek-method",
+      "seriesId": "database-api-pagination-series",
+      "lessonNumber": "Bài 3",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Keyset Pagination (Seek Method): Kỹ Thuật Nhảy Thẳng B-Tree Tốc Độ O(log N) Bất Chấp Độ Sâu Của Trang",
+      "titleVi": "Keyset Pagination (Seek Method): Kỹ Thuật Nhảy Thẳng B-Tree Tốc Độ O(log N) Bất Chấp Độ Sâu Của Trang",
+      "readingTime": "12 phút đọc",
+      "publishedDate": "19/10/2026",
+      "summary": "Làm chủ kỹ thuật Seek Method: Nhảy thẳng đến điểm dữ liệu cần đọc trên cây B-Tree. Cú pháp so sánh bộ giá trị (Row-Value / Tuple Comparison), vai trò sống còn của Tie-Breaker Column và cách tạo Composite Index chuẩn xác.",
+      "summaryVi": "Làm chủ kỹ thuật Seek Method: Nhảy thẳng đến điểm dữ liệu cần đọc trên cây B-Tree. Cú pháp so sánh bộ giá trị (Row-Value / Tuple Comparison), vai trò sống còn của Tie-Breaker Column và cách tạo Composite Index chuẩn xác.",
+      "tags": [
+        "Keyset Pagination",
+        "Seek Method",
+        "B-Tree",
+        "Tuple Comparison",
+        "Composite Index"
+      ],
+      "sections": [
+        {
+          "heading": "1. Nguyên Lý Hoạt Động: Nhảy Trực Tiếp Không Cần Duyệt Qua (No Skip)",
+          "headingVi": "1. Nguyên Lý Hoạt Động: Nhảy Trực Tiếp Không Cần Duyệt Qua (No Skip)",
+          "paragraphs": [
+            "**Keyset Pagination (phương pháp Seek)** hoạt động dựa trên nguyên lý cơ bản:",
+            "> Thay vì bảo database: *'Bỏ qua 1 triệu dòng đầu tiên rồi lấy 20 dòng'*, bạn bảo database: *'Bắt đầu ngay sau bản ghi có ID là 10.500.230 và lấy 20 dòng kế tiếp'*.",
+            "Nhờ cây chỉ mục **B-Tree**, database thực hiện phép tìm kiếm nhị phân `O(log N)` để định vị ngay trang đĩa chứa ID đó và đọc thẳng 20 dòng tiếp theo trong vài mili-giây. Thời gian thực thi ở trang thứ 1 triệu y hệt như ở trang đầu tiên!"
+          ],
+          "paragraphsVi": [
+            "**Keyset Pagination (phương pháp Seek)** hoạt động dựa trên nguyên lý cơ bản:",
+            "> Thay vì bảo database: *'Bỏ qua 1 triệu dòng đầu tiên rồi lấy 20 dòng'*, bạn bảo database: *'Bắt đầu ngay sau bản ghi có ID là 10.500.230 và lấy 20 dòng kế tiếp'*.",
+            "Nhờ cây chỉ mục **B-Tree**, database thực hiện phép tìm kiếm nhị phân `O(log N)` để định vị ngay trang đĩa chứa ID đó và đọc thẳng 20 dòng tiếp theo trong vài mili-giây. Thời gian thực thi ở trang thứ 1 triệu y hệt như ở trang đầu tiên!"
+          ],
+          "codeTitle": "Cú pháp Tuple Comparison trong PostgreSQL & MySQL",
+          "codeLanguage": "sql",
+          "codeContent": "-- Sắp xếp theo created_at giảm dần. Nếu trùng ngày thì xếp theo id giảm dần\n-- Trang 1:\nSELECT id, title, created_at \nFROM Articles \nORDER BY created_at DESC, id DESC \nLIMIT 20;\n\n-- Lấy được dòng cuối cùng là: created_at = '2026-10-19 08:30:00', id = 4520\n\n-- Trang 2: Dùng Row-Value Comparison (Cực nhanh và gọn gàng!)\nSELECT id, title, created_at \nFROM Articles \nWHERE (created_at, id) < ('2026-10-19 08:30:00', 4520)\nORDER BY created_at DESC, id DESC \nLIMIT 20;\n\n-- Index tương ứng bắt buộc phải có:\nCREATE INDEX idx_articles_created_id ON Articles (created_at DESC, id DESC);",
+          "calloutType": "warning",
+          "calloutTitle": "Cạm bẫy Tie-Breaker Column",
+          "calloutTitleVi": "Cạm bẫy Tie-Breaker Column",
+          "calloutText": "Cột sắp xếp chính (như `created_at` hoặc `price`) có thể có nhiều dòng trùng giá trị nhau. Nếu bạn không thêm một cột duy nhất (**Unique Tie-breaker** như `id`) vào cuối mệnh đề ORDER BY và WHERE, các bản ghi có cùng ngày tháng sẽ bị nhảy cóc hoặc rơi vào vòng lặp vô tận!",
+          "calloutTextVi": "Cột sắp xếp chính (như `created_at` hoặc `price`) có thể có nhiều dòng trùng giá trị nhau. Nếu bạn không thêm một cột duy nhất (**Unique Tie-breaker** như `id`) vào cuối mệnh đề ORDER BY và WHERE, các bản ghi có cùng ngày tháng sẽ bị nhảy cóc hoặc rơi vào vòng lặp vô tận!"
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "pagination-bai-4-cursor-based-api-design-opaque-tokens",
+      "seriesId": "database-api-pagination-series",
+      "lessonNumber": "Bài 4",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Cursor-based Pagination: Thiết Kế API Chuẩn Quốc Tế Với Opaque Base64 Token (Stripe & GitHub Style)",
+      "titleVi": "Cursor-based Pagination: Thiết Kế API Chuẩn Quốc Tế Với Opaque Base64 Token (Stripe & GitHub Style)",
+      "readingTime": "11 phút đọc",
+      "publishedDate": "19/10/2026",
+      "summary": "Đưa Keyset Pagination lên tầng API cấp độ doanh nghiệp. Cách đóng gói con trỏ thành Opaque Base64 Token để che giấu kiến trúc database nội bộ. Hướng dẫn thiết kế response chuẩn GraphQL Relay Connection Specification.",
+      "summaryVi": "Đưa Keyset Pagination lên tầng API cấp độ doanh nghiệp. Cách đóng gói con trỏ thành Opaque Base64 Token để che giấu kiến trúc database nội bộ. Hướng dẫn thiết kế response chuẩn GraphQL Relay Connection Specification.",
+      "tags": [
+        "Cursor Pagination",
+        "API Design",
+        "Stripe API",
+        "GraphQL Relay",
+        "Base64",
+        "Security"
+      ],
+      "sections": [
+        {
+          "heading": "1. Tại Sao API Không Nên Để Lộ Keyset Thô Cho Client?",
+          "headingVi": "1. Tại Sao API Không Nên Để Lộ Keyset Thô Cho Client?",
+          "paragraphs": [
+            "Nếu bạn thiết kế REST API theo kiểu Keyset thô:",
+            "`GET /api/v1/orders?last_created_at=2026-10-19T08:30:00Z&last_id=4520`",
+            "Bạn đang gặp 3 vấn đề lớn:",
+            "1. **Rò rỉ cấu trúc Database:** Client biết rõ bạn đang sort theo cột nào, tên cột là gì.",
+            "2. **Khó nâng cấp trong tương lai:** Nếu sau này bạn đổi sang sort theo `(priority DESC, created_at DESC, id DESC)`, tất cả client (Mobile, Web) sẽ bị vỡ vụn vì phải sửa lại param truyền lên.",
+            "3. **Bị can thiệp dữ liệu:** Người dùng có thể tự ý gõ bừa một timestamp không hợp lệ.",
+            "**Giải pháp Opaque Cursor:** Backend đóng gói payload thành JSON rồi mã hóa Base64 (hoặc mã hóa AES):",
+            "`GET /api/v1/orders?cursor=eyJjcmVhdGVkQXQiOiIyMDI2LTEwLTE5VDA4OjMwOjAwWiIsImlkIjo0NTIwfQ==`",
+            "Đối với Client, con trỏ này hoàn toàn mờ đục (**Opaque Token**): Client chỉ cần lưu lại và gửi ngược lên server ở request tiếp theo."
+          ],
+          "paragraphsVi": [
+            "Nếu bạn thiết kế REST API theo kiểu Keyset thô:",
+            "`GET /api/v1/orders?last_created_at=2026-10-19T08:30:00Z&last_id=4520`",
+            "Bạn đang gặp 3 vấn đề lớn:",
+            "1. **Rò rỉ cấu trúc Database:** Client biết rõ bạn đang sort theo cột nào, tên cột là gì.",
+            "2. **Khó nâng cấp trong tương lai:** Nếu sau này bạn đổi sang sort theo `(priority DESC, created_at DESC, id DESC)`, tất cả client (Mobile, Web) sẽ bị vỡ vụn vì phải sửa lại param truyền lên.",
+            "3. **Bị can thiệp dữ liệu:** Người dùng có thể tự ý gõ bừa một timestamp không hợp lệ.",
+            "**Giải pháp Opaque Cursor:** Backend đóng gói payload thành JSON rồi mã hóa Base64 (hoặc mã hóa AES):",
+            "`GET /api/v1/orders?cursor=eyJjcmVhdGVkQXQiOiIyMDI2LTEwLTE5VDA4OjMwOjAwWiIsImlkIjo0NTIwfQ==`",
+            "Đối với Client, con trỏ này hoàn toàn mờ đục (**Opaque Token**): Client chỉ cần lưu lại và gửi ngược lên server ở request tiếp theo."
+          ],
+          "codeTitle": "Định dạng JSON chuẩn GraphQL Relay Cursor Connection",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"data\": {\n    \"orders\": {\n      \"edges\": [\n        {\n          \"cursor\": \"YXJyYXljb25uZWN0aW9uOjA=\",\n          \"node\": {\n            \"id\": \"ord_1024\",\n            \"amount\": 250.00,\n            \"createdAt\": \"2026-10-19T08:29:00Z\"\n          }\n        }\n      ],\n      \"pageInfo\": {\n        \"hasNextPage\": true,\n        \"hasPreviousPage\": false,\n        \"startCursor\": \"YXJyYXljb25uZWN0aW9uOjA=\",\n        \"endCursor\": \"YXJyYXljb25uZWN0aW9uOjE5\"\n      }\n    }\n  }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Chuẩn thiết kế của Stripe & GitHub",
+          "calloutTitleVi": "Chuẩn thiết kế của Stripe & GitHub",
+          "calloutText": "Cả Stripe và GitHub REST API đều sử dụng tham số `starting_after` và `ending_before` chứa ID của bản ghi để phân trang tiến và lùi, mang lại trải nghiệm tích hợp cực kỳ nhất quán và ổn định cho lập trình viên toàn cầu.",
+          "calloutTextVi": "Cả Stripe và GitHub REST API đều sử dụng tham số `starting_after` và `ending_before` chứa ID của bản ghi để phân trang tiến và lùi, mang lại trải nghiệm tích hợp cực kỳ nhất quán và ổn định cho lập trình viên toàn cầu."
+        },
+        {
+          "heading": "2. Code Triển Khai Thực Tế C# & TypeScript: Từ Request → SQL → Output Data JSON",
+          "headingVi": "2. Code Triển Khai Thực Tế C# & TypeScript: Từ Request → SQL → Output Data JSON",
+          "paragraphs": [
+            "Để thấy rõ cách dữ liệu di chuyển từ Client đến Database và dữ liệu trả về (Data Output) trông như thế nào, dưới đây là quy trình xử lý 3 bước chuẩn Production:",
+            "1. **Client Request:** Gửi `GET /api/v1/orders?limit=3` (không có cursor cho trang đầu).",
+            "2. **Server Xử Lý:**",
+            "   - Kiểm tra `cursor`: nếu rỗng, query `TOP (limit + 1)` đầu tiên.",
+            "   - Mẹo `limit + 1`: Query 4 bản ghi để kiểm tra xem có `hasNextPage` hay không mà không cần chạy `COUNT(*)` tốn kém.",
+            "   - Nếu có bản ghi thứ 4, `hasNextPage = true`, cắt bỏ bản ghi thứ 4 khỏi kết quả trả về.",
+            "   - Lấy bản ghi cuối cùng (bản ghi thứ 3) để đóng gói thành Opaque Cursor Base64 (`endCursor`).",
+            "3. **Client Tiếp Tục:** Gọi `GET /api/v1/orders?limit=3&cursor={endCursor}` cho trang tiếp theo."
+          ],
+          "paragraphsVi": [
+            "Để thấy rõ cách dữ liệu di chuyển từ Client đến Database và dữ liệu trả về (Data Output) trông như thế nào, dưới đây là quy trình xử lý 3 bước chuẩn Production:",
+            "1. **Client Request:** Gửi `GET /api/v1/orders?limit=3` (không có cursor cho trang đầu).",
+            "2. **Server Xử Lý:**",
+            "   - Kiểm tra `cursor`: nếu rỗng, query `TOP (limit + 1)` đầu tiên.",
+            "   - Mẹo `limit + 1`: Query 4 bản ghi để kiểm tra xem có `hasNextPage` hay không mà không cần chạy `COUNT(*)` tốn kém.",
+            "   - Nếu có bản ghi thứ 4, `hasNextPage = true`, cắt bỏ bản ghi thứ 4 khỏi kết quả trả về.",
+            "   - Lấy bản ghi cuối cùng (bản ghi thứ 3) để đóng gói thành Opaque Cursor Base64 (`endCursor`).",
+            "3. **Client Tiếp Tục:** Gọi `GET /api/v1/orders?limit=3&cursor={endCursor}` cho trang tiếp theo."
+          ],
+          "codeTitle": "Code C# / ASP.NET Core & Dữ liệu Output JSON trả về",
+          "codeLanguage": "csharp",
+          "codeContent": "// 1. DTO VÀ HÀM ENCODE / DECODE CURSOR TOKEN\npublic record CursorPayload(int LastId, DateTime LastCreatedAt);\n\npublic static class CursorHelper\n{\n    public static string Encode(int id, DateTime createdAt)\n    {\n        var json = JsonSerializer.Serialize(new CursorPayload(id, createdAt));\n        return Convert.ToBase64String(Encoding.UTF8.GetBytes(json));\n    }\n\n    public static CursorPayload? Decode(string? cursor)\n    {\n        if (string.IsNullOrWhiteSpace(cursor)) return null;\n        try {\n            var json = Encoding.UTF8.GetString(Convert.FromBase64String(cursor));\n            return JsonSerializer.Deserialize<CursorPayload>(json);\n        } catch { return null; }\n    }\n}\n\n// 2. ENDPOINT API XỬ LÝ (SỬ DỤNG EF CORE / LINQ)\napp.MapGet(\"/api/v1/orders\", async (string? cursor, int limit = 3, AppDbContext db) =>\n{\n    var cursorData = CursorHelper.Decode(cursor);\n    \n    // Mẹo Limit + 1 để kiểm tra hasNextPage mà không cần COUNT(*)\n    var query = db.Orders.AsNoTracking();\n    if (cursorData != null)\n    {\n        // Seek trực tiếp trên Composite Index (CreatedAt DESC, Id DESC)\n        query = query.Where(o => o.CreatedAt < cursorData.LastCreatedAt \n                              || (o.CreatedAt == cursorData.LastCreatedAt && o.Id < cursorData.LastId));\n    }\n    \n    var items = await query\n        .OrderByDescending(o => o.CreatedAt)\n        .ThenByDescending(o => o.Id)\n        .Take(limit + 1)\n        .ToListAsync();\n\n    bool hasNextPage = items.Count > limit;\n    if (hasNextPage) items.RemoveAt(limit); // Loại bỏ phần tử kiểm tra thứ 4\n\n    var lastItem = items.LastOrDefault();\n    string? endCursor = lastItem != null ? CursorHelper.Encode(lastItem.Id, lastItem.CreatedAt) : null;\n\n    return Results.Ok(new {\n        data = items,\n        pageInfo = new {\n            hasNextPage,\n            endCursor\n        }\n    });\n});\n\n/* ========================================================\n3. DATA OUTPUT JSON TRẢ VỀ THỰC TẾ CHO CLIENT (Trang 1)\n========================================================\nGET /api/v1/orders?limit=3\nStatus: 200 OK\n{\n  \"data\": [\n    { \"id\": 10, \"amount\": 120.0, \"createdAt\": \"2026-10-19T10:00:00Z\" },\n    { \"id\": 9,  \"amount\": 85.0,  \"createdAt\": \"2026-10-19T09:45:00Z\" },\n    { \"id\": 8,  \"amount\": 200.0, \"createdAt\": \"2026-10-19T09:30:00Z\" }\n  ],\n  \"pageInfo\": {\n    \"hasNextPage\": true,\n    \"endCursor\": \"eyJMYXN0SWQiOjgsIkxhc3RDcmVhdGVkQXQiOiIyMDI2LTEwLTE5VDA5OjMwOjAwWiJ9\"\n  }\n}\n\n========================================================\n4. REQUEST TRANG 2: Client gửi kèm endCursor vừa nhận\n========================================================\nGET /api/v1/orders?limit=3&cursor=eyJMYXN0SWQiOjgsIkxhc3RDcmVhdGVkQXQiOiIyMDI2LTEwLTE5VDA5OjMwOjAwWiJ9\nStatus: 200 OK\n{\n  \"data\": [\n    { \"id\": 7,  \"amount\": 45.0,  \"createdAt\": \"2026-10-19T09:15:00Z\" },\n    { \"id\": 6,  \"amount\": 310.0, \"createdAt\": \"2026-10-19T09:00:00Z\" },\n    { \"id\": 5,  \"amount\": 99.0,  \"createdAt\": \"2026-10-19T08:45:00Z\" }\n  ],\n  \"pageInfo\": {\n    \"hasNextPage\": true,\n    \"endCursor\": \"eyJMYXN0SWQiOjUsIkxhc3RDcmVhdGVkQXQiOiIyMDI2LTEwLTE5VDA4OjQ1OjAwWiJ9\"\n  }\n}\n*/",
+          "calloutType": "info",
+          "calloutTitle": "Tại sao Opaque Cursor là tiêu chuẩn vàng của Modern APIs?",
+          "calloutTitleVi": "Tại sao Opaque Cursor là tiêu chuẩn vàng của Modern APIs?",
+          "calloutText": "Client không cần và không nên biết cấu trúc bên trong con trỏ là gì. Khi bạn thay đổi chiến lược sắp xếp từ ID sang (TenantId, CreatedAt, Id), mã Client hoàn toàn không phải thay đổi một dòng nào!",
+          "calloutTextVi": "Client không cần và không nên biết cấu trúc bên trong con trỏ là gì. Khi bạn thay đổi chiến lược sắp xếp từ ID sang (TenantId, CreatedAt, Id), mã Client hoàn toàn không phải thay đổi một dòng nào!"
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "pagination-bai-5-bidirectional-and-total-count-dilemma",
+      "seriesId": "database-api-pagination-series",
+      "lessonNumber": "Bài 5",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Kỹ Thuật Phân Trang 2 Chiều (Next & Prev) & Bài Toán 'Đếm Tổng Số Trang' (Total Count Dilemma)",
+      "titleVi": "Kỹ Thuật Phân Trang 2 Chiều (Next & Prev) & Bài Toán 'Đếm Tổng Số Trang' (Total Count Dilemma)",
+      "readingTime": "12 phút đọc",
+      "publishedDate": "19/10/2026",
+      "summary": "Cách triển khai phân trang lùi (Previous Page) bằng kỹ thuật đảo ngược chiều ORDER BY và đảo ngược mảng kết quả. Giải mã thảm họa COUNT(*) đè bẹp hệ thống và giải pháp thay thế thông minh: Mẹo 'LIMIT + 1' kiểm tra HasNextPage với chi phí 0$.",
+      "summaryVi": "Cách triển khai phân trang lùi (Previous Page) bằng kỹ thuật đảo ngược chiều ORDER BY và đảo ngược mảng kết quả. Giải mã thảm họa COUNT(*) đè bẹp hệ thống và giải pháp thay thế thông minh: Mẹo 'LIMIT + 1' kiểm tra HasNextPage với chi phí 0$.",
+      "tags": [
+        "Bidirectional Pagination",
+        "Total Count",
+        "COUNT Optimization",
+        "LIMIT Plus One",
+        "Performance"
+      ],
+      "sections": [
+        {
+          "heading": "1. Thảm Họa COUNT(*): Kẻ Giết Chết Hiệu Năng Phân Trang",
+          "headingVi": "1. Thảm Họa COUNT(*): Kẻ Giết Chết Hiệu Năng Phân Trang",
+          "paragraphs": [
+            "Rất nhiều lập trình viên tối ưu câu truy vấn lấy dữ liệu xuống còn 1 mili-giây bằng Keyset Pagination, nhưng sau đó lại hào hứng viết thêm một câu lệnh:",
+            "```sql\nSELECT COUNT(*) FROM Orders WHERE status = 'Completed';\n```",
+            "chỉ để hiển thị cho người dùng biết: *'Trang 1 trên tổng số 842.150 trang'*. **Hành động này làm đổ sông đổ biển toàn bộ công sức tối ưu!**",
+            "Trên các cơ sở dữ liệu MVCC (như PostgreSQL), câu lệnh `COUNT(*)` bắt buộc phải quét toàn bộ bảng (Seq Scan) để kiểm tra tính hiển thị của từng row, tốn hàng chục giây và làm nghẽn CPU.",
+            "**Các Giải Pháp Thay Thế Chuẩn Quốc Tế:**",
+            "1. **Mẹo 'LIMIT + 1' (Kiểm tra HasNextPage không tốn chi phí):** Nếu bạn muốn lấy 20 bản ghi cho một trang, hãy truyền `LIMIT 21`. Nếu database trả về đủ 21 dòng, bạn biết chắc chắn rằng **vẫn còn trang tiếp theo (`hasNextPage = true`)**. Bạn chỉ cần cắt bỏ dòng thứ 21 trước khi trả về cho client. Chi phí kiểm tra bằng đúng **0$**!",
+            "2. **Ước lượng tổng số (Estimated Count):** Dùng bảng thống kê hệ thống `pg_class.reltuples` để lấy con số ước lượng (ví dụ: *'Khoảng hơn 1.000.000 kết quả'* giống hệt như Google Search).",
+            "3. **Chỉ đếm tối đa (Capped Count):** `SELECT COUNT(*) FROM (SELECT 1 FROM Orders LIMIT 1001) t` (Nếu kết quả là 1001 thì hiển thị *'1.000+ kết quả'*)."
+          ],
+          "paragraphsVi": [
+            "Rất nhiều lập trình viên tối ưu câu truy vấn lấy dữ liệu xuống còn 1 mili-giây bằng Keyset Pagination, nhưng sau đó lại hào hứng viết thêm một câu lệnh:",
+            "```sql\nSELECT COUNT(*) FROM Orders WHERE status = 'Completed';\n```",
+            "chỉ để hiển thị cho người dùng biết: *'Trang 1 trên tổng số 842.150 trang'*. **Hành động này làm đổ sông đổ biển toàn bộ công sức tối ưu!**",
+            "Trên các cơ sở dữ liệu MVCC (như PostgreSQL), câu lệnh `COUNT(*)` bắt buộc phải quét toàn bộ bảng (Seq Scan) để kiểm tra tính hiển thị của từng row, tốn hàng chục giây và làm nghẽn CPU.",
+            "**Các Giải Pháp Thay Thế Chuẩn Quốc Tế:**",
+            "1. **Mẹo 'LIMIT + 1' (Kiểm tra HasNextPage không tốn chi phí):** Nếu bạn muốn lấy 20 bản ghi cho một trang, hãy truyền `LIMIT 21`. Nếu database trả về đủ 21 dòng, bạn biết chắc chắn rằng **vẫn còn trang tiếp theo (`hasNextPage = true`)**. Bạn chỉ cần cắt bỏ dòng thứ 21 trước khi trả về cho client. Chi phí kiểm tra bằng đúng **0$**!",
+            "2. **Ước lượng tổng số (Estimated Count):** Dùng bảng thống kê hệ thống `pg_class.reltuples` để lấy con số ước lượng (ví dụ: *'Khoảng hơn 1.000.000 kết quả'* giống hệt như Google Search).",
+            "3. **Chỉ đếm tối đa (Capped Count):** `SELECT COUNT(*) FROM (SELECT 1 FROM Orders LIMIT 1001) t` (Nếu kết quả là 1001 thì hiển thị *'1.000+ kết quả'*)."
+          ],
+          "codeTitle": "Thuật toán Mẹo 'LIMIT + 1' trong C# / .NET",
+          "codeLanguage": "csharp",
+          "codeContent": "public async Task<PagedResult<OrderDto>> GetOrdersCursorAsync(string? cursor, int pageSize = 20)\n{\n    // MẸO VÀNG: Yêu cầu lấy pageSize + 1 (ví dụ 21 dòng thay vì 20)\n    var query = _context.Orders.AsNoTracking();\n    \n    if (cursor != null)\n    {\n        var (lastDate, lastId) = DecodeCursor(cursor);\n        query = query.Where(o => o.CreatedAt < lastDate || (o.CreatedAt == lastDate && o.Id < lastId));\n    }\n\n    var items = await query\n        .OrderByDescending(o => o.CreatedAt)\n        .ThenByDescending(o => o.Id)\n        .Take(pageSize + 1)\n        .ToListAsync();\n\n    bool hasNextPage = items.Count > pageSize;\n    if (hasNextPage)\n    {\n        items.RemoveAt(items.Count - 1); // Cắt bỏ phần tử thứ 21 thừa\n    }\n\n    string? nextCursor = hasNextPage ? EncodeCursor(items.Last()) : null;\n    return new PagedResult<OrderDto>(items, hasNextPage, nextCursor);\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Chiến lược UI hiện đại",
+          "calloutTitleVi": "Chiến lược UI hiện đại",
+          "calloutText": "Google, Facebook, Instagram, Twitter và Amazon đều không hiển thị con số chính xác tổng số trang. Họ dùng Infinite Scroll hoặc nút 'Xem thêm kết quả'. Đừng tự ép database của bạn phải đếm chính xác hàng chục triệu bản ghi chỉ vì thói quen hiển thị cũ!",
+          "calloutTextVi": "Google, Facebook, Instagram, Twitter và Amazon đều không hiển thị con số chính xác tổng số trang. Họ dùng Infinite Scroll hoặc nút 'Xem thêm kết quả'. Đừng tự ép database của bạn phải đếm chính xác hàng chục triệu bản ghi chỉ vì thói quen hiển thị cũ!"
+        },
+        {
+          "heading": "2. Kỹ Thuật Phân Trang 2 Chiều (Bidirectional Pagination)",
+          "headingVi": "2. Kỹ Thuật Phân Trang 2 Chiều (Bidirectional Pagination)",
+          "paragraphs": [
+            "Để hỗ trợ người dùng bấm nút **'Trang Trước' (Previous Page)** trong Keyset Pagination mà không cần quay lại Offset:",
+            "Thuật toán thực hiện bằng 3 bước tinh tế:",
+            "1. Đổi dấu so sánh từ `<` sang `>` (tìm các bản ghi nằm trước bản ghi hiện tại).",
+            "2. Đảo ngược chiều sắp xếp: từ `DESC` sang `ASC` để lấy các bản ghi gần nhất ngay trước mốc con trỏ.",
+            "3. Sau khi nhận được kết quả từ database, **đảo ngược mảng trong bộ nhớ** (In-Memory Array Reverse) để trả về đúng thứ tự hiển thị ban đầu cho người dùng."
+          ],
+          "paragraphsVi": [
+            "Để hỗ trợ người dùng bấm nút **'Trang Trước' (Previous Page)** trong Keyset Pagination mà không cần quay lại Offset:",
+            "Thuật toán thực hiện bằng 3 bước tinh tế:",
+            "1. Đổi dấu so sánh từ `<` sang `>` (tìm các bản ghi nằm trước bản ghi hiện tại).",
+            "2. Đảo ngược chiều sắp xếp: từ `DESC` sang `ASC` để lấy các bản ghi gần nhất ngay trước mốc con trỏ.",
+            "3. Sau khi nhận được kết quả từ database, **đảo ngược mảng trong bộ nhớ** (In-Memory Array Reverse) để trả về đúng thứ tự hiển thị ban đầu cho người dùng."
+          ],
+          "codeTitle": "Thuật toán phân trang lùi trong SQL",
+          "codeLanguage": "sql",
+          "codeContent": "-- TIẾN (NEXT PAGE):\nSELECT id, created_at FROM Orders\nWHERE (created_at, id) < (:first_item_date, :first_item_id)\nORDER BY created_at DESC, id DESC\nLIMIT 20;\n\n-- LÙI (PREVIOUS PAGE) - ĐẢO CHIỀU SẮP XẾP:\nSELECT id, created_at FROM (\n    SELECT id, created_at FROM Orders\n    WHERE (created_at, id) > (:first_item_date, :first_item_id)\n    ORDER BY created_at ASC, id ASC -- Đảo sang ASC để lấy 20 dòng liền trước\n    LIMIT 20\n) t\nORDER BY created_at DESC, id DESC; -- Sắp xếp lại DESC trước khi trả về!",
+          "calloutType": "info",
+          "calloutTitle": "Tổng kết bài học",
+          "calloutTitleVi": "Tổng kết bài học",
+          "calloutText": "Hiểu rõ bản chất của Offset, Keyset và Cursor Pagination giúp bạn thiết kế những hệ thống API chịu tải lớn, mượt mà và không bao giờ bị sập dù dữ liệu phình to lên hàng trăm triệu bản ghi.",
+          "calloutTextVi": "Hiểu rõ bản chất của Offset, Keyset và Cursor Pagination giúp bạn thiết kế những hệ thống API chịu tải lớn, mượt mà và không bao giờ bị sập dù dữ liệu phình to lên hàng trăm triệu bản ghi."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "pagination-bai-6-guid-keyset-and-real-world-scenarios",
+      "seriesId": "database-api-pagination-series",
+      "lessonNumber": "Bài 6",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Phân Trang Trong Hệ Thống Thực Tế: Xử Lý Khóa Chính GUID/UUIDv7 & 4 Kịch Bản Thực Chiến Của Data Drift",
+      "titleVi": "Phân Trang Trong Hệ Thống Thực Tế: Xử Lý Khóa Chính GUID/UUIDv7 & 4 Kịch Bản Thực Chiến Của Data Drift",
+      "readingTime": "14 phút đọc",
+      "publishedDate": "20/10/2026",
+      "summary": "Giải quyết 2 thắc mắc lớn nhất của kỹ sư backend khi áp dụng phân trang vào dự án thật: Cách làm Keyset/Cursor khi ID là chuỗi GUID ngẫu nhiên (Composite Keyset Tie-Breaker vs UUIDv7/ULID) và phân tích 4 kịch bản thực tế 100% xảy ra Data Drift trong khi website vẫn có cơ chế cache.",
+      "summaryVi": "Giải quyết 2 thắc mắc lớn nhất của kỹ sư backend khi áp dụng phân trang vào dự án thật: Cách làm Keyset/Cursor khi ID là chuỗi GUID ngẫu nhiên (Composite Keyset Tie-Breaker vs UUIDv7/ULID) và phân tích 4 kịch bản thực tế 100% xảy ra Data Drift trong khi website vẫn có cơ chế cache.",
+      "tags": [
+        "GUID",
+        "UUIDv7",
+        "ULID",
+        "Composite Keyset",
+        "Data Drift",
+        "Caching Architecture",
+        "Infinite Scroll",
+        "Data Pipeline"
+      ],
+      "sections": [
+        {
+          "heading": "1. Vấn Đề Thực Tế 1: Bảng Dùng Khóa Chính GUID/UUID Thì Làm Keyset / Cursor Thế Nào?",
+          "headingVi": "1. Vấn Đề Thực Tế 1: Bảng Dùng Khóa Chính GUID/UUID Thì Làm Keyset / Cursor Thế Nào?",
+          "paragraphs": [
+            "Trong các hệ thống phân tán hoặc Microservices, chúng ta hiếm khi dùng khóa chính là số nguyên tự tăng (`int identity / bigint auto-increment`) để tránh lộ số lượng đơn hàng và tránh xung đột ID khi scale ngang. Thay vào đó, bảng `Orders` thường dùng **GUID / UUID** (ví dụ: `c29b9e58-9a3b-4809-b1d1-6789abcdef01`).",
+            "Nếu là **UUIDv4** truyền thống (hoàn toàn ngẫu nhiên), bạn **không thể** dùng `ORDER BY id DESC` để phân trang theo thời gian, vì UUIDv4 không hề có tính tuần tự (chronological order) và sẽ làm nát chỉ mục B-Tree (Index Fragmentation).",
+            "Để giải quyết triệt để bài toán này, các hệ thống lớn áp dụng 2 chiến lược chuẩn quốc tế:",
+            "**Chiến lược 1 (Phổ biến nhất): Composite Keyset với Tie-Breaker Cột:**",
+            "- Sắp xếp theo cột thời gian nghiệp vụ: `created_at DESC`.",
+            "- Vì có thể có nhiều đơn hàng phát sinh trong cùng 1 mili-giây, ta dùng chính chuỗi `id` (GUID) làm **Tie-breaker (Cột phân định hòa)** duy nhất.",
+            "- Cặp khóa `(created_at, id)` luôn luôn là duy nhất 100%!",
+            "**Chiến lược 2 (Hiện đại nhất): Chuyển sang UUIDv7 hoặc ULID (.NET 9+, RFC 9562):**",
+            "- UUIDv7 tích hợp sẵn 48-bit Unix Timestamp ở phần đầu chuỗi hex. Vừa đảm bảo Unique toàn cầu, vừa **tự động sắp xếp tuần tự theo thời gian**!",
+            "- Với UUIDv7, chuỗi GUID sau luôn lớn hơn chuỗi GUID trước theo thứ tự từ điển, cho phép chạy Keyset trực tiếp trên `id` mà không cần cột phụ."
+          ],
+          "paragraphsVi": [
+            "Trong các hệ thống phân tán hoặc Microservices, chúng ta hiếm khi dùng khóa chính là số nguyên tự tăng (`int identity / bigint auto-increment`) để tránh lộ số lượng đơn hàng và tránh xung đột ID khi scale ngang. Thay vào đó, bảng `Orders` thường dùng **GUID / UUID** (ví dụ: `c29b9e58-9a3b-4809-b1d1-6789abcdef01`).",
+            "Nếu là **UUIDv4** truyền thống (hoàn toàn ngẫu nhiên), bạn **không thể** dùng `ORDER BY id DESC` để phân trang theo thời gian, vì UUIDv4 không hề có tính tuần tự (chronological order) và sẽ làm nát chỉ mục B-Tree (Index Fragmentation).",
+            "Để giải quyết triệt để bài toán này, các hệ thống lớn áp dụng 2 chiến lược chuẩn quốc tế:",
+            "**Chiến lược 1 (Phổ biến nhất): Composite Keyset với Tie-Breaker Cột:**",
+            "- Sắp xếp theo cột thời gian nghiệp vụ: `created_at DESC`.",
+            "- Vì có thể có nhiều đơn hàng phát sinh trong cùng 1 mili-giây, ta dùng chính chuỗi `id` (GUID) làm **Tie-breaker (Cột phân định hòa)** duy nhất.",
+            "- Cặp khóa `(created_at, id)` luôn luôn là duy nhất 100%!",
+            "**Chiến lược 2 (Hiện đại nhất): Chuyển sang UUIDv7 hoặc ULID (.NET 9+, RFC 9562):**",
+            "- UUIDv7 tích hợp sẵn 48-bit Unix Timestamp ở phần đầu chuỗi hex. Vừa đảm bảo Unique toàn cầu, vừa **tự động sắp xếp tuần tự theo thời gian**!",
+            "- Với UUIDv7, chuỗi GUID sau luôn lớn hơn chuỗi GUID trước theo thứ tự từ điển, cho phép chạy Keyset trực tiếp trên `id` mà không cần cột phụ."
+          ],
+          "codeTitle": "Code SQL & C# thực chiến phân trang với GUID và UUIDv7",
+          "codeLanguage": "sql",
+          "codeContent": "-- CHIẾN LƯỢC 1: COMPOSITE KEYSET KHI DÙNG GUID V4\n-- Tạo Composite Index bắt buộc để quét B-Tree siêu tốc:\nCREATE INDEX idx_orders_created_guid ON Orders (created_at DESC, id DESC);\n\n-- Trang 1 (Lấy 10 đơn mới nhất):\nSELECT id, customer_name, amount, created_at \nFROM Orders \nORDER BY created_at DESC, id DESC \nLIMIT 10;\n-- Bản ghi cuối cùng có:\n-- created_at = '2026-10-19 10:30:15.120', id = 'a1f8e4b2-...'\n\n-- Trang 2 (Query bằng Tuple Comparison trong PostgreSQL/MySQL):\nSELECT id, customer_name, amount, created_at \nFROM Orders \nWHERE (created_at, id) < ('2026-10-19 10:30:15.120', 'a1f8e4b2-...')\nORDER BY created_at DESC, id DESC \nLIMIT 10;\n\n-- Trong SQL Server (T-SQL chưa hỗ trợ cú pháp tuple so sánh cặp):\nSELECT TOP (10) id, customer_name, amount, created_at \nFROM Orders \nWHERE created_at < @lastCreatedAt \n   OR (created_at = @lastCreatedAt AND id < @lastGuid)\nORDER BY created_at DESC, id DESC;\n\n-- ========================================================\n-- CHIẾN LƯỢC 2: DÙNG UUIDv7 (.NET 9 / C# 13)\n-- Guid id = Guid.CreateVersion7(); // Tự động có thứ tự thời gian\n-- Query Keyset trực tiếp trên GUID cực kỳ đơn giản:\nSELECT id, customer_name, amount \nFROM Orders \nWHERE id < @lastGuidV7 \nORDER BY id DESC \nLIMIT 10;",
+          "calloutType": "info",
+          "calloutTitle": "Đóng gói Cursor Token khi ID là GUID",
+          "calloutTitleVi": "Đóng gói Cursor Token khi ID là GUID",
+          "calloutText": "Ở tầng API, bạn đóng gói JSON: `{\"c\": \"2026-10-19T10:30:15.120Z\", \"id\": \"a1f8e4b2...\"}` rồi Base64 thành `cursor=eyJjIjoiMjAyNi...`. Client hoàn toàn không cần biết bảng có bao nhiêu khóa và ID là GUID hay Int!",
+          "calloutTextVi": "Ở tầng API, bạn đóng gói JSON: `{\"c\": \"2026-10-19T10:30:15.120Z\", \"id\": \"a1f8e4b2...\"}` rồi Base64 thành `cursor=eyJjIjoiMjAyNi...`. Client hoàn toàn không cần biết bảng có bao nhiêu khóa và ID là GUID hay Int!"
+        },
+        {
+          "heading": "2. Vấn Đề Thực Tế 2: 'Website Khách Thường Được Cache' — Vậy Data Drift Xảy Ra Ở Đâu Ngoài Đời?",
+          "headingVi": "2. Vấn Đề Thực Tế 2: 'Website Khách Thường Được Cache' — Vậy Data Drift Xảy Ra Ở Đâu Ngoài Đời?",
+          "paragraphs": [
+            "Một câu hỏi rất sắc bén của nhiều kỹ sư: *'Ở trang admin khi có đơn mới thì nhân viên hay reload lại trang. Còn ở website khách hàng thì nội dung thường được cache trên CDN hoặc Redis, vậy kịch bản nào ngoài đời thực mới bị dính Data Drift do chèn data mới?'*.",
+            "Dưới đây là **4 kịch bản thực tế 100%** nơi Caching bất lực và Data Drift lập tức biến thành lỗi nghiêm trọng nếu bạn dùng `OFFSET`:",
+            "**1. Cuộn Vô Tận (Infinite Scroll) trên Mobile App & Sàn Thương Mại Điện Tử:**",
+            "- Hãy nhìn Shopee, TikTok Shop, Tiki, Facebook Newsfeed, Instagram. Người dùng lướt hàng giờ trên điện thoại, không bao giờ bấm F5 hay Reload trang.",
+            "- Khi user lướt tới cuối danh sách, ứng dụng tự động bắn request ngầm: `GET /api/feed?page=5` (hoặc `cursor=...`).",
+            "- Trong lúc user đang lướt 5 phút qua 50 sản phẩm, hàng trăm người bán hàng (Merchants) liên tục đăng sản phẩm mới hoặc hệ thống flash sale đẩy deal mới vào đầu danh sách.",
+            "- Nếu dùng `OFFSET`: Mỗi lần app cuộn xuống trang tiếp theo, các sản phẩm ở đuôi trang trước bị đẩy tụt xuống và **lặp lại trên màn hình** của khách hàng!",
+            "**2. Tìm Kiếm & Lọc Đa Điều Kiện (Search & Faceted Filters):**",
+            "- CDN (Cloudflare) chỉ cache được các trang tĩnh công khai (như bài viết tin tức trang 1).",
+            "- Nhưng khi khách hàng filter: *'Điện thoại Samsung, RAM 8GB, Giá từ 5 đến 10 triệu, Sắp xếp mới nhất'*  →  Có hàng triệu tổ hợp tham số filter khác nhau. **Không thể cache tĩnh sẵn các tổ hợp này trên CDN**! Request bắt buộc phải chọc thẳng vào Backend Database.",
+            "**3. Ứng Dụng Tài Chính / Ngân Hàng / Giao Dịch Thời Gian Thực (Fintech):**",
+            "- Xem lịch sử biến động số dư trong MoMo, Vietcombank, Stripe Dashboard. Giao dịch tiền bạc mang tính cá nhân hóa tuyệt đối (Authenticated API), cấm lưu cache công khai.",
+            "- Trong khi kế toán đang đối soát trang 1, tiền của khách chuyển vào liên tục (Webhooks). Bấm sang trang 2 bằng `OFFSET` sẽ thấy giao dịch bị nhân đôi hoặc bỏ sót đối soát!",
+            "**4. Data Ingestion Worker & Pipeline Đồng Bộ (ETL / Change Data Capture):**",
+            "- Một tiến trình Worker chạy nền cần đọc 10 triệu bản ghi từ Database để đồng bộ sang Elasticsearch hoặc Kho dữ liệu Data Warehouse.",
+            "- Worker đọc theo từng mẻ (batch): Trang 1  →  Trang 2  →  Trang 3... Quá trình này chạy mất 2 tiếng.",
+            "- Trong 2 tiếng đó, hệ thống production vẫn hoạt động và hàng ngàn giao dịch mới được INSERT liên tục.",
+            "- Nếu Worker dùng `OFFSET`: Một số bản ghi sẽ **bị bỏ sót hoàn toàn và không bao giờ được sync vào Data Warehouse**, dẫn đến dữ liệu báo cáo tài chính bị sai lệch!"
+          ],
+          "paragraphsVi": [
+            "Một câu hỏi rất sắc bén của nhiều kỹ sư: *'Ở trang admin khi có đơn mới thì nhân viên hay reload lại trang. Còn ở website khách hàng thì nội dung thường được cache trên CDN hoặc Redis, vậy kịch bản nào ngoài đời thực mới bị dính Data Drift do chèn data mới?'*.",
+            "Dưới đây là **4 kịch bản thực tế 100%** nơi Caching bất lực và Data Drift lập tức biến thành lỗi nghiêm trọng nếu bạn dùng `OFFSET`:",
+            "**1. Cuộn Vô Tận (Infinite Scroll) trên Mobile App & Sàn Thương Mại Điện Tử:**",
+            "- Hãy nhìn Shopee, TikTok Shop, Tiki, Facebook Newsfeed, Instagram. Người dùng lướt hàng giờ trên điện thoại, không bao giờ bấm F5 hay Reload trang.",
+            "- Khi user lướt tới cuối danh sách, ứng dụng tự động bắn request ngầm: `GET /api/feed?page=5` (hoặc `cursor=...`).",
+            "- Trong lúc user đang lướt 5 phút qua 50 sản phẩm, hàng trăm người bán hàng (Merchants) liên tục đăng sản phẩm mới hoặc hệ thống flash sale đẩy deal mới vào đầu danh sách.",
+            "- Nếu dùng `OFFSET`: Mỗi lần app cuộn xuống trang tiếp theo, các sản phẩm ở đuôi trang trước bị đẩy tụt xuống và **lặp lại trên màn hình** của khách hàng!",
+            "**2. Tìm Kiếm & Lọc Đa Điều Kiện (Search & Faceted Filters):**",
+            "- CDN (Cloudflare) chỉ cache được các trang tĩnh công khai (như bài viết tin tức trang 1).",
+            "- Nhưng khi khách hàng filter: *'Điện thoại Samsung, RAM 8GB, Giá từ 5 đến 10 triệu, Sắp xếp mới nhất'*  →  Có hàng triệu tổ hợp tham số filter khác nhau. **Không thể cache tĩnh sẵn các tổ hợp này trên CDN**! Request bắt buộc phải chọc thẳng vào Backend Database.",
+            "**3. Ứng Dụng Tài Chính / Ngân Hàng / Giao Dịch Thời Gian Thực (Fintech):**",
+            "- Xem lịch sử biến động số dư trong MoMo, Vietcombank, Stripe Dashboard. Giao dịch tiền bạc mang tính cá nhân hóa tuyệt đối (Authenticated API), cấm lưu cache công khai.",
+            "- Trong khi kế toán đang đối soát trang 1, tiền của khách chuyển vào liên tục (Webhooks). Bấm sang trang 2 bằng `OFFSET` sẽ thấy giao dịch bị nhân đôi hoặc bỏ sót đối soát!",
+            "**4. Data Ingestion Worker & Pipeline Đồng Bộ (ETL / Change Data Capture):**",
+            "- Một tiến trình Worker chạy nền cần đọc 10 triệu bản ghi từ Database để đồng bộ sang Elasticsearch hoặc Kho dữ liệu Data Warehouse.",
+            "- Worker đọc theo từng mẻ (batch): Trang 1  →  Trang 2  →  Trang 3... Quá trình này chạy mất 2 tiếng.",
+            "- Trong 2 tiếng đó, hệ thống production vẫn hoạt động và hàng ngàn giao dịch mới được INSERT liên tục.",
+            "- Nếu Worker dùng `OFFSET`: Một số bản ghi sẽ **bị bỏ sót hoàn toàn và không bao giờ được sync vào Data Warehouse**, dẫn đến dữ liệu báo cáo tài chính bị sai lệch!"
+          ],
+          "codeTitle": "Bảng phân loại các trường hợp dùng Offset vs Keyset/Cursor trong hệ thống lớn",
+          "codeLanguage": "text",
+          "codeContent": "┌───────────────────────────────────────────────┬──────────────────────┬──────────────────────────────────┐\n│ Trường Hợp Ứng Dụng                          │ Phương Pháp Tối Ưu   │ Lý Do Kỹ Thuật                   │\n├───────────────────────────────────────────────┼──────────────────────┼──────────────────────────────────┤\n│ 1. Bảng Admin quản trị (Dưới 10.000 dòng)    │ Offset Pagination    │ Cần nhảy trang (Trang 1, 5, 20)  │\n│ 2. Cuộn vô tận Mobile App (Shopee, TikTok)    │ Cursor Pagination    │ Chống lặp data, bảo mật API      │\n│ 3. API Public tích hợp đối tác (Stripe style)│ Cursor Pagination    │ Ẩn cấu trúc DB, ổn định tuyệt đối│\n│ 4. Background Sync / ETL Pipeline 10M rows    │ Keyset Pagination    │ Tốc độ O(log N), không sót bản ghi│\n│ 5. Trang tin tức tĩnh công khai              │ Cached HTML / CDN    │ Không chọc DB, tối đa performance│\n└───────────────────────────────────────────────┴──────────────────────┴──────────────────────────────────┘",
+          "calloutType": "success",
+          "calloutTitle": "Ghi nhớ cốt lõi",
+          "calloutTitleVi": "Ghi nhớ cốt lõi",
+          "calloutText": "Caching chỉ giải quyết được dữ liệu đọc tĩnh và chậm thay đổi. Đối với dữ liệu thời gian thực (Real-time), dữ liệu có bộ lọc phức tạp (Dynamic Filtering) và các quy trình xử lý dữ liệu ngầm (ETL/Worker), kỹ thuật Keyset/Cursor Pagination là giải pháp duy nhất đảm bảo tính toàn vẹn và hiệu năng ổn định.",
+          "calloutTextVi": "Caching chỉ giải quyết được dữ liệu đọc tĩnh và chậm thay đổi. Đối với dữ liệu thời gian thực (Real-time), dữ liệu có bộ lọc phức tạp (Dynamic Filtering) và các quy trình xử lý dữ liệu ngầm (ETL/Worker), kỹ thuật Keyset/Cursor Pagination là giải pháp duy nhất đảm bảo tính toàn vẹn và hiệu năng ổn định."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "pagination-bai-7-ui-pagination-and-modern-libraries",
+      "seriesId": "database-api-pagination-series",
+      "lessonNumber": "Bài 7",
+      "level": "Architecture",
+      "levelVi": "Kiến trúc",
+      "levelOrder": 5,
+      "title": "UI Pagination Masterclass: Mối Liên Kết Giữa Giao Diện, Data Fetching & Ảo Hóa DOM (TanStack Query, Virtualize)",
+      "titleVi": "UI Pagination Masterclass: Mối Liên Kết Giữa Giao Diện, Data Fetching & Ảo Hóa DOM (TanStack Query, Virtualize)",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "20/10/2026",
+      "summary": "Khép lại vòng lặp Full-Stack: Kết nối Database và Backend API lên giao diện người dùng. Phân tích 4 mô hình UI Pagination (Numbered Bar, Load More, Infinite Scroll, Windowing). Giải quyết thảm họa tràn bộ nhớ DOM bằng Virtual Scrolling và triển khai thực tế với TanStack Query (React Query) cùng Blazor Virtualize.",
+      "summaryVi": "Khép lại vòng lặp Full-Stack: Kết nối Database và Backend API lên giao diện người dùng. Phân tích 4 mô hình UI Pagination (Numbered Bar, Load More, Infinite Scroll, Windowing). Giải quyết thảm họa tràn bộ nhớ DOM bằng Virtual Scrolling và triển khai thực tế với TanStack Query (React Query) cùng Blazor Virtualize.",
+      "tags": [
+        "UI Pagination",
+        "Infinite Scroll",
+        "TanStack Query",
+        "Virtualization",
+        "React Virtual",
+        "Blazor Virtualize",
+        "Frontend Architecture",
+        "DOM Optimization"
+      ],
+      "sections": [
+        {
+          "heading": "1. Bản Đồ Liên Kết Toàn Ngăn Xếp (Full-Stack): UI Pattern Nào Đi Với API & Database Nào?",
+          "headingVi": "1. Bản Đồ Liên Kết Toàn Ngăn Xếp (Full-Stack): UI Pattern Nào Đi Với API & Database Nào?",
+          "paragraphs": [
+            "Một sai lầm rất phổ biến của lập trình viên là thiết kế Backend API một đằng nhưng Frontend UI lại đòi hỏi một nẻo. Phân trang không thể hoạt động hiệu quả nếu thiếu sự ăn khớp nhịp nhàng giữa 3 tầng: **Database Engine → Backend API → Frontend UI**.",
+            "Dưới đây là 4 mô hình giao diện UI kinh điển và sự tương thích kỹ thuật của chúng:",
+            "**1. Thanh Phân Trang Có Đánh Số (Numbered Pagination Bar: [1] [2] [3] ... [100]):**",
+            "- *Đặc điểm UI:* Người dùng muốn biết chính xác mình đang ở trang mấy và có khả năng click nhảy cóc (như nhảy thẳng từ Trang 1 sang Trang 8).",
+            "- *API & DB tương thích:* Bắt buộc dùng **Offset-based Pagination** (`page=8&limit=20` → `OFFSET 140 LIMIT 20`).",
+            "- *Thách thức:* UI đòi hỏi biến `totalPages = totalCount / pageSize`. Nếu bảng có 50 triệu dòng, câu lệnh `SELECT COUNT(*)` sẽ làm sập Database. Giải pháp là UI chỉ hiển thị ước lượng (*'Có hơn 1.000 kết quả'*) hoặc dùng `reltuples` trong PostgreSQL.",
+            "**2. Nút Bấm 'Xem Thêm' (Load More Button):**",
+            "- *Đặc điểm UI:* Người dùng chủ động click nút 'Xem thêm 20 sản phẩm', dữ liệu mới được nối (append) vào cuối danh sách.",
+            "- *API & DB tương thích:* Phù hợp hoàn hảo với **Keyset Pagination** hoặc **Cursor Pagination**. Không yêu cầu đếm tổng số bản ghi (`COUNT(*)`), chỉ cần cờ `hasNextPage` từ kỹ thuật `LIMIT + 1`.",
+            "**3. Cuộn Vô Tận (Infinite Scroll):**",
+            "- *Đặc điểm UI:* Danh sách tự động tải thêm khi người dùng cuộn tới gần đáy màn hình (dùng Web API `IntersectionObserver`).",
+            "- *API & DB tương thích:* **Bắt buộc phải dùng Cursor Pagination**. Tuyệt đối không dùng Offset vì sẽ gặp hiện tượng Data Drift (lặp lại bài viết khi có dữ liệu mới chèn vào đầu nguồn cấp dữ liệu).",
+            "**4. Ảo Hóa Danh Sách (Virtual Scrolling / List Windowing):**",
+            "- *Đặc điểm UI:* Cho phép cuộn mượt mà qua hàng chục ngàn phần tử mà trình duyệt không hề bị giật lag hay tràn bộ nhớ RAM."
+          ],
+          "paragraphsVi": [
+            "Một sai lầm rất phổ biến của lập trình viên là thiết kế Backend API một đằng nhưng Frontend UI lại đòi hỏi một nẻo. Phân trang không thể hoạt động hiệu quả nếu thiếu sự ăn khớp nhịp nhàng giữa 3 tầng: **Database Engine → Backend API → Frontend UI**.",
+            "Dưới đây là 4 mô hình giao diện UI kinh điển và sự tương thích kỹ thuật của chúng:",
+            "**1. Thanh Phân Trang Có Đánh Số (Numbered Pagination Bar: [1] [2] [3] ... [100]):**",
+            "- *Đặc điểm UI:* Người dùng muốn biết chính xác mình đang ở trang mấy và có khả năng click nhảy cóc (như nhảy thẳng từ Trang 1 sang Trang 8).",
+            "- *API & DB tương thích:* Bắt buộc dùng **Offset-based Pagination** (`page=8&limit=20` → `OFFSET 140 LIMIT 20`).",
+            "- *Thách thức:* UI đòi hỏi biến `totalPages = totalCount / pageSize`. Nếu bảng có 50 triệu dòng, câu lệnh `SELECT COUNT(*)` sẽ làm sập Database. Giải pháp là UI chỉ hiển thị ước lượng (*'Có hơn 1.000 kết quả'*) hoặc dùng `reltuples` trong PostgreSQL.",
+            "**2. Nút Bấm 'Xem Thêm' (Load More Button):**",
+            "- *Đặc điểm UI:* Người dùng chủ động click nút 'Xem thêm 20 sản phẩm', dữ liệu mới được nối (append) vào cuối danh sách.",
+            "- *API & DB tương thích:* Phù hợp hoàn hảo với **Keyset Pagination** hoặc **Cursor Pagination**. Không yêu cầu đếm tổng số bản ghi (`COUNT(*)`), chỉ cần cờ `hasNextPage` từ kỹ thuật `LIMIT + 1`.",
+            "**3. Cuộn Vô Tận (Infinite Scroll):**",
+            "- *Đặc điểm UI:* Danh sách tự động tải thêm khi người dùng cuộn tới gần đáy màn hình (dùng Web API `IntersectionObserver`).",
+            "- *API & DB tương thích:* **Bắt buộc phải dùng Cursor Pagination**. Tuyệt đối không dùng Offset vì sẽ gặp hiện tượng Data Drift (lặp lại bài viết khi có dữ liệu mới chèn vào đầu nguồn cấp dữ liệu).",
+            "**4. Ảo Hóa Danh Sách (Virtual Scrolling / List Windowing):**",
+            "- *Đặc điểm UI:* Cho phép cuộn mượt mà qua hàng chục ngàn phần tử mà trình duyệt không hề bị giật lag hay tràn bộ nhớ RAM."
+          ],
+          "codeTitle": "Bảng đối chiếu mối liên kết Full-Stack giữa UI, API và Database",
+          "codeLanguage": "text",
+          "codeContent": "┌──────────────────────┬──────────────────────┬────────────────────────┬──────────────────────────────────┐\n│ Mô Hình UI           │ Backend API Chuẩn    │ Cơ Chế Database        │ Thư Viện Frontend Khuyên Dùng    │\n├──────────────────────┼──────────────────────┼────────────────────────┼──────────────────────────────────┤\n│ Numbered Pager       │ GET ?page=2&limit=20 │ OFFSET 20 LIMIT 20     │ Ant Design, MUI, Radzen Pager    │\n│ Load More Button     │ GET ?cursor=eyJ...   │ WHERE id < :last_id    │ TanStack Query, SWR, Blazor      │\n│ Infinite Scroll      │ GET ?cursor=eyJ...   │ Keyset Seek B-Tree     │ IntersectionObserver, React-Inf  │\n│ Virtualized Scroll   │ Dynamic Window Batch │ Keyset / Seek Stream   │ TanStack Virtual, Blazor Virtual │\n└──────────────────────┴──────────────────────┴────────────────────────┴──────────────────────────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "Quy tắc vàng trong thiết kế hệ thống",
+          "calloutTitleVi": "Quy tắc vàng trong thiết kế hệ thống",
+          "calloutText": "Nếu giao diện người dùng bắt buộc phải dùng Infinite Scroll hoặc Load More, tầng Backend và Database KHÔNG BAO GIỜ được dùng OFFSET. Bắt buộc phải triển khai Cursor Pagination để đảm bảo trải nghiệm người dùng không bị lặp hay sót dữ liệu.",
+          "calloutTextVi": "Nếu giao diện người dùng bắt buộc phải dùng Infinite Scroll hoặc Load More, tầng Backend và Database KHÔNG BAO GIỜ được dùng OFFSET. Bắt buộc phải triển khai Cursor Pagination để đảm bảo trải nghiệm người dùng không bị lặp hay sót dữ liệu."
+        },
+        {
+          "heading": "2. Thảm Họa Tràn Bộ Nhớ DOM & Kỹ Thuật Ảo Hóa (Virtual Scrolling / Windowing)",
+          "headingVi": "2. Thảm Họa Tràn Bộ Nhớ DOM & Kỹ Thuật Ảo Hóa (Virtual Scrolling / Windowing)",
+          "paragraphs": [
+            "Nhiều lập trình viên tối ưu Database rất kỹ (chạy chỉ mất 1ms), nhưng khi người dùng cuộn màn hình Infinite Scroll qua 5.000 sản phẩm, **trình duyệt bỗng nhiên bị đơ cứng, giật lag và quạt tản nhiệt laptop rú ầm ĩ!**",
+            "Nguyên nhân là: **Thảm họa DOM Tree Bloat**:",
+            "- Mỗi sản phẩm gồm nhiều thẻ HTML (`div`, `img`, `span`, `button`, CSS styles, event listeners...).",
+            "- Khi nối 5.000 sản phẩm vào trang, cây DOM có thể phình to lên tới **100.000 DOM Nodes**!",
+            "- Mỗi lần người dùng cuộn 1 pixel, trình duyệt phải tính toán lại Reflow, Layout và Repaint cho 100.000 phần tử, ngốn từ 500MB đến 1GB RAM của trình duyệt.",
+            "**Giải pháp Virtualization (Windowing):**",
+            "- Trình duyệt không render toàn bộ 5.000 phần tử.",
+            "- Nó chỉ render đúng **15 đến 20 phần tử thực tế đang nằm trong vùng nhìn thấy (Viewport)** của màn hình người dùng!",
+            "- Khi người dùng cuộn xuống, các phần tử trôi ra khỏi màn hình sẽ bị gỡ bỏ khỏi DOM, và các phần tử mới bước vào vùng nhìn sẽ được render thay thế vào.",
+            "- Nhờ đó, dù danh sách có 100.000 phần tử, số lượng DOM Node luôn cố định ở con số ~20, đảm bảo tốc độ khung hình luôn đạt chuẩn mượt mà 60 FPS!"
+          ],
+          "paragraphsVi": [
+            "Nhiều lập trình viên tối ưu Database rất kỹ (chạy chỉ mất 1ms), nhưng khi người dùng cuộn màn hình Infinite Scroll qua 5.000 sản phẩm, **trình duyệt bỗng nhiên bị đơ cứng, giật lag và quạt tản nhiệt laptop rú ầm ĩ!**",
+            "Nguyên nhân là: **Thảm họa DOM Tree Bloat**:",
+            "- Mỗi sản phẩm gồm nhiều thẻ HTML (`div`, `img`, `span`, `button`, CSS styles, event listeners...).",
+            "- Khi nối 5.000 sản phẩm vào trang, cây DOM có thể phình to lên tới **100.000 DOM Nodes**!",
+            "- Mỗi lần người dùng cuộn 1 pixel, trình duyệt phải tính toán lại Reflow, Layout và Repaint cho 100.000 phần tử, ngốn từ 500MB đến 1GB RAM của trình duyệt.",
+            "**Giải pháp Virtualization (Windowing):**",
+            "- Trình duyệt không render toàn bộ 5.000 phần tử.",
+            "- Nó chỉ render đúng **15 đến 20 phần tử thực tế đang nằm trong vùng nhìn thấy (Viewport)** của màn hình người dùng!",
+            "- Khi người dùng cuộn xuống, các phần tử trôi ra khỏi màn hình sẽ bị gỡ bỏ khỏi DOM, và các phần tử mới bước vào vùng nhìn sẽ được render thay thế vào.",
+            "- Nhờ đó, dù danh sách có 100.000 phần tử, số lượng DOM Node luôn cố định ở con số ~20, đảm bảo tốc độ khung hình luôn đạt chuẩn mượt mà 60 FPS!"
+          ],
+          "codeTitle": "Triển khai Virtualize tích hợp sẵn trong Blazor WebAssembly (.NET)",
+          "codeLanguage": "csharp",
+          "codeContent": "@* Blazor cung cấp sẵn component Virtualize với ItemsProvider siêu mượt *@\n<div class=\"orders-scroll-container\" style=\"height: 600px; overflow-y: auto;\">\n    <Virtualize ItemsProvider=\"LoadOrdersPagedAsync\" SpacerElement=\"div\" Context=\"order\">\n        <ItemContent>\n            <div class=\"order-card\" style=\"height: 60px;\">\n                <span class=\"order-id\">#@order.Id</span>\n                <span class=\"customer\">@order.CustomerName</span>\n                <span class=\"amount\">@order.Amount.ToString(\"C\")</span>\n            </div>\n        </ItemContent>\n        <Placeholder>\n            <div class=\"order-card skeleton\" style=\"height: 60px;\">Đang tải dữ liệu...</div>\n        </Placeholder>\n    </Virtualize>\n</div>\n\n@code {\n    [Inject] private HttpClient Http { get; set; } = default!;\n\n    // Virtualize tự động tính toán startIndex và count theo độ cuộn chuột!\n    private async ValueTask<ItemsProviderResult<OrderDto>> LoadOrdersPagedAsync(ItemsProviderRequest request)\n    {\n        var response = await Http.GetFromJsonAsync<PagedResult<OrderDto>>(\n            $\"/api/v1/orders/virtual?startIndex={request.StartIndex}&count={request.Count}\");\n\n        return new ItemsProviderResult<OrderDto>(response.Items, response.TotalEstimateCount);\n    }\n}",
+          "calloutType": "success",
+          "calloutTitle": "Sức mạnh của Blazor Virtualize",
+          "calloutTitleVi": "Sức mạnh của Blazor Virtualize",
+          "calloutText": "Component Virtualize của Blazor tự động đo chiều cao của phần tử, lắng nghe sự kiện scroll và chỉ yêu cầu Backend nạp đúng số lượng phần tử cần hiển thị trong Viewport. Đây là tính năng native đỉnh cao của Blazor mà không cần cài thêm bất kỳ thư viện JS bên ngoài nào.",
+          "calloutTextVi": "Component Virtualize của Blazor tự động đo chiều cao của phần tử, lắng nghe sự kiện scroll và chỉ yêu cầu Backend nạp đúng số lượng phần tử cần hiển thị trong Viewport. Đây là tính năng native đỉnh cao của Blazor mà không cần cài thêm bất kỳ thư viện JS bên ngoài nào."
+        },
+        {
+          "heading": "3. Tích Hợp Các Thư Viện State Management & Data Fetching Hàng Đầu (TanStack Query / SWR)",
+          "headingVi": "3. Tích Hợp Các Thư Viện State Management & Data Fetching Hàng Đầu (TanStack Query / SWR)",
+          "paragraphs": [
+            "Trong thế giới Frontend hiện đại (React, Next.js, Vue, Svelte), tiêu chuẩn công nghiệp số 1 để xử lý Cursor Pagination và Infinite Scroll là **TanStack Query (React Query)** và **Vercel SWR**.",
+            "Thay vì tự viết mã thủ công quản lý mảng dữ liệu, cờ loading, nút tải thêm và con trỏ cursor, hàm `useInfiniteQuery` của TanStack Query tự động giải quyết toàn bộ bài toán:",
+            "- **Tự động lưu bộ nhớ đệm (Caching & Deduplication):** Không bao giờ gọi API trùng lặp cho cùng một cursor.",
+            "- **Hợp nhất các trang (Page Merging):** Tự động gom tất cả dữ liệu của các trang đã tải vào một mảng phẳng duy nhất `data.pages.flatMap(page => page.items)`.",
+            "- **Quản lý con trỏ tự động:** Hàm `getNextPageParam` tự động trích xuất `endCursor` từ phản hồi của API để truyền vào request tiếp theo.",
+            "- **Hỗ trợ cuộn 2 chiều:** Hỗ trợ cả `getPreviousPageParam` khi người dùng cuộn ngược lên trên."
+          ],
+          "paragraphsVi": [
+            "Trong thế giới Frontend hiện đại (React, Next.js, Vue, Svelte), tiêu chuẩn công nghiệp số 1 để xử lý Cursor Pagination và Infinite Scroll là **TanStack Query (React Query)** và **Vercel SWR**.",
+            "Thay vì tự viết mã thủ công quản lý mảng dữ liệu, cờ loading, nút tải thêm và con trỏ cursor, hàm `useInfiniteQuery` của TanStack Query tự động giải quyết toàn bộ bài toán:",
+            "- **Tự động lưu bộ nhớ đệm (Caching & Deduplication):** Không bao giờ gọi API trùng lặp cho cùng một cursor.",
+            "- **Hợp nhất các trang (Page Merging):** Tự động gom tất cả dữ liệu của các trang đã tải vào một mảng phẳng duy nhất `data.pages.flatMap(page => page.items)`.",
+            "- **Quản lý con trỏ tự động:** Hàm `getNextPageParam` tự động trích xuất `endCursor` từ phản hồi của API để truyền vào request tiếp theo.",
+            "- **Hỗ trợ cuộn 2 chiều:** Hỗ trợ cả `getPreviousPageParam` khi người dùng cuộn ngược lên trên."
+          ],
+          "codeTitle": "Code React & TanStack Query useInfiniteQuery kết nối trực tiếp với Cursor API",
+          "codeLanguage": "javascript",
+          "codeContent": "import { useInfiniteQuery } from '@tanstack/react-query';\nimport { useInView } from 'react-intersection-observer';\nimport { useEffect } from 'react';\n\n// 1. Hàm gọi API phân trang theo Cursor\nconst fetchOrders = async ({ pageParam = null }) => {\n  const url = pageParam \n    ? `/api/v1/orders?limit=20&cursor=${encodeURIComponent(pageParam)}`\n    : '/api/v1/orders?limit=20';\n  const res = await fetch(url);\n  return res.json();\n};\n\nexport function OrderInfiniteFeed() {\n  const { ref, inView } = useInView();\n\n  const {\n    data,\n    fetchNextPage,\n    hasNextPage,\n    isFetchingNextPage,\n    status\n  } = useInfiniteQuery({\n    queryKey: ['orders-feed'],\n    queryFn: fetchOrders,\n    // Trích xuất endCursor từ backend trả về để làm tham số cho trang sau:\n    getNextPageParam: (lastPage) => \n      lastPage.pageInfo.hasNextPage ? lastPage.pageInfo.endCursor : undefined,\n  });\n\n  // Tự động tải trang tiếp theo khi phần tử đáy màn hình xuất hiện trong Viewport\n  useEffect(() => {\n    if (inView && hasNextPage && !isFetchingNextPage) {\n      fetchNextPage();\n    }\n  }, [inView, hasNextPage, isFetchingNextPage, fetchNextPage]);\n\n  if (status === 'pending') return <div>Đang tải bảng tin...</div>;\n\n  // Hợp nhất dữ liệu tất cả các trang\n  const allOrders = data.pages.flatMap((page) => page.data);\n\n  return (\n    <div className=\"orders-feed\">\n      {allOrders.map((order) => (\n        <div key={order.id} className=\"order-item\">\n          <h4>Đơn hàng #{order.id}</h4>\n          <p>Khách hàng: {order.customerName} - {order.amount}$</p>\n        </div>\n      ))}\n\n      {/* Trigger element nằm ở cuối danh sách */}\n      <div ref={ref} className=\"loading-trigger\">\n        {isFetchingNextPage ? 'Đang tải thêm đơn hàng...' : hasNextPage ? 'Cuộn để tải thêm' : 'Đã tải hết đơn hàng!'}\n      </div>\n    </div>\n  );\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Trọn vẹn vòng đời Full-Stack",
+          "calloutTitleVi": "Trọn vẹn vòng đời Full-Stack",
+          "calloutText": "Khi kết hợp TanStack Query (quản lý state/caching/cursor) ở tầng Frontend, Cursor API (đóng gói Opaque token) ở tầng Backend và B-Tree Index Keyset ở tầng Database, bạn đã tạo ra một hệ thống phân trang chuẩn mực cấp độ doanh nghiệp, có khả năng phục vụ hàng triệu người dùng đồng thời với hiệu năng cực đỉnh.",
+          "calloutTextVi": "Khi kết hợp TanStack Query (quản lý state/caching/cursor) ở tầng Frontend, Cursor API (đóng gói Opaque token) ở tầng Backend và B-Tree Index Keyset ở tầng Database, bạn đã tạo ra một hệ thống phân trang chuẩn mực cấp độ doanh nghiệp, có khả năng phục vụ hàng triệu người dùng đồng thời với hiệu năng cực đỉnh."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}

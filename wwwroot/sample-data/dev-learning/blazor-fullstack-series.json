@@ -1,0 +1,158 @@
+{
+  "id": "blazor-fullstack-series",
+  "category": "standards",
+  "title": "Modern Blazor & .NET 10 Full-Stack Architecture",
+  "titleVi": "Chuyên Đề Blazor & .NET 10: Kiến Trúc Full-Stack, Bảo Mật WASM & Tối Ưu Render",
+  "icon": "bi-window-stack",
+  "color": "#ec4899",
+  "badge": "3 Bài Viết",
+  "description": "Làm chủ Blazor trong .NET 10: Chọn Render Mode tối ưu, bảo mật API Key cho Blazor WASM qua Serverless Proxy/BFF và tối ưu hiệu năng giao diện.",
+  "descriptionVi": "Làm chủ Blazor trong .NET 10: Chọn Render Mode tối ưu, bảo mật API Key cho Blazor WASM qua Serverless Proxy/BFF và tối ưu hiệu năng giao diện.",
+  "articles": [
+    {
+      "id": "blazor-bai-1-wasm-security-bff",
+      "seriesId": "blazor-fullstack-series",
+      "lessonNumber": "Bài 1",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 1,
+      "title": "Bảo mật Blazor WebAssembly: Tuyệt đối không lưu API Key ở Client & Mô hình Serverless Proxy / BFF",
+      "titleVi": "Bảo mật Blazor WebAssembly: Tuyệt đối không lưu API Key ở Client & Mô hình Serverless Proxy / BFF",
+      "readingTime": "13 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Tại sao mọi cấu hình trong wwwroot/appsettings.json của Blazor WASM đều bị phơi bày công khai trên trình duyệt và cách sử dụng Backend-For-Frontend (BFF) hoặc Serverless API trên Vercel/Cloudflare để bảo vệ khóa bí mật.",
+      "summaryVi": "Tại sao mọi cấu hình trong wwwroot/appsettings.json của Blazor WASM đều bị phơi bày công khai trên trình duyệt và cách sử dụng Backend-For-Frontend (BFF) hoặc Serverless API trên Vercel/Cloudflare để bảo vệ khóa bí mật.",
+      "tags": [
+        "blazor",
+        "wasm",
+        "security",
+        "serverless",
+        "bff",
+        "dotnet"
+      ],
+      "sections": [
+        {
+          "heading": "1. Cạm Bẫy Chết Người Khi Lưu Secret Key Trong Blazor WebAssembly",
+          "headingVi": "1. Cạm Bẫy Chết Người Khi Lưu Secret Key Trong Blazor WebAssembly",
+          "paragraphs": [
+            "Khác với Blazor Server (code C# chạy trên máy chủ), toàn bộ các file DLL/WebAssembly và `wwwroot/appsettings.json` của **Blazor WebAssembly (WASM)** đều được tải nguyên vẹn xuống trình duyệt của người dùng.",
+            "Bất kỳ ai nhấn `F12 -> Network` đều có thể đọc toàn bộ nội dung file `appsettings.json`, hoặc dùng công cụ dịch ngược (ILSpy/dnSpy) để đọc các hằng số `const string ApiKey` nằm cứng trong code C#.",
+            "Giải pháp chuẩn: **Không bao giờ gọi trực tiếp 3rd-party API có gắn Secret Key (như OpenAI, Gemini, Adyen) từ Blazor WASM**. Thay vào đó, hãy đi qua một tầng **Serverless Proxy Function** (như Vercel Serverless Functions hoặc ASP.NET Core Minimal API BFF)."
+          ],
+          "paragraphsVi": [
+            "Khác với Blazor Server (code C# chạy trên máy chủ), toàn bộ các file DLL/WebAssembly và `wwwroot/appsettings.json` của **Blazor WebAssembly (WASM)** đều được tải nguyên vẹn xuống trình duyệt của người dùng.",
+            "Bất kỳ ai nhấn `F12 -> Network` đều có thể đọc toàn dung file `appsettings.json`, hoặc dùng công cụ dịch ngược (ILSpy/dnSpy) để đọc các hằng số `const string ApiKey` nằm cứng trong code C#.",
+            "Giải pháp chuẩn: **Không bao giờ gọi trực tiếp 3rd-party API có gắn Secret Key (như OpenAI, Gemini, Adyen) từ Blazor WASM**. Thay vào đó, hãy đi qua một tầng **Serverless Proxy Function** (như Vercel Serverless Functions hoặc ASP.NET Core Minimal API BFF)."
+          ],
+          "codeTitle": "Kiến trúc BFF / Serverless Proxy bảo vệ API Key cho Blazor WASM",
+          "codeLanguage": "csharp",
+          "codeContent": "// 1. Tại Blazor WASM Client: Chỉ gọi tới Proxy nội bộ, KHÔNG cầm API Key\npublic class AiAssistantClient(HttpClient http)\n{\n    public async Task<string> AskQuestionAsync(string prompt, CancellationToken ct)\n    {\n        var response = await http.PostAsJsonAsync(\"/api/ai-proxy/chat\", new { Prompt = prompt }, ct);\n        response.EnsureSuccessStatusCode();\n        return await response.Content.ReadAsStringAsync(ct);\n    }\n}\n\n// 2. Tại Backend Proxy / Serverless Endpoint: Đọc API Key từ biến môi trường Server an toàn\napp.MapPost(\"/api/ai-proxy/chat\", async (ChatRequest req, IConfiguration config, IHttpClientFactory factory) =>\n{\n    var secretApiKey = config[\"AI_PROVIDER_SECRET_KEY\"]; // Nằm trên Server, trình duyệt không thể thấy\n    var client = factory.CreateClient();\n    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(\"Bearer\", secretApiKey);\n    \n    // Chuyển tiếp request lên nhà cung cấp AI...\n    return Results.Ok(new { reply = \"Phản hồi an toàn từ Proxy\" });\n}).RequireRateLimiting(\"IpRateLimitPolicy\");",
+          "calloutType": "tip",
+          "calloutTitle": "Giải quyết vấn đề Double-Fetch khi Prerendering",
+          "calloutTitleVi": "Giải quyết vấn đề Double-Fetch khi Prerendering",
+          "calloutText": "Trong Blazor .NET 8/9/10, khi bật Prerendering, hàm `OnInitializedAsync` sẽ chạy 2 lần (1 lần trên Server để tạo HTML tĩnh, 1 lần khi WASM khởi động xong). Hãy tiêm `PersistentComponentState` hoặc thuộc tính `[SupplyParameterFromPersistentComponentState]` để lưu trạng thái từ lần render đầu tiên, giúp tiết kiệm 50% lượng gọi API!",
+          "calloutTextVi": "Trong Blazor .NET 8/9/10, khi bật Prerendering, hàm `OnInitializedAsync` sẽ chạy 2 lần (1 lần trên Server để tạo HTML tĩnh, 1 lần khi WASM khởi động xong). Hãy tiêm `PersistentComponentState` hoặc thuộc tính `[SupplyParameterFromPersistentComponentState]` để lưu trạng thái từ lần render đầu tiên, giúp tiết kiệm 50% lượng gọi API!"
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "blazor-bai-2-render-modes-interactive-auto",
+      "seriesId": "blazor-fullstack-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Làm Chủ Render Mode Trong .NET 10: Static SSR, InteractiveServer, InteractiveWebAssembly & InteractiveAuto",
+      "titleVi": "Làm Chủ Render Mode Trong .NET 10: Static SSR, InteractiveServer, InteractiveWebAssembly & InteractiveAuto",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Kiến trúc hợp nhất trong Blazor .NET 8/9/10: Phân biệt chi tiết Static SSR (SEO siêu tốc), InteractiveServer (kết nối WebSocket SignalR), InteractiveWebAssembly (chạy hoàn toàn offline ở client) và mô hình đỉnh cao InteractiveAuto tự động chuyển giao tài nguyên.",
+      "summaryVi": "Kiến trúc hợp nhất trong Blazor .NET 8/9/10: Phân biệt chi tiết Static SSR (SEO siêu tốc), InteractiveServer (kết nối WebSocket SignalR), InteractiveWebAssembly (chạy hoàn toàn offline ở client) và mô hình đỉnh cao InteractiveAuto tự động chuyển giao tài nguyên.",
+      "tags": [
+        "blazor",
+        "dotnet10",
+        "rendermodes",
+        "interactive-auto",
+        "webassembly"
+      ],
+      "sections": [
+        {
+          "heading": "1. Bản Chất 4 Chế Độ Render Mode Trong Kỷ Nguyên .NET Hiện Đại",
+          "headingVi": "1. Bản Chất 4 Chế Độ Render Mode Trong Kỷ Nguyên .NET Hiện Đại",
+          "paragraphs": [
+            "Trước .NET 8, bạn phải chọn một con đường duy nhất khi khởi tạo dự án: hoặc là Blazor Server (phụ thuộc vĩnh viễn vào kết nối SignalR), hoặc là Blazor WebAssembly (thời gian tải ban đầu lâu do phải download 20MB WebAssembly binaries).",
+            "Từ .NET 8 đến .NET 10, Blazor đã hợp nhất thành kiến trúc đa hình cực kỳ linh hoạt với 4 chế độ render ở cấp độ từng Component:",
+            "  • **Static Server-Side Rendering (Static SSR)**: Server tạo HTML tĩnh gửi về client như MVC/Razor Pages, không có tương tác nút bấm, cực nhẹ và tối ưu 100% cho SEO.",
+            "  • **InteractiveServer**: Tương tác thời gian thực qua kết nối WebSocket/SignalR, phù hợp trang quản trị nội bộ cần truy cập trực tiếp Database backend.",
+            "  • **InteractiveWebAssembly**: Tải file DLL xuống trình duyệt, chạy trực tiếp trên Mono WebAssembly runtime, không tốn tài nguyên máy chủ sau khi tải xong.",
+            "  • **InteractiveAuto**: Chế độ 'đỉnh cao' kết hợp cả hai: Lần đầu tiên người dùng vào web, component sẽ chạy bằng **InteractiveServer** để người dùng bấm được ngay lập tức trong 200ms; đồng thời WebAssembly ngầm tải ở chế độ background. Từ lần bấm thứ hai trở đi, nó tự động chuyển sang **InteractiveWebAssembly** mượt mà!"
+          ],
+          "paragraphsVi": [
+            "Trước .NET 8, bạn phải chọn một con đường duy nhất khi khởi tạo dự án: hoặc là Blazor Server (phụ thuộc vĩnh viễn vào kết nối SignalR), hoặc là Blazor WebAssembly (thời gian tải ban đầu lâu do phải download 20MB WebAssembly binaries).",
+            "Từ .NET 8 đến .NET 10, Blazor đã hợp nhất thành kiến trúc đa hình cực kỳ linh hoạt với 4 chế độ render ở cấp độ từng Component:",
+            "  • **Static Server-Side Rendering (Static SSR)**: Server tạo HTML tĩnh gửi về client như MVC/Razor Pages, không có tương tác nút bấm, cực nhẹ và tối ưu 100% cho SEO.",
+            "  • **InteractiveServer**: Tương tác thời gian thực qua kết nối WebSocket/SignalR, phù hợp trang quản trị nội bộ cần truy cập trực tiếp Database backend.",
+            "  • **InteractiveWebAssembly**: Tải file DLL xuống trình duyệt, chạy trực tiếp trên Mono WebAssembly runtime, không tốn tài nguyên máy chủ sau khi tải xong.",
+            "  • **InteractiveAuto**: Chế độ 'đỉnh cao' kết hợp cả hai: Lần đầu tiên người dùng vào web, component sẽ chạy bằng **InteractiveServer** để người dùng bấm được ngay lập tức trong 200ms; đồng thời WebAssembly ngầm tải ở chế độ background. Từ lần bấm thứ hai trở đi, nó tự động chuyển sang **InteractiveWebAssembly** mượt mà!"
+          ],
+          "codeTitle": "Khai báo Render Mode linh hoạt trên từng Component",
+          "codeLanguage": "razor",
+          "codeContent": "@* 1. Áp dụng InteractiveAuto: Load tức thì trên Server, chuyển dần sang Client *@\n@rendermode @(new InteractiveAutoRenderMode(prerender: true))\n\n@* 2. Component tĩnh thuần túy cho bài viết SEO Blog *@\n@* Không cần khai báo @rendermode -> Mặc định là Static SSR *@\n\n@* 3. Xử lý Service Injection đa hình (Polymorphic Services): *@\n@inject IProductDataService ProductService\n\n@code {\n    private List<Product>? _products;\n\n    protected override async Task OnInitializedAsync()\n    {\n        _products = await ProductService.GetFeaturedProductsAsync();\n    }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Lưu ý cấu trúc Solution khi dùng InteractiveAuto",
+          "calloutTitleVi": "Lưu ý cấu trúc Solution khi dùng InteractiveAuto",
+          "calloutText": "Khi chọn InteractiveAuto, Solution của bạn sẽ có 2 project: Project Server (chứa Host và Web API) và Project Client (chứa các Shared Components và Models). Mọi code nằm trong Project Client phải độc lập, không được tham chiếu trực tiếp tới Entity Framework Core hay thư viện chỉ chạy được trên Server.",
+          "calloutTextVi": "Khi chọn InteractiveAuto, Solution của bạn sẽ có 2 project: Project Server (chứa Host và Web API) và Project Client (chứa các Shared Components và Models). Mọi code nằm trong Project Client phải độc lập, không được tham chiếu trực tiếp tới Entity Framework Core hay thư viện chỉ chạy được trên Server."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "blazor-bai-3-virtualization-render-optimization",
+      "seriesId": "blazor-fullstack-series",
+      "lessonNumber": "Bài 3",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 3,
+      "title": "Tối Ưu Hiệu Năng Blazor UI Hàng Ngàn Dòng: Virtualize Component & Bẫy StateHasChanged",
+      "titleVi": "Tối Ưu Hiệu Năng Blazor UI Hàng Ngàn Dòng: Virtualize Component & Bẫy StateHasChanged",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Kỹ thuật tối ưu hóa DOM cho giao diện Blazor tải 50.000 dòng dữ liệu: Thay thế vòng lặp foreach bằng Virtualize component, kiểm soát vòng đời Diffing qua ShouldRender và triệt tiêu tình trạng Render Cascade làm giật lag giao diện.",
+      "summaryVi": "Kỹ thuật tối ưu hóa DOM cho giao diện Blazor tải 50.000 dòng dữ liệu: Thay thế vòng lặp foreach bằng Virtualize component, kiểm soát vòng đời Diffing qua ShouldRender và triệt tiêu tình trạng Render Cascade làm giật lag giao diện.",
+      "tags": [
+        "blazor",
+        "performance",
+        "virtualize",
+        "shouldrender",
+        "statehaschanged"
+      ],
+      "sections": [
+        {
+          "heading": "1. Thảm Họa Render Hàng Ngàn DOM Elements & Sức Mạnh Của Virtualize Component",
+          "headingVi": "1. Thảm Họa Render Hàng Ngàn DOM Elements & Sức Mạnh Của Virtualize Component",
+          "paragraphs": [
+            "Khi hiển thị danh sách 10.000 đơn hàng hoặc dữ liệu bảng chứng khoán, nếu bạn dùng `@foreach (var item in Items)`: Trình duyệt sẽ phải tạo ra 10.000 thẻ `<tr>` và hàng chục ngàn thẻ `<td>` trên cây DOM thực tế.",
+            "Hệ quả: Cây DOM bị phình to (DOM Bloat), bộ nhớ trình duyệt chiếm hàng trăm MB RAM và mỗi khi có thay đổi nhỏ, thuật toán so sánh Virtual DOM của Blazor phải duyệt qua 10.000 nodes, làm đơ chuột và giật khung hình (FPS drop) nghiêm trọng.",
+            "Giải pháp chuẩn là dùng **`<Virtualize>` Component**: Cơ chế này chỉ render đúng số lượng dòng đang hiển thị trong tầm mắt của người dùng (ví dụ: màn hình cao 800px thì chỉ render khoảng 25 dòng). Khi người dùng cuộn chuột, Blazor sẽ tự động tái sử dụng các thẻ HTML cũ và tải thêm dòng mới, giữ cho cây DOM luôn nhẹ nhàng!"
+          ],
+          "paragraphsVi": [
+            "Khi hiển thị danh sách 10.000 đơn hàng hoặc dữ liệu bảng chứng khoán, nếu bạn dùng `@foreach (var item in Items)`: Trình duyệt sẽ phải tạo ra 10.000 thẻ `<tr>` và hàng chục ngàn thẻ `<td>` trên cây DOM thực tế.",
+            "Hệ quả: Cây DOM bị phình to (DOM Bloat), bộ nhớ trình duyệt chiếm hàng trăm MB RAM và mỗi khi có thay đổi nhỏ, thuật toán so sánh Virtual DOM của Blazor phải duyệt qua 10.000 nodes, làm đơ chuột và giật khung hình (FPS drop) nghiêm trọng.",
+            "Giải pháp chuẩn là dùng **`<Virtualize>` Component**: Cơ chế này chỉ render đúng số lượng dòng đang hiển thị trong tầm mắt của người dùng (ví dụ: màn hình cao 800px thì chỉ render khoảng 25 dòng). Khi người dùng cuộn chuột, Blazor sẽ tự động tái sử dụng các thẻ HTML cũ và tải thêm dòng mới, giữ cho cây DOM luôn nhẹ nhàng!"
+          ],
+          "codeTitle": "Sử dụng Virtualize với ItemsProvider & Kiểm soát re-render bằng ShouldRender",
+          "codeLanguage": "razor",
+          "codeContent": "@* 1. Virtualize với ItemsProvider: Phân trang ngầm theo độ cuộn chuột *@\n<div style=\"height: 600px; overflow-y: auto;\">\n    <Virtualize ItemsProvider=\"LoadOrdersAsync\" ItemSize=\"48\" Context=\"order\">\n        <ItemContent>\n            <div class=\"order-row\" style=\"height: 48px; border-bottom: 1px solid #e2e8f0;\">\n                <span>#@order.Id</span>\n                <span>@order.CustomerName</span>\n                <span>@order.TotalAmount.ToString(\"C\")</span>\n            </div>\n        </ItemContent>\n        <Placeholder>\n            <div class=\"order-row skeleton\" style=\"height: 48px;\">Đang nạp dữ liệu...</div>\n        </Placeholder>\n    </Virtualize>\n</div>\n\n@code {\n    private bool _hasDataChanged = false;\n\n    protected override bool ShouldRender()\n    {\n        return _hasDataChanged;\n    }\n\n    private async ValueTask<ItemsProviderResult<OrderDto>> LoadOrdersAsync(ItemsRequest request)\n    {\n        var (items, totalCount) = await OrderService.GetPagedOrdersAsync(request.StartIndex, request.Count, request.CancellationToken);\n        return new ItemsProviderResult<OrderDto>(items, totalCount);\n    }\n}",
+          "calloutType": "warning",
+          "calloutTitle": "Cảnh giác với StateHasChanged() gọi vô tội vạ",
+          "calloutTitleVi": "Cảnh giác với StateHasChanged() gọi vô tội vạ",
+          "calloutText": "Trong Blazor, các sự kiện click `@onclick` đã tự động gọi `StateHasChanged()` ở cuối phương thức. Việc gọi thêm `StateHasChanged()` thủ công lặp đi lặp lại bên trong vòng lặp hoặc sau mỗi bước async sẽ kích hoạt re-render thừa thãi, gây nghẽn UI luồng WebAssembly đơn luồng.",
+          "calloutTextVi": "Trong Blazor, các sự kiện click `@onclick` đã tự động gọi `StateHasChanged()` ở cuối phương thức. Việc gọi thêm `StateHasChanged()` thủ công lặp đi lặp lại bên trong vòng lặp hoặc sau mỗi bước async sẽ kích hoạt re-render thừa thãi, gây nghẽn UI luồng WebAssembly đơn luồng."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}

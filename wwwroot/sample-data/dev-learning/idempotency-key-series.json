@@ -1,0 +1,329 @@
+{
+  "id": "idempotency-key-series",
+  "category": "backend",
+  "title": "Payment Idempotency & Distributed Transactions (Stripe & Adyen)",
+  "titleVi": "Chuyên Đề Idempotency Key: Xử Lý Giao Dịch & Thanh Toán Chuẩn Stripe & Adyen",
+  "icon": "bi-credit-card-2-front-fill",
+  "color": "#635bff",
+  "badge": "5 Bài Viết",
+  "description": "Comprehensive deep dive into idempotency mechanics in payment systems (Stripe, Adyen): preventing double-charging, distributed locking with Redis, payload fingerprinting, and handling duplicate webhooks.",
+  "descriptionVi": "Lộ trình chuyên sâu về tính lũy đẳng (Idempotency) trong cổng thanh toán Stripe & Adyen: ngăn chặn trừ tiền 2 lần, khóa phân tán Redis, đối chiếu payload fingerprint, và xử lý webhook trùng lặp.",
+  "articles": [
+    {
+      "id": "idempotency-bai-1-tong-quan",
+      "seriesId": "idempotency-key-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "Bản chất của Idempotency trong Thanh toán: Vì sao \"Trừ tiền 2 lần\" là thảm họa?",
+      "titleVi": "Bản chất của Idempotency trong Thanh toán: Vì sao \"Trừ tiền 2 lần\" là thảm họa?",
+      "readingTime": "10 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Hiểu rõ khái niệm tính lũy đẳng (Idempotency: f(f(x)) = f(x)), 3 kịch bản phổ biến gây trừ tiền kép (Double Charge) trên môi trường mạng không đáng tin cậy và vai trò của header Idempotency-Key.",
+      "summaryVi": "Hiểu rõ khái niệm tính lũy đẳng (Idempotency: f(f(x)) = f(x)), 3 kịch bản phổ biến gây trừ tiền kép (Double Charge) trên môi trường mạng không đáng tin cậy và vai trò của header Idempotency-Key.",
+      "tags": [
+        "idempotency",
+        "payments",
+        "stripe",
+        "adyen",
+        "fintech"
+      ],
+      "sections": [
+        {
+          "heading": "1. Khái niệm Tính Lũy Đẳng (Idempotence) trong Giao Dịch",
+          "headingVi": "1. Khái niệm Tính Lũy Đẳng (Idempotence) trong Giao Dịch",
+          "paragraphs": [
+            "Trong toán học và khoa học máy tính, một thao tác được gọi là Idempotent (lũy đẳng) nếu việc thực hiện nó một lần hay nhiều lần liên tiếp đều mang lại cùng một kết quả duy nhất: f(f(x)) = f(x).",
+            "Trong giao thức HTTP chuẩn: GET, PUT, DELETE vốn có tính lũy đẳng (gọi GET 10 lần thì trạng thái server không đổi; gọi DELETE 10 lần thì bản ghi vẫn là bị xóa). Tuy nhiên, phương thức POST (như `POST /v1/charges` hoặc `POST /v1/payments`) mặc định KHÔNG có tính lũy đẳng: Mỗi lần gọi POST, server sẽ tạo ra một giao dịch mới và tiếp tục trừ tiền trong tài khoản của khách hàng!"
+          ],
+          "paragraphsVi": [
+            "Trong toán học và khoa học máy tính, một thao tác được gọi là Idempotent (lũy đẳng) nếu việc thực hiện nó một lần hay nhiều lần liên tiếp đều mang lại cùng một kết quả duy nhất: f(f(x)) = f(x).",
+            "Trong giao thức HTTP chuẩn: GET, PUT, DELETE vốn có tính lũy đẳng (gọi GET 10 lần thì trạng thái server không đổi; gọi DELETE 10 lần thì bản ghi vẫn là bị xóa). Tuy nhiên, phương thức POST (như `POST /v1/charges` hoặc `POST /v1/payments`) mặc định KHÔNG có tính lũy đẳng: Mỗi lần gọi POST, server sẽ tạo ra một giao dịch mới và tiếp tục trừ tiền trong tài khoản của khách hàng!"
+          ],
+          "codeTitle": "Ví dụ Request gửi sang Stripe với Idempotency-Key",
+          "codeLanguage": "bash",
+          "codeContent": "curl https://api.stripe.com/v1/payment_intents \\\n  -u sk_test_51...: \\\n  -H \"Idempotency-Key: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\" \\\n  -d amount=2000 \\\n  -d currency=usd \\\n  -d \"payment_method_types[]=card\"",
+          "calloutType": "tip",
+          "calloutTitle": "Nguyên lý cốt lõi",
+          "calloutTitleVi": "Nguyên lý cốt lõi",
+          "calloutText": "Nếu mạng bị đứt và client gửi lại chính xác câu lệnh cURL trên với cùng Idempotency-Key, Stripe sẽ không tạo giao dịch mới mà trả về ngay lập tức PaymentIntent đã tạo trước đó.",
+          "calloutTextVi": "Nếu mạng bị đứt và client gửi lại chính xác câu lệnh cURL trên với cùng Idempotency-Key, Stripe sẽ không tạo giao dịch mới mà trả về ngay lập tức PaymentIntent đã tạo trước đó."
+        },
+        {
+          "heading": "2. Ba Kịch Bản Gây Trừ Tiền Kép Phổ Biến Nhất",
+          "headingVi": "2. Ba Kịch Bản Gây Trừ Tiền Kép Phổ Biến Nhất",
+          "paragraphs": [
+            "Kịch bản 1: Người dùng sốt ruột Double Click liên tục vào nút 'Thanh Toán' trên giao diện web/app khi mạng lag.",
+            "Kịch bản 2: Network Timeout: Server cổng thanh toán đã trừ tiền thành công từ thẻ VISA/Mastercard, nhưng gói tin HTTP Response trả về bị nghẽn mạng trên đường truyền Internet. Trình duyệt hoặc Mobile App thấy timeout sau 30 giây nên tự động gửi lại request (Automatic Retry). Nếu không có Idempotency Key, tài khoản khách hàng sẽ bị trừ tiền lần thứ hai!",
+            "Kịch bản 3: Webhook Retry: Các cổng thanh toán (Stripe, Adyen, MoMo, VNPay) cam kết phân phối webhook theo chuẩn At-Least-Once (gửi ít nhất 1 lần). Nếu server của bạn mất hơn 5 giây để xử lý, họ sẽ coi là thất bại và gửi lại cùng 1 webhook sự kiện thành công tới 3-5 lần."
+          ],
+          "paragraphsVi": [
+            "Kịch bản 1: Người dùng sốt ruột Double Click liên tục vào nút 'Thanh Toán' trên giao diện web/app khi mạng lag.",
+            "Kịch bản 2: Network Timeout: Server cổng thanh toán đã trừ tiền thành công từ thẻ VISA/Mastercard, nhưng gói tin HTTP Response trả về bị nghẽn mạng trên đường truyền Internet. Trình duyệt hoặc Mobile App thấy timeout sau 30 giây nên tự động gửi lại request (Automatic Retry). Nếu không có Idempotency Key, tài khoản khách hàng sẽ bị trừ tiền lần thứ hai!",
+            "Kịch bản 3: Webhook Retry: Các cổng thanh toán (Stripe, Adyen, MoMo, VNPay) cam kết phân phối webhook theo chuẩn At-Least-Once (gửi ít nhất 1 lần). Nếu server của bạn mất hơn 5 giây để xử lý, họ sẽ coi là thất bại và gửi lại cùng 1 webhook sự kiện thành công tới 3-5 lần."
+          ],
+          "codeTitle": "Cách sinh Idempotency Key phía Client (UUID v4)",
+          "codeLanguage": "javascript",
+          "codeContent": "// Sinh UUID v4 duy nhất trước khi người dùng nhấn nút Pay\nconst idempotencyKey = crypto.randomUUID();\n\nconst response = await fetch('/api/v1/checkout/pay', {\n  method: 'POST',\n  headers: {\n    'Content-Type': 'application/json',\n    'Idempotency-Key': idempotencyKey\n  },\n  body: JSON.stringify({ orderId: 'ORD-2026', amount: 500000 })\n});",
+          "calloutType": "warning",
+          "calloutTitle": "Lưu ý sống còn",
+          "calloutTitleVi": "Lưu ý sống còn",
+          "calloutText": "Client CHỈ sinh Idempotency-Key mới khi người dùng tạo một phiên thanh toán mới. Nếu bấm Retry một giao dịch đang dở dang, BẮT BUỘC phải tái sử dụng lại Idempotency-Key cũ!",
+          "calloutTextVi": "Client CHỈ sinh Idempotency-Key mới khi người dùng tạo một phiên thanh toán mới. Nếu bấm Retry một giao dịch đang dở dang, BẮT BUỘC phải tái sử dụng lại Idempotency-Key cũ!"
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "idempotency-bai-2-architecture-lifecycle",
+      "seriesId": "idempotency-key-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Kiến trúc Idempotency Gateway chuẩn Stripe: Vòng đời 3 trạng thái & Request Fingerprint",
+      "titleVi": "Kiến trúc Idempotency Gateway chuẩn Stripe: Vòng đời 3 trạng thái & Request Fingerprint",
+      "readingTime": "14 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Giải mã vòng đời của Key: IN_FLIGHT (đang xử lý), SUCCEEDED (đã hoàn tất), FAILED (thất bại). Cơ chế băm SHA-256 payload để phát hiện hành vi tái sử dụng Key với tham số khác.",
+      "summaryVi": "Giải mã vòng đời của Key: IN_FLIGHT (đang xử lý), SUCCEEDED (đã hoàn tất), FAILED (thất bại). Cơ chế băm SHA-256 payload để phát hiện hành vi tái sử dụng Key với tham số khác.",
+      "tags": [
+        "architecture",
+        "stripe-lifecycle",
+        "request-fingerprint",
+        "hashing"
+      ],
+      "sections": [
+        {
+          "heading": "1. Vòng đời 3 trạng thái của Idempotency Key",
+          "headingVi": "1. Vòng đời 3 trạng thái của Idempotency Key",
+          "paragraphs": [
+            "Để xây dựng một Idempotency Engine tin cậy như Stripe hay Adyen, một key phải trải qua một máy trạng thái (State Machine) chặt chẽ:",
+            "Trạng thái 1: IN_FLIGHT (hoặc PROCESSING): Khi request đầu tiên mang Key đến, Gateway lập tức khóa Key này lại (Distributed Lock) và đánh dấu là đang xử lý.",
+            "Trạng thái 2: SUCCEEDED: Khi xử lý trừ tiền thành công, Gateway lưu toàn bộ HTTP Status Code (200), Response Headers và Response Body JSON vào bộ nhớ đệm (Redis TTL 24 giờ).",
+            "Trạng thái 3: FAILED: Nếu lỗi do thẻ hết hạn hoặc thẻ bị từ chối, kết quả lỗi cũng được cache lại để lần gọi sau trả về đúng lỗi đó."
+          ],
+          "paragraphsVi": [
+            "Để xây dựng một Idempotency Engine tin cậy như Stripe hay Adyen, một key phải trải qua một máy trạng thái (State Machine) chặt chẽ:",
+            "Trạng thái 1: IN_FLIGHT (hoặc PROCESSING): Khi request đầu tiên mang Key đến, Gateway lập tức khóa Key này lại (Distributed Lock) và đánh dấu là đang xử lý.",
+            "Trạng thái 2: SUCCEEDED: Khi xử lý trừ tiền thành công, Gateway lưu toàn bộ HTTP Status Code (200), Response Headers và Response Body JSON vào bộ nhớ đệm (Redis TTL 24 giờ).",
+            "Trạng thái 3: FAILED: Nếu lỗi do thẻ hết hạn hoặc thẻ bị từ chối, kết quả lỗi cũng được cache lại để lần gọi sau trả về đúng lỗi đó."
+          ],
+          "codeTitle": "Cấu trúc dữ liệu lưu trong Cache (Redis JSON Model)",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"key\": \"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\",\n  \"state\": \"SUCCEEDED\",\n  \"requestFingerprint\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"statusCode\": 200,\n  \"responseHeaders\": {\n    \"Content-Type\": \"application/json\"\n  },\n  \"responseBody\": \"{\\\"id\\\":\\\"pi_123\\\",\\\"status\\\":\\\"succeeded\\\",\\\"amount\\\":2000}\",\n  \"createdAt\": \"2026-10-15T07:15:00Z\"\n}",
+          "calloutType": "info",
+          "calloutTitle": "Quy tắc thời gian (TTL)",
+          "calloutTitleVi": "Quy tắc thời gian (TTL)",
+          "calloutText": "Stripe quy định Idempotency-Key có hiệu lực trong vòng 24 giờ. Sau 24 giờ, key sẽ tự động bị xóa khỏi bộ nhớ đệm.",
+          "calloutTextVi": "Stripe quy định Idempotency-Key có hiệu lực trong vòng 24 giờ. Sau 24 giờ, key sẽ tự động bị xóa khỏi bộ nhớ đệm."
+        },
+        {
+          "heading": "2. Cơ chế Request Fingerprint (Bảo vệ chống sửa Payload)",
+          "headingVi": "2. Cơ chế Request Fingerprint (Bảo vệ chống sửa Payload)",
+          "paragraphs": [
+            "Chuyện gì xảy ra nếu hacker lấy một Idempotency-Key cũ của đơn hàng $10, nhưng sửa body thành đơn hàng $10.000 và gửi lại?",
+            "Nếu server chỉ kiểm tra mỗi Key mà không kiểm tra nội dung body, nó sẽ trả về response $10 cũ, gây sai lệch nghiêm trọng. Vì vậy, Stripe và Adyen luôn tính mã băm SHA-256 từ (HTTP Method + Endpoint Path + Request Body).",
+            "Nếu Key trùng khớp nhưng mã SHA-256 không khớp, Gateway phải lập tức từ chối và trả về HTTP 400 Bad Request: 'Keys cannot be reused with different request parameters'."
+          ],
+          "paragraphsVi": [
+            "Chuyện gì xảy ra nếu hacker lấy một Idempotency-Key cũ của đơn hàng $10, nhưng sửa body thành đơn hàng $10.000 và gửi lại?",
+            "Nếu server chỉ kiểm tra mỗi Key mà không kiểm tra nội dung body, nó sẽ trả về response $10 cũ, gây sai lệch nghiêm trọng. Vì vậy, Stripe và Adyen luôn tính mã băm SHA-256 từ (HTTP Method + Endpoint Path + Request Body).",
+            "Nếu Key trùng khớp nhưng mã SHA-256 không khớp, Gateway phải lập tức từ chối và trả về HTTP 400 Bad Request: 'Keys cannot be reused with different request parameters'."
+          ],
+          "codeTitle": "Tính mã Fingerprint bằng SHA-256",
+          "codeLanguage": "csharp",
+          "codeContent": "string rawPayload = $\"{httpMethod}:{requestPath}:{requestBodyJson}\";\nusing var sha256 = SHA256.Create();\nbyte[] hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(rawPayload));\nstring fingerprint = Convert.ToHexString(hashBytes);",
+          "calloutType": "warning",
+          "calloutTitle": "Xử lý Concurrent Requests",
+          "calloutTitleVi": "Xử lý Concurrent Requests",
+          "calloutText": "Nếu Request 2 đến khi Request 1 vẫn đang ở trạng thái IN_FLIGHT, server trả về HTTP 409 Conflict kèm Header 'Retry-After: 2' yêu cầu client đợi 2 giây.",
+          "calloutTextVi": "Nếu Request 2 đến khi Request 1 vẫn đang ở trạng thái IN_FLIGHT, server trả về HTTP 409 Conflict kèm Header 'Retry-After: 2' yêu cầu client đợi 2 giây."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "idempotency-bai-3-dotnet-redis-implementation",
+      "seriesId": "idempotency-key-series",
+      "lessonNumber": "Bài 3",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Hiện thực hóa Idempotency Filter trong .NET 10 với Redis Distributed Lock",
+      "titleVi": "Hiện thực hóa Idempotency Filter trong .NET 10 với Redis Distributed Lock",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Xây dựng Endpoint Filter / ActionFilter trong ASP.NET Core: kiểm tra header, băm SHA-256, dùng RedLock để khóa phân tán, lưu response vào Redis với TTL 24 giờ.",
+      "summaryVi": "Xây dựng Endpoint Filter / ActionFilter trong ASP.NET Core: kiểm tra header, băm SHA-256, dùng RedLock để khóa phân tán, lưu response vào Redis với TTL 24 giờ.",
+      "tags": [
+        "dotnet",
+        "csharp",
+        "redis",
+        "distributed-lock",
+        "middleware"
+      ],
+      "sections": [
+        {
+          "heading": "1. Thiết kế Custom Endpoint Filter trong .NET 10",
+          "headingVi": "1. Thiết kế Custom Endpoint Filter trong .NET 10",
+          "paragraphs": [
+            "Trong ASP.NET Core (.NET 10), cách tốt nhất để triển khai tính lũy đẳng là thông qua `IEndpointFilter`. Filter này sẽ can thiệp trước khi request đi vào Controller/Endpoint Handler.",
+            "Quy trình xử lý: 1) Đọc header `Idempotency-Key`. 2) Đọc Body & tính Fingerprint. 3) Thử lấy Distributed Lock trong Redis bằng lệnh `SET key lock_value NX PX 30000`. 4) Nếu đã có cache, ngắt luồng và trả kết quả cũ ngay lập tức."
+          ],
+          "paragraphsVi": [
+            "Trong ASP.NET Core (.NET 10), cách tốt nhất để triển khai tính lũy đẳng là thông qua `IEndpointFilter`. Filter này sẽ can thiệp trước khi request đi vào Controller/Endpoint Handler.",
+            "Quy trình xử lý: 1) Đọc header `Idempotency-Key`. 2) Đọc Body & tính Fingerprint. 3) Thử lấy Distributed Lock trong Redis bằng lệnh `SET key lock_value NX PX 30000`. 4) Nếu đã có cache, ngắt luồng và trả kết quả cũ ngay lập tức."
+          ],
+          "codeTitle": "Code C# IdempotencyFilter.cs chuẩn Production",
+          "codeLanguage": "csharp",
+          "codeContent": "public class IdempotencyFilter : IEndpointFilter\n{\n    private readonly IDatabase _redis;\n    public IdempotencyFilter(IConnectionMultiplexer mux) => _redis = mux.GetDatabase();\n\n    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)\n    {\n        var httpContext = ctx.HttpContext;\n        if (!httpContext.Request.Headers.TryGetValue(\"Idempotency-Key\", out var keyHeader) ||\n            string.IsNullOrWhiteSpace(keyHeader))\n        {\n            return Results.BadRequest(new { error = \"Missing required Idempotency-Key header\" });\n        }\n\n        string key = $\"idempotency:{keyHeader}\";\n        string lockKey = $\"lock:{key}\";\n        string fingerprint = await ComputeBodyHashAsync(httpContext.Request);\n\n        // 1. Kiểm tra xem key đã hoàn thành chưa\n        var existing = await _redis.StringGetAsync(key);\n        if (!existing.IsNullOrEmpty)\n        {\n            var cached = JsonSerializer.Deserialize<CachedResponse>(existing!);\n            if (cached!.Fingerprint != fingerprint)\n            {\n                return Results.Problem(\"Idempotency key reused with different parameters\", statusCode: 422);\n            }\n            httpContext.Response.Headers.Append(\"X-Cache-Lookup\", \"HIT-IDEMPOTENT\");\n            return Results.Content(cached.Body, \"application/json\", statusCode: cached.StatusCode);\n        }\n\n        // 2. Thử lấy lock phân tán trong 30 giây (tránh race condition song song)\n        bool lockAcquired = await _redis.StringSetAsync(lockKey, \"locked\", TimeSpan.FromSeconds(30), When.NotExists);\n        if (!lockAcquired)\n        {\n            return Results.Problem(\"A request with this idempotency key is currently being processed\", statusCode: 409);\n        }\n\n        try\n        {\n            var result = await next(ctx);\n            if (result is IStatusCodeHttpResult statusResult && result is IValueHttpResult valueResult)\n            {\n                int statusCode = statusResult.StatusCode ?? 200;\n                var toCache = new CachedResponse\n                {\n                    Fingerprint = fingerprint,\n                    StatusCode = statusCode,\n                    Body = JsonSerializer.Serialize(valueResult.Value)\n                };\n                await _redis.StringSetAsync(key, JsonSerializer.Serialize(toCache), TimeSpan.FromHours(24));\n            }\n            return result;\n        }\n        finally\n        {\n            await _redis.KeyDeleteAsync(lockKey);\n        }\n    }\n\n    private static async Task<string> ComputeBodyHashAsync(HttpRequest request)\n    {\n        request.EnableBuffering();\n        using var reader = new StreamReader(request.Body, Encoding.UTF8, leaveOpen: true);\n        string body = await reader.ReadToEndAsync();\n        request.Body.Position = 0; // Tua lại stream về 0 cho Controller đọc\n        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes($\"{request.Method}:{request.Path}:{body}\"));\n        return Convert.ToHexString(hash);\n    }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Header phản hồi X-Cache-Lookup",
+          "calloutTitleVi": "Header phản hồi X-Cache-Lookup",
+          "calloutText": "Luôn trả về header 'X-Cache-Lookup: HIT-IDEMPOTENT' khi phục vụ từ cache để kỹ sư client và log hệ thống dễ dàng debug đối soát.",
+          "calloutTextVi": "Luôn trả về header 'X-Cache-Lookup: HIT-IDEMPOTENT' khi phục vụ từ cache để kỹ sư client và log hệ thống dễ dàng debug đối soát."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "idempotency-bai-4-db-and-webhook",
+      "seriesId": "idempotency-key-series",
+      "lessonNumber": "Bài 4",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Idempotency tầng Database & Xử lý Webhook trùng lặp từ Stripe & Adyen",
+      "titleVi": "Idempotency tầng Database & Xử lý Webhook trùng lặp từ Stripe & Adyen",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Giải pháp phòng vệ khi Redis gặp sự cố: Unique Constraints trên Database, Transactional Outbox Pattern và cơ chế xử lý Webhook At-Least-Once Delivery an toàn.",
+      "summaryVi": "Giải pháp phòng vệ khi Redis gặp sự cố: Unique Constraints trên Database, Transactional Outbox Pattern và cơ chế xử lý Webhook At-Least-Once Delivery an toàn.",
+      "tags": [
+        "database-idempotency",
+        "postgres",
+        "stripe-webhooks",
+        "adyen-notifications"
+      ],
+      "sections": [
+        {
+          "heading": "1. Phòng vệ nhiều lớp: Idempotency bằng Unique Index trong Database",
+          "headingVi": "1. Phòng vệ nhiều lớp: Idempotency bằng Unique Index trong Database",
+          "paragraphs": [
+            "Redis là bộ nhớ đệm (Cache) và có thể bị khởi động lại hoặc mất kết nối mạng (Network Partition). Do đó, tầng phòng vệ cuối cùng và bất khả xâm phạm luôn là Cơ sở dữ liệu quan hệ (PostgreSQL / SQL Server).",
+            "Tạo bảng `idempotency_records` với một ràng buộc duy nhất (Unique Constraint) trên cột `idempotency_key`. Khi 2 giao dịch cùng cố gắng ghi dữ liệu, cơ chế khóa dòng (Row-level Locking) của DB sẽ chỉ cho phép 1 giao dịch thành công, giao dịch kia nhận lỗi Unique Violation."
+          ],
+          "paragraphsVi": [
+            "Redis là bộ nhớ đệm (Cache) và có thể bị khởi động lại hoặc mất kết nối mạng (Network Partition). Do đó, tầng phòng vệ cuối cùng và bất khả xâm phạm luôn là Cơ sở dữ liệu quan hệ (PostgreSQL / SQL Server).",
+            "Tạo bảng `idempotency_records` với một ràng buộc duy nhất (Unique Constraint) trên cột `idempotency_key`. Khi 2 giao dịch cùng cố gắng ghi dữ liệu, cơ chế khóa dòng (Row-level Locking) của DB sẽ chỉ cho phép 1 giao dịch thành công, giao dịch kia nhận lỗi Unique Violation."
+          ],
+          "codeTitle": "Schema PostgreSQL cho bảng Idempotency Keys",
+          "codeLanguage": "sql",
+          "codeContent": "CREATE TABLE idempotency_records (\n    id BIGSERIAL PRIMARY KEY,\n    idempotency_key VARCHAR(255) NOT NULL UNIQUE,\n    request_fingerprint CHAR(64) NOT NULL,\n    response_status_code INT NULL,\n    response_body JSONB NULL,\n    status VARCHAR(20) NOT NULL DEFAULT 'IN_FLIGHT',\n    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),\n    locked_until TIMESTAMP WITH TIME ZONE NOT NULL\n);\n\nCREATE INDEX idx_idempotency_key ON idempotency_records(idempotency_key);",
+          "calloutType": "tip",
+          "calloutTitle": "Lệnh INSERT ON CONFLICT an toàn",
+          "calloutTitleVi": "Lệnh INSERT ON CONFLICT an toàn",
+          "calloutText": "Trong PostgreSQL, dùng cú pháp 'INSERT INTO ... ON CONFLICT (idempotency_key) DO NOTHING' để tránh ném Exception làm ngắt ngang transaction.",
+          "calloutTextVi": "Trong PostgreSQL, dùng cú pháp 'INSERT INTO ... ON CONFLICT (idempotency_key) DO NOTHING' để tránh ném Exception làm ngắt ngang transaction."
+        },
+        {
+          "heading": "2. Xử lý Webhook Trùng Lặp Chuẩn At-Least-Once Delivery",
+          "headingVi": "2. Xử lý Webhook Trùng Lặp Chuẩn At-Least-Once Delivery",
+          "paragraphs": [
+            "Mọi cổng thanh toán lớn (Stripe, Adyen, PayPal) đều gửi Webhook theo mô hình At-Least-Once. Nếu server của bạn mất hơn 5 giây để xử lý, Stripe sẽ gửi lại đúng webhook đó sau 10 giây, 1 phút, 5 phút.",
+            "Giải pháp chuẩn: Mỗi Webhook Event luôn có một mã định danh duy nhất (ví dụ Stripe là `evt_1Oxxx`, Adyen là `pspReference`). Server phải kiểm tra `evt_id` trong bảng `consumed_webhooks` trước khi cộng tiền cho user hoặc gửi hàng."
+          ],
+          "paragraphsVi": [
+            "Mọi cổng thanh toán lớn (Stripe, Adyen, PayPal) đều gửi Webhook theo mô hình At-Least-Once. Nếu server của bạn mất hơn 5 giây để xử lý, Stripe sẽ gửi lại đúng webhook đó sau 10 giây, 1 phút, 5 phút.",
+            "Giải pháp chuẩn: Mỗi Webhook Event luôn có một mã định danh duy nhất (ví dụ Stripe là `evt_1Oxxx`, Adyen là `pspReference`). Server phải kiểm tra `evt_id` trong bảng `consumed_webhooks` trước khi cộng tiền cho user hoặc gửi hàng."
+          ],
+          "codeTitle": "Xử lý Webhook Idempotent trong Controller C#",
+          "codeLanguage": "csharp",
+          "codeContent": "[HttpPost(\"webhooks/stripe\")]\npublic async Task<IActionResult> HandleStripeWebhook()\n{\n    var json = await new StreamReader(HttpContext.Request.Body).ReadToEndAsync();\n    var stripeEvent = EventUtility.ConstructEvent(json, Request.Headers[\"Stripe-Signature\"], _webhookSecret);\n\n    // 1. Kiểm tra xem event này đã xử lý chưa\n    bool alreadyProcessed = await _db.ConsumedWebhooks.AnyAsync(w => w.EventId == stripeEvent.Id);\n    if (alreadyProcessed)\n    {\n        // Trả về 200 OK ngay lập tức để Stripe dừng gửi lại\n        return Ok(new { message = \"Event already acknowledged\" });\n    }\n\n    // 2. Xử lý sự kiện và lưu eventId trong cùng 1 Database Transaction\n    using var tx = await _db.Database.BeginTransactionAsync();\n    if (stripeEvent.Type == Events.PaymentIntentSucceeded)\n    {\n        var paymentIntent = stripeEvent.Data.Object as PaymentIntent;\n        await FulfillOrderAsync(paymentIntent!.Metadata[\"order_id\"]);\n    }\n\n    _db.ConsumedWebhooks.Add(new ConsumedWebhook { EventId = stripeEvent.Id, HandledAt = DateTime.UtcNow });\n    await _db.SaveChangesAsync();\n    await tx.CommitAsync();\n\n    return Ok();\n}",
+          "calloutType": "warning",
+          "calloutTitle": "Luôn phản hồi HTTP 200 OK",
+          "calloutTitleVi": "Luôn phản hồi HTTP 200 OK",
+          "calloutText": "Nếu phát hiện webhook trùng, luôn trả về HTTP 200 OK (không ném lỗi 400 hay 500) để cổng thanh toán hiểu rằng server đã ghi nhận thành công và ngừng gửi retry.",
+          "calloutTextVi": "Nếu phát hiện webhook trùng, luôn trả về HTTP 200 OK (không ném lỗi 400 hay 500) để cổng thanh toán hiểu rằng server đã ghi nhận thành công và ngừng gửi retry."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "idempotency-bai-5-testing-chaos",
+      "seriesId": "idempotency-key-series",
+      "lessonNumber": "Bài 5",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Kiểm thử chịu tải Race Condition & Best Practices khi Go-Live hệ thống thanh toán",
+      "titleVi": "Kiểm thử chịu tải Race Condition & Best Practices khi Go-Live hệ thống thanh toán",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Dùng k6 giả lập 100 requests đồng thời trong 50ms kiểm tra race condition trừ tiền, chiến lược thiết lập TTL hợp lý, và checklist kiểm toán bảo mật thanh toán.",
+      "summaryVi": "Dùng k6 giả lập 100 requests đồng thời trong 50ms kiểm tra race condition trừ tiền, chiến lược thiết lập TTL hợp lý, và checklist kiểm toán bảo mật thanh toán.",
+      "tags": [
+        "load-testing",
+        "k6",
+        "chaos-engineering",
+        "best-practices",
+        "pci-dss"
+      ],
+      "sections": [
+        {
+          "heading": "1. Viết Kịch Bản Chaos Test với k6 (Bắn 100 request đồng thời)",
+          "headingVi": "1. Viết Kịch Bản Chaos Test với k6 (Bắn 100 request đồng thời)",
+          "paragraphs": [
+            "Cách duy nhất để chứng minh hệ thống thanh toán của bạn không bao giờ bị trừ tiền 2 lần là thực hiện kiểm thử va chạm song song (Concurrency Race Test).",
+            "Sử dụng công cụ k6 để khởi tạo 100 Virtual Users (VUs) cùng gửi chính xác 1 request thanh toán kèm cùng 1 `Idempotency-Key` trong khoảng thời gian dưới 50 mili-giây. Tiêu chí đạt: Chỉ có chính xác 1 request được gọi vào Gateway thật, 99 requests còn lại nhận `409 Conflict` hoặc `200 Cached`."
+          ],
+          "paragraphsVi": [
+            "Cách duy nhất để chứng minh hệ thống thanh toán của bạn không bao giờ bị trừ tiền 2 lần là thực hiện kiểm thử va chạm song song (Concurrency Race Test).",
+            "Sử dụng công cụ k6 để khởi tạo 100 Virtual Users (VUs) cùng gửi chính xác 1 request thanh toán kèm cùng 1 `Idempotency-Key` trong khoảng thời gian dưới 50 mili-giây. Tiêu chí đạt: Chỉ có chính xác 1 request được gọi vào Gateway thật, 99 requests còn lại nhận `409 Conflict` hoặc `200 Cached`."
+          ],
+          "codeTitle": "Script k6 kiểm thử Race Condition (concurrency-test.js)",
+          "codeLanguage": "javascript",
+          "codeContent": "import http from 'k6/http';\nimport { check } from 'k6';\n\nexport const options = {\n  scenarios: {\n    race_condition: {\n      executor: 'per-vu-iterations',\n      vus: 50,\n      iterations: 1,\n      maxDuration: '5s',\n    },\n  },\n};\n\n// Tất cả 50 VUs đều dùng chung 1 Idempotency-Key duy nhất\nconst SHARED_KEY = 'test-concurrent-race-key-2026';\n\nexport default function () {\n  const payload = JSON.stringify({\n    amount: 1000,\n    currency: 'vnd',\n    orderId: 'ORDER-STRESS-01'\n  });\n\n  const params = {\n    headers: {\n      'Content-Type': 'application/json',\n      'Idempotency-Key': SHARED_KEY,\n    },\n  };\n\n  const res = http.post('http://localhost:5000/api/v1/payments/charge', payload, params);\n\n  check(res, {\n    'is 200 or 409': (r) => r.status === 200 || r.status === 409,\n  });\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Chạy kiểm thử",
+          "calloutTitleVi": "Chạy kiểm thử",
+          "calloutText": "Chạy lệnh 'k6 run concurrency-test.js' và kiểm tra database: Số lượng bản ghi transaction được tạo trong DB BẮT BUỘC phải bằng 1.",
+          "calloutTextVi": "Chạy lệnh 'k6 run concurrency-test.js' và kiểm tra database: Số lượng bản ghi transaction được tạo trong DB BẮT BUỘC phải bằng 1."
+        },
+        {
+          "heading": "2. Bảng Checklist 7 Nguyên Tắc Vàng Khi Triển Khai Idempotency",
+          "headingVi": "2. Bảng Checklist 7 Nguyên Tắc Vàng Khi Triển Khai Idempotency",
+          "paragraphs": [
+            "1. Header chuẩn: Đặt tên header là `Idempotency-Key` (chuẩn IETF Draft & Stripe).",
+            "2. Định dạng khóa: Dùng UUID v4 (128-bit) để tránh xung đột không gian khóa.",
+            "3. Thời gian sống (TTL): Lưu cache tối thiểu 24 giờ cho thanh toán, tối đa 7 ngày.",
+            "4. Khóa phân tán (Locking): Bắt buộc dùng Redis SETNX hoặc RedLock để chặn race condition khi 2 request đến cùng mili-giây.",
+            "5. Đối chiếu Fingerprint: Băm SHA-256 toàn bộ URL + Body để chống dùng lại key với số tiền khác.",
+            "6. Database Constraint: Luôn có Unique Constraint trên cột `idempotency_key` ở tầng DB cuối cùng.",
+            "7. Webhook Idempotency: Ghi nhận `event_id` của webhook trong database transaction để tránh giao hàng 2 lần."
+          ],
+          "paragraphsVi": [
+            "1. Header chuẩn: Đặt tên header là `Idempotency-Key` (chuẩn IETF Draft & Stripe).",
+            "2. Định dạng khóa: Dùng UUID v4 (128-bit) để tránh xung đột không gian khóa.",
+            "3. Thời gian sống (TTL): Lưu cache tối thiểu 24 giờ cho thanh toán, tối đa 7 ngày.",
+            "4. Khóa phân tán (Locking): Bắt buộc dùng Redis SETNX hoặc RedLock để chặn race condition khi 2 request đến cùng mili-giây.",
+            "5. Đối chiếu Fingerprint: Băm SHA-256 toàn bộ URL + Body để chống dùng lại key với số tiền khác.",
+            "6. Database Constraint: Luôn có Unique Constraint trên cột `idempotency_key` ở tầng DB cuối cùng.",
+            "7. Webhook Idempotency: Ghi nhận `event_id` của webhook trong database transaction để tránh giao hàng 2 lần."
+          ],
+          "codeTitle": "Header phản hồi chuẩn khi trả về kết quả Idempotent",
+          "codeLanguage": "http",
+          "codeContent": "HTTP/1.1 200 OK\nContent-Type: application/json\nIdempotency-Key: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\nIdempotency-Replayed: true\nX-Cache-Lookup: HIT-IDEMPOTENT\n\n{\n  \"id\": \"ch_3Mvxxx\",\n  \"status\": \"succeeded\",\n  \"amount\": 1000\n}",
+          "calloutType": "info",
+          "calloutTitle": "Header Idempotency-Replayed",
+          "calloutTitleVi": "Header Idempotency-Replayed",
+          "calloutText": "Giống như Stripe, khi trả về kết quả được lấy từ cache, hãy kèm header 'Idempotency-Replayed: true' để client biết đây là kết quả tái phát lại của giao dịch trước.",
+          "calloutTextVi": "Giống như Stripe, khi trả về kết quả được lấy từ cache, hãy kèm header 'Idempotency-Replayed: true' để client biết đây là kết quả tái phát lại của giao dịch trước."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}
