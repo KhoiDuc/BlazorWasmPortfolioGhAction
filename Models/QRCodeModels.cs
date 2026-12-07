@@ -13,13 +13,6 @@ namespace BlazorWasmPortfolioGhAction.Shared.Model
         PhoneNumber
     }
 
-    public enum ImageType
-    {
-        PNG,
-        JPG,
-        JPEG
-    }
-
     public class QRCodeRequestModel
     {
         public string QRValue { get; set; } = "https://github.com/KhoiDuc";
