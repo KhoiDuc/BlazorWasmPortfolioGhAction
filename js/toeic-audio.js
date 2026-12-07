@@ -109,6 +109,17 @@ window.ToeicAudio = (() => {
             const item = items[wIdx];
             if (!item || !item.en) continue;
 
+            // Spoken transition cue between consecutive words across all modes
+            if (wIdx > startWordIdx) {
+                result.push({
+                    type: "speak",
+                    lang: "en-US",
+                    text: "Next word.",
+                    wordIndex: wIdx,
+                    phase: "transition"
+                });
+            }
+
             // Meaning-first mode: Vietnamese meaning -> English word -> English example
             if (options.mode === "vi_en_ex") {
                 if (item.vi) {
