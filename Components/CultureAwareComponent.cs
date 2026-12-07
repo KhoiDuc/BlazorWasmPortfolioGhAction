@@ -25,3 +25,4 @@ public abstract class CultureAwareComponent : ComponentBase, IDisposable
         CultureService.CultureChanged -= OnCultureChanged;
     }
 }
+

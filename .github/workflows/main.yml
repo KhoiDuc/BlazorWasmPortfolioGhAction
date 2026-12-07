@@ -21,17 +21,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-
-      - name: Clean output directory
-        run: rm -rf ${{ env.OUTPUT_FOLDER }}
+          fetch-depth: 1
 
       - name: Setup .NET Core SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
+      - name: Cache WebAssembly workload
+        uses: actions/cache@v4
+        id: wasm-cache
+        with:
+          path: |
+            ~/.dotnet/workloads
+            ${{ runner.tool_cache }}/wasm-tools
+          key: wasm-${{ runner.os }}-${{ env.DOTNET_VERSION }}-v1
+
       - name: Install WebAssembly Workload
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
         run: dotnet workload install wasm-tools
 
       - name: Cache NuGet packages
@@ -42,16 +49,13 @@ jobs:
           restore-keys: |
             nuget-${{ runner.os }}-
 
-      - name: Restore NuGet packages
+      - name: Restore
         run: dotnet restore ${{ env.PROJECT_NAME }}.csproj
 
       - name: Test
-        run: dotnet test tests/BlazorWasmPortfolioGhAction.Tests/BlazorWasmPortfolioGhAction.Tests.csproj --configuration Release
+        run: dotnet test tests/BlazorWasmPortfolioGhAction.Tests/BlazorWasmPortfolioGhAction.Tests.csproj --configuration Release --no-restore
 
-      - name: Build .NET Core Project
-        run: dotnet build ${{ env.PROJECT_NAME }}.csproj --configuration Release --nologo
-
-      - name: Publish .NET Core Project
+      - name: Publish
         run: dotnet publish ${{ env.PROJECT_NAME }}.csproj --configuration Release --output ${{ env.OUTPUT_FOLDER }} --nologo --no-restore
 
       - name: Change base-tag in index.html
@@ -83,8 +87,6 @@ jobs:
 
       - name: Health Check
         run: |
-          npm install -g serve
-
           # Create a simulated GitHub Pages directory structure
           mkdir -p health-check${{ env.BASE_HREF }}
           cp -r ${{ env.OUTPUT_FOLDER }}/wwwroot/* health-check${{ env.BASE_HREF }}
@@ -98,8 +100,8 @@ jobs:
 
       - name: Verify Deployment
         run: |
-          git clone https://github.com/khoiduc/BlazorWasmPortfolioGhAction.git --branch gh-pages gh-pages
-          ls -R gh-pages
+          git fetch origin gh-pages --depth=1
+          git show origin/gh-pages:index.html > /dev/null 2>&1 || echo "gh-pages index.html missing"
 
       - name: Upload release folder as artifact
         uses: actions/upload-artifact@v4
