@@ -13,7 +13,7 @@ window.ToeicAudio = (() => {
     let sessionToken = 0;
 
     let options = {
-        mode: "en_vi_ex", // "en_vi_ex" | "en_vi" | "en_only"
+        mode: "en_vi_ex", // "en_vi_ex" | "vi_en_ex" | "en_vi" | "en_only"
         rate: 0.9,
         repeatWord: 1,
         shadowPauseMs: 1500,
@@ -108,6 +108,54 @@ window.ToeicAudio = (() => {
         for (let wIdx = startWordIdx; wIdx < items.length; wIdx++) {
             const item = items[wIdx];
             if (!item || !item.en) continue;
+
+            // Meaning-first mode: Vietnamese meaning -> English word -> English example
+            if (options.mode === "vi_en_ex") {
+                if (item.vi) {
+                    result.push({
+                        type: "speak",
+                        lang: "vi-VN",
+                        text: item.vi,
+                        wordIndex: wIdx,
+                        phase: "vi"
+                    });
+                }
+                for (let r = 0; r < repeatCount; r++) {
+                    result.push({
+                        type: "speak",
+                        lang: "en-US",
+                        text: item.en,
+                        wordIndex: wIdx,
+                        phase: "en"
+                    });
+                    if (options.shadowPauseMs > 0) {
+                        result.push({
+                            type: "pause",
+                            durationMs: options.shadowPauseMs,
+                            wordIndex: wIdx,
+                            phase: "shadow"
+                        });
+                    }
+                }
+                if (item.example) {
+                    result.push({
+                        type: "speak",
+                        lang: "en-US",
+                        text: item.example,
+                        wordIndex: wIdx,
+                        phase: "example"
+                    });
+                    if (options.shadowPauseMs > 0) {
+                        result.push({
+                            type: "pause",
+                            durationMs: options.shadowPauseMs,
+                            wordIndex: wIdx,
+                            phase: "shadow"
+                        });
+                    }
+                }
+                continue;
+            }
 
             // 1. English word repetitions with optional shadowing pause
             for (let r = 0; r < repeatCount; r++) {
