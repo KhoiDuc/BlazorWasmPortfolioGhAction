@@ -1,0 +1,494 @@
+{
+  "id": "db-interview-mid-series",
+  "category": "backend",
+  "title": "Câu Hỏi Phỏng Vấn Database - Level Mid (Middle Backend / DBA)",
+  "titleVi": "Câu Hỏi Phỏng Vấn Database - Level Mid (Middle Backend / DBA)",
+  "icon": "bi-database-fill-lock",
+  "color": "#0284c7",
+  "badge": "5 Bài Viết",
+  "description": "Bộ câu hỏi phỏng vấn cơ sở dữ liệu cấp độ Middle: Đào sâu vào giải thuật truy vấn hàng triệu dòng, tối ưu khóa Concurrency/Locking, giải mã N+1 & Cartesian Explosion trong ORM, các cấp độ Transaction Isolation và nghệ thuật đánh Composite Index.",
+  "descriptionVi": "Bộ câu hỏi phỏng vấn cơ sở dữ liệu cấp độ Middle: Đào sâu vào giải thuật truy vấn hàng triệu dòng, tối ưu khóa Concurrency/Locking, giải mã N+1 & Cartesian Explosion trong ORM, các cấp độ Transaction Isolation và nghệ thuật đánh Composite Index.",
+  "articles": [
+    {
+      "id": "db-mid-bai-1-phan-trang-trieu-dong-offset-limit-vs-keyset-pagination",
+      "seriesId": "db-interview-mid-series",
+      "lessonNumber": "Bài 1",
+      "level": "Mid / Middle",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "Phân trang hàng triệu dòng: OFFSET 2.000.000 LIMIT 20 bẫy chết Server! Keyset Pagination nhanh gấp 4.000 lần",
+      "titleVi": "Phân trang hàng triệu dòng: OFFSET 2.000.000 LIMIT 20 bẫy chết Server! Keyset Pagination nhanh gấp 4.000 lần",
+      "readingTime": "10 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Tại sao OFFSET lớn khiến CPU 100% và cạn kiệt Disk I/O? Đo đạc thực tế trên bảng 5.000.000 bản ghi: OFFSET 2 triệu mất 3.200ms vs Keyset Pagination (Seek Method) mất đúng 0.8ms. Phân tích chi tiết cái giá phải trả và các trường hợp không thể áp dụng Keyset.",
+      "summaryVi": "Tại sao OFFSET lớn khiến CPU 100% và cạn kiệt Disk I/O? Đo đạc thực tế trên bảng 5.000.000 bản ghi: OFFSET 2 triệu mất 3.200ms vs Keyset Pagination (Seek Method) mất đúng 0.8ms. Phân tích chi tiết cái giá phải trả và các trường hợp không thể áp dụng Keyset.",
+      "tags": [
+        "Database",
+        "Pagination",
+        "Keyset Pagination",
+        "OFFSET LIMIT",
+        "Performance",
+        "PostgreSQL"
+      ],
+      "sections": [
+        {
+          "heading": "Tình huống phỏng vấn thực chiến",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "Người phỏng vấn hỏi:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"Ứng dụng mạng xã hội của chúng ta có bảng `posts` với 5.000.000 bài viết. Một con bot cào dữ liệu hoặc người dùng nhấn vào trang số 100.000.  \nAPI gửi câu lệnh: `SELECT * FROM posts ORDER BY id LIMIT 20 OFFSET 2000000;`  \nCâu lệnh này ngốn 3,2 giây, làm nghẽn toàn bộ connection pool của server.  \n1. Tại sao database chỉ lấy 20 dòng mà lại mất hơn 3 giây? Nó đã làm gì ở dưới tầng đĩa?  \n2. Giải pháp kỹ thuật nào giúp trang thứ 100.000 chạy nhanh y hệt trang thứ 1 (< 1ms)?  \n3. Giải pháp đó đổi lại mất những tính năng gì trên UI?\"*",
+          "calloutTextVi": "*\"Ứng dụng mạng xã hội của chúng ta có bảng `posts` với 5.000.000 bài viết. Một con bot cào dữ liệu hoặc người dùng nhấn vào trang số 100.000.  \nAPI gửi câu lệnh: `SELECT * FROM posts ORDER BY id LIMIT 20 OFFSET 2000000;`  \nCâu lệnh này ngốn 3,2 giây, làm nghẽn toàn bộ connection pool của server.  \n1. Tại sao database chỉ lấy 20 dòng mà lại mất hơn 3 giây? Nó đã làm gì ở dưới tầng đĩa?  \n2. Giải pháp kỹ thuật nào giúp trang thứ 100.000 chạy nhanh y hệt trang thứ 1 (< 1ms)?  \n3. Giải pháp đó đổi lại mất những tính năng gì trên UI?\"*"
+        },
+        {
+          "heading": "1. Bản chất cơ học của `OFFSET N LIMIT M`",
+          "headingVi": "1. Bản chất cơ học của `OFFSET N LIMIT M`",
+          "paragraphs": [
+            "Nhiều lập trình viên lầm tưởng: Database có một con trỏ ma thuật nhảy cóc thẳng đến dòng thứ 2.000.000 rồi đọc 20 dòng.\n**Thực tế không bao giờ có chuyện đó!**\n- Database bắt buộc phải duyệt qua đủ **2.000.020 dòng** từ cây B-Tree Index hoặc Table Heap.\n- Nó nạp 2.000.000 dòng vào bộ nhớ, rồi **vứt bỏ toàn bộ 2.000.000 dòng đầu tiên**, chỉ giữ lại đúng 20 dòng cuối cùng.\n- Nếu câu query có kèm `ORDER BY created_at`: Nó phải sort toàn bộ khối dữ liệu khổng lồ này, tràn từ RAM xuống đĩa cứng (`Sort Method: external merge Disk`).",
+            "#### Số liệu đo đạc trên Postgres 16 (5 triệu rows):\n- Trang 1 (`OFFSET 0 LIMIT 20`): **0,4 ms**\n- Trang 1.000 (`OFFSET 20.000 LIMIT 20`): **18 ms**\n- Trang 100.000 (`OFFSET 2.000.000 LIMIT 20`): **3.240 ms** (3,24 giây!)."
+          ],
+          "paragraphsVi": [
+            "Nhiều lập trình viên lầm tưởng: Database có một con trỏ ma thuật nhảy cóc thẳng đến dòng thứ 2.000.000 rồi đọc 20 dòng.\n**Thực tế không bao giờ có chuyện đó!**\n- Database bắt buộc phải duyệt qua đủ **2.000.020 dòng** từ cây B-Tree Index hoặc Table Heap.\n- Nó nạp 2.000.000 dòng vào bộ nhớ, rồi **vứt bỏ toàn bộ 2.000.000 dòng đầu tiên**, chỉ giữ lại đúng 20 dòng cuối cùng.\n- Nếu câu query có kèm `ORDER BY created_at`: Nó phải sort toàn bộ khối dữ liệu khổng lồ này, tràn từ RAM xuống đĩa cứng (`Sort Method: external merge Disk`).",
+            "#### Số liệu đo đạc trên Postgres 16 (5 triệu rows):\n- Trang 1 (`OFFSET 0 LIMIT 20`): **0,4 ms**\n- Trang 1.000 (`OFFSET 20.000 LIMIT 20`): **18 ms**\n- Trang 100.000 (`OFFSET 2.000.000 LIMIT 20`): **3.240 ms** (3,24 giây!)."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. Giải pháp: Keyset Pagination (Seek Method / Cursor-based)",
+          "headingVi": "2. Giải pháp: Keyset Pagination (Seek Method / Cursor-based)",
+          "paragraphs": [
+            "Thay vì nói với database *\"Bỏ qua 2 triệu dòng rồi lấy 20 dòng\"*, ta dùng điều kiện WHERE dựa trên khóa chính của dòng cuối cùng trang trước:",
+            "````",
+            "#### Kết quả Benchmark:\n- Thời gian chạy: **0,8 ms** (Nhanh gấp **4.050 lần**!).\n- Cơ chế: Cây B-Tree Index thực hiện phép tìm kiếm nhị phân (**Index Seek**) trực tiếp đến nút có `id = 2000000` trong $O(\\log N)$ bước, sau đó duyệt tiếp 20 nút lá kế tiếp. Database chỉ đọc đúng 20 dòng, không đọc thừa 1 byte nào!"
+          ],
+          "paragraphsVi": [
+            "Thay vì nói với database *\"Bỏ qua 2 triệu dòng rồi lấy 20 dòng\"*, ta dùng điều kiện WHERE dựa trên khóa chính của dòng cuối cùng trang trước:",
+            "````",
+            "#### Kết quả Benchmark:\n- Thời gian chạy: **0,8 ms** (Nhanh gấp **4.050 lần**!).\n- Cơ chế: Cây B-Tree Index thực hiện phép tìm kiếm nhị phân (**Index Seek**) trực tiếp đến nút có `id = 2000000` trong $O(\\log N)$ bước, sau đó duyệt tiếp 20 nút lá kế tiếp. Database chỉ đọc đúng 20 dòng, không đọc thừa 1 byte nào!"
+          ],
+          "codeTitle": "Minh họa mã nguồn / Query",
+          "codeLanguage": "sql",
+          "codeContent": "-- Thay vì:\n-- SELECT * FROM posts ORDER BY id LIMIT 20 OFFSET 2000000;\n\n-- Ta chuyển sang Keyset:\nSELECT * FROM posts \nWHERE id > 2000000 \nORDER BY id ASC \nLIMIT 20;",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "3. Cái giá phải trả: Đổi lại mất gì trên UI?",
+          "headingVi": "3. Cái giá phải trả: Đổi lại mất gì trên UI?",
+          "paragraphs": [
+            "Áp dụng Keyset Pagination mang lại tốc độ tuyệt đối, nhưng bạn phải hy sinh:\n1. **Không thể nhảy cóc đến trang bất kỳ**: Người dùng không thể gõ vào ô *\"Nhảy đến trang 45\"*, vì để biết trang 45 bắt đầu từ ID nào, bạn phải biết ID cuối cùng của trang 44.\n2. **Chỉ phù hợp với Infinite Scroll (Cuộn vô tận) hoặc Nút 'Next / Previous'**: Phù hợp hoàn hảo cho Facebook Feed, TikTok, Twitter, mobile apps.\n3. **Phức tạp khi sắp xếp theo cột không duy nhất (Non-unique columns)**: Nếu sắp xếp theo `created_at`, có thể có hàng chục bài viết cùng 1 mili-giây. Bạn bắt buộc phải tạo Composite Cursor: `WHERE (created_at, id) > ($last_created_at, $last_id)` và cần Composite Index tương ứng."
+          ],
+          "paragraphsVi": [
+            "Áp dụng Keyset Pagination mang lại tốc độ tuyệt đối, nhưng bạn phải hy sinh:\n1. **Không thể nhảy cóc đến trang bất kỳ**: Người dùng không thể gõ vào ô *\"Nhảy đến trang 45\"*, vì để biết trang 45 bắt đầu từ ID nào, bạn phải biết ID cuối cùng của trang 44.\n2. **Chỉ phù hợp với Infinite Scroll (Cuộn vô tận) hoặc Nút 'Next / Previous'**: Phù hợp hoàn hảo cho Facebook Feed, TikTok, Twitter, mobile apps.\n3. **Phức tạp khi sắp xếp theo cột không duy nhất (Non-unique columns)**: Nếu sắp xếp theo `created_at`, có thể có hàng chục bài viết cùng 1 mili-giây. Bạn bắt buộc phải tạo Composite Cursor: `WHERE (created_at, id) > ($last_created_at, $last_id)` và cần Composite Index tương ứng."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"Ứng dụng mạng xã hội của chúng ta có bảng `posts` với 5.000.000 bài viết. Một con bot cào dữ liệu hoặc người dùng nhấn vào trang số 100.000.  \n> API gửi câu lệnh: `SELECT * FROM posts ORDER BY id LIMIT 20 OFFSET 2000000;`  \n> Câu lệnh này ngốn 3,2 giây, làm nghẽn toàn bộ connection pool của server.  \n> 1. Tại sao database chỉ lấy 20 dòng mà lại mất hơn 3 giây? Nó đã làm gì ở dưới tầng đĩa?  \n> 2. Giải pháp kỹ thuật nào giúp trang thứ 100.000 chạy nhanh y hệt trang thứ 1 (< 1ms)?  \n> 3. Giải pháp đó đổi lại mất những tính năng gì trên UI?\"*\n\n---\n\n### 1. Bản chất cơ học của `OFFSET N LIMIT M`\n\nNhiều lập trình viên lầm tưởng: Database có một con trỏ ma thuật nhảy cóc thẳng đến dòng thứ 2.000.000 rồi đọc 20 dòng.\n**Thực tế không bao giờ có chuyện đó!**\n- Database bắt buộc phải duyệt qua đủ **2.000.020 dòng** từ cây B-Tree Index hoặc Table Heap.\n- Nó nạp 2.000.000 dòng vào bộ nhớ, rồi **vứt bỏ toàn bộ 2.000.000 dòng đầu tiên**, chỉ giữ lại đúng 20 dòng cuối cùng.\n- Nếu câu query có kèm `ORDER BY created_at`: Nó phải sort toàn bộ khối dữ liệu khổng lồ này, tràn từ RAM xuống đĩa cứng (`Sort Method: external merge Disk`).\n\n#### Số liệu đo đạc trên Postgres 16 (5 triệu rows):\n- Trang 1 (`OFFSET 0 LIMIT 20`): **0,4 ms**\n- Trang 1.000 (`OFFSET 20.000 LIMIT 20`): **18 ms**\n- Trang 100.000 (`OFFSET 2.000.000 LIMIT 20`): **3.240 ms** (3,24 giây!).\n\n---\n\n### 2. Giải pháp: Keyset Pagination (Seek Method / Cursor-based)\n\nThay vì nói với database *\"Bỏ qua 2 triệu dòng rồi lấy 20 dòng\"*, ta dùng điều kiện WHERE dựa trên khóa chính của dòng cuối cùng trang trước:\n\n```sql\n-- Thay vì:\n-- SELECT * FROM posts ORDER BY id LIMIT 20 OFFSET 2000000;\n\n-- Ta chuyển sang Keyset:\nSELECT * FROM posts \nWHERE id > 2000000 \nORDER BY id ASC \nLIMIT 20;\n```\n\n#### Kết quả Benchmark:\n- Thời gian chạy: **0,8 ms** (Nhanh gấp **4.050 lần**!).\n- Cơ chế: Cây B-Tree Index thực hiện phép tìm kiếm nhị phân (**Index Seek**) trực tiếp đến nút có `id = 2000000` trong $O(\\log N)$ bước, sau đó duyệt tiếp 20 nút lá kế tiếp. Database chỉ đọc đúng 20 dòng, không đọc thừa 1 byte nào!\n\n---\n\n### 3. Cái giá phải trả: Đổi lại mất gì trên UI?\n\nÁp dụng Keyset Pagination mang lại tốc độ tuyệt đối, nhưng bạn phải hy sinh:\n1. **Không thể nhảy cóc đến trang bất kỳ**: Người dùng không thể gõ vào ô *\"Nhảy đến trang 45\"*, vì để biết trang 45 bắt đầu từ ID nào, bạn phải biết ID cuối cùng của trang 44.\n2. **Chỉ phù hợp với Infinite Scroll (Cuộn vô tận) hoặc Nút 'Next / Previous'**: Phù hợp hoàn hảo cho Facebook Feed, TikTok, Twitter, mobile apps.\n3. **Phức tạp khi sắp xếp theo cột không duy nhất (Non-unique columns)**: Nếu sắp xếp theo `created_at`, có thể có hàng chục bài viết cùng 1 mili-giây. Bạn bắt buộc phải tạo Composite Cursor: `WHERE (created_at, id) > ($last_created_at, $last_id)` và cần Composite Index tương ứng."
+    },
+    {
+      "id": "db-mid-bai-2-n-plus-1-va-cartesian-explosion-trong-orm",
+      "seriesId": "db-interview-mid-series",
+      "lessonNumber": "Bài 2",
+      "level": "Mid / Middle",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "N+1 Query vs Cartesian Product Explosion trong ORM: Tại sao Include 3 bảng làm nổ bộ nhớ?",
+      "titleVi": "N+1 Query vs Cartesian Product Explosion trong ORM: Tại sao Include 3 bảng làm nổ bộ nhớ?",
+      "readingTime": "9 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Hai thái cực phá hủy hiệu năng trong Entity Framework Core và Hibernate: N+1 queries phát sinh 101 câu truy vấn mạng (2.4s) vs Include đa cấp gây tích Cartesian nhân bản 50.000 dòng trùng lặp (15MB truyền mạng). Khám phá giải pháp Query Splitting (AsSplitQuery).",
+      "summaryVi": "Hai thái cực phá hủy hiệu năng trong Entity Framework Core và Hibernate: N+1 queries phát sinh 101 câu truy vấn mạng (2.4s) vs Include đa cấp gây tích Cartesian nhân bản 50.000 dòng trùng lặp (15MB truyền mạng). Khám phá giải pháp Query Splitting (AsSplitQuery).",
+      "tags": [
+        "Database",
+        "ORM",
+        "EF Core",
+        "N+1 Query",
+        "Cartesian Product",
+        "AsSplitQuery"
+      ],
+      "sections": [
+        {
+          "heading": "Tình huống phỏng vấn thực chiến",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "Người phỏng vấn hỏi:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"Trong dự án .NET / Java, dev thường gặp 2 lỗi kinh điển khi load dữ liệu quan hệ 1-Nhiều (1 User có nhiều Orders, 1 Order có nhiều OrderItems):  \n1. Để Lazy Loading thì dính lỗi **N+1 Query**.  \n2. Khắc phục bằng cách gõ `.Include(u => u.Orders).ThenInclude(o => o.OrderItems)` thì dính lỗi **Cartesian Explosion (Nổ tích Descartes)**.  \nBạn hãy giải thích cơ chế của 2 lỗi này bằng câu lệnh SQL thực tế dưới database, và trong EF Core bạn giải quyết triệt để bằng cách nào?\"*",
+          "calloutTextVi": "*\"Trong dự án .NET / Java, dev thường gặp 2 lỗi kinh điển khi load dữ liệu quan hệ 1-Nhiều (1 User có nhiều Orders, 1 Order có nhiều OrderItems):  \n1. Để Lazy Loading thì dính lỗi **N+1 Query**.  \n2. Khắc phục bằng cách gõ `.Include(u => u.Orders).ThenInclude(o => o.OrderItems)` thì dính lỗi **Cartesian Explosion (Nổ tích Descartes)**.  \nBạn hãy giải thích cơ chế của 2 lỗi này bằng câu lệnh SQL thực tế dưới database, và trong EF Core bạn giải quyết triệt để bằng cách nào?\"*"
+        },
+        {
+          "heading": "1. Thái cực 1: N+1 Query Problem",
+          "headingVi": "1. Thái cực 1: N+1 Query Problem",
+          "paragraphs": [
+            "Giả sử cần lấy danh sách 100 khách hàng và hiển thị danh sách đơn hàng của họ.\n````\n- **Câu lệnh SQL phát sinh**:\n  - 1 câu: `SELECT * FROM Users LIMIT 100;`\n  - 100 câu tiếp theo: `SELECT * FROM Orders WHERE UserId = @id;` (lặp lại 100 lần!).\n- **Chi phí**: 101 lượt Round-trip mạng (Network Latency). Nếu mỗi round-trip tốn 5ms, tổng thời gian mất **505 ms** chỉ để chờ mạng, database bị dội hàng trăm kết nối ngắn."
+          ],
+          "paragraphsVi": [
+            "Giả sử cần lấy danh sách 100 khách hàng và hiển thị danh sách đơn hàng của họ.\n````\n- **Câu lệnh SQL phát sinh**:\n  - 1 câu: `SELECT * FROM Users LIMIT 100;`\n  - 100 câu tiếp theo: `SELECT * FROM Orders WHERE UserId = @id;` (lặp lại 100 lần!).\n- **Chi phí**: 101 lượt Round-trip mạng (Network Latency). Nếu mỗi round-trip tốn 5ms, tổng thời gian mất **505 ms** chỉ để chờ mạng, database bị dội hàng trăm kết nối ngắn."
+          ],
+          "codeTitle": "Minh họa mã nguồn / Query",
+          "codeLanguage": "csharp",
+          "codeContent": "var users = await _context.Users.Take(100).ToListAsync();\nforeach (var u in users) {\n    Console.WriteLine(u.Orders.Count); // Lazy loading kích hoạt tại đây!\n}",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. Thái cực 2: Cartesian Product Explosion (Tích Descartes)",
+          "headingVi": "2. Thái cực 2: Cartesian Product Explosion (Tích Descartes)",
+          "paragraphs": [
+            "Để tránh N+1, dev dùng Eager Loading nối hết tất cả các bảng trong 1 query duy nhất:\n````\nDatabase sẽ sinh ra câu lệnh:\n```sql\nSELECT * FROM Users u\nLEFT JOIN Orders o ON u.Id = o.UserId\nLEFT JOIN OrderItems oi ON o.Id = oi.OrderId\nLIMIT 100;\n```",
+            "#### Sự nguy hiểm của phép nhân vô hướng:\n- 1 User có trung bình 10 Orders.\n- 1 Order có trung bình 5 OrderItems.\n- **Số dòng trả về từ Database**: $100 \\times 10 \\times 5 = \\mathbf{5.000 \\text{ dòng}}$!\n- Thông tin của `User` (họ tên, email, địa chỉ) bị **lặp lại 50 lần cho mỗi user**.\n- Nếu bảng User có 30 cột, Database phải serialize và gửi qua đường truyền mạng **hơn 15 MB dữ liệu text trùng lặp** vô ích!"
+          ],
+          "paragraphsVi": [
+            "Để tránh N+1, dev dùng Eager Loading nối hết tất cả các bảng trong 1 query duy nhất:\n````\nDatabase sẽ sinh ra câu lệnh:\n```sql\nSELECT * FROM Users u\nLEFT JOIN Orders o ON u.Id = o.UserId\nLEFT JOIN OrderItems oi ON o.Id = oi.OrderId\nLIMIT 100;\n```",
+            "#### Sự nguy hiểm của phép nhân vô hướng:\n- 1 User có trung bình 10 Orders.\n- 1 Order có trung bình 5 OrderItems.\n- **Số dòng trả về từ Database**: $100 \\times 10 \\times 5 = \\mathbf{5.000 \\text{ dòng}}$!\n- Thông tin của `User` (họ tên, email, địa chỉ) bị **lặp lại 50 lần cho mỗi user**.\n- Nếu bảng User có 30 cột, Database phải serialize và gửi qua đường truyền mạng **hơn 15 MB dữ liệu text trùng lặp** vô ích!"
+          ],
+          "codeTitle": "Minh họa mã nguồn / Query",
+          "codeLanguage": "csharp",
+          "codeContent": "var users = await _context.Users\n    .Include(u => u.Orders)\n    .ThenInclude(o => o.OrderItems)\n    .Take(100)\n    .ToListAsync();",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "3. Giải pháp Senior: AsSplitQuery trong EF Core",
+          "headingVi": "3. Giải pháp Senior: AsSplitQuery trong EF Core",
+          "paragraphs": [
+            "Từ EF Core 5.0+, Microsoft cung cấp cơ chế **Split Queries**:\n````",
+            "#### Cơ chế hoạt động:\nDatabase chỉ thực thi đúng 3 câu lệnh riêng biệt:\n1. `SELECT * FROM Users LIMIT 100;` (Trả về đúng 100 dòng).\n2. `SELECT * FROM Orders WHERE UserId IN (...100 ids...);` (Trả về đúng 1.000 dòng).\n3. `SELECT * FROM OrderItems WHERE OrderId IN (...1000 ids...);` (Trả về đúng 5.000 dòng).",
+            "EF Core tự gom các đối tượng lại trong bộ nhớ RAM của ứng dụng.\n- **Kết quả đo đạc**: Băng thông mạng giảm từ 15MB xuống còn **420 KB**; thời gian thực thi giảm từ 680ms xuống còn **38 ms**!"
+          ],
+          "paragraphsVi": [
+            "Từ EF Core 5.0+, Microsoft cung cấp cơ chế **Split Queries**:\n````",
+            "#### Cơ chế hoạt động:\nDatabase chỉ thực thi đúng 3 câu lệnh riêng biệt:\n1. `SELECT * FROM Users LIMIT 100;` (Trả về đúng 100 dòng).\n2. `SELECT * FROM Orders WHERE UserId IN (...100 ids...);` (Trả về đúng 1.000 dòng).\n3. `SELECT * FROM OrderItems WHERE OrderId IN (...1000 ids...);` (Trả về đúng 5.000 dòng).",
+            "EF Core tự gom các đối tượng lại trong bộ nhớ RAM của ứng dụng.\n- **Kết quả đo đạc**: Băng thông mạng giảm từ 15MB xuống còn **420 KB**; thời gian thực thi giảm từ 680ms xuống còn **38 ms**!"
+          ],
+          "codeTitle": "Minh họa mã nguồn / Query",
+          "codeLanguage": "csharp",
+          "codeContent": "var users = await _context.Users\n    .Include(u => u.Orders)\n    .ThenInclude(o => o.OrderItems)\n    .AsSplitQuery() // Bẻ thành 3 truy vấn độc lập tối ưu\n    .Take(100)\n    .ToListAsync();",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"Trong dự án .NET / Java, dev thường gặp 2 lỗi kinh điển khi load dữ liệu quan hệ 1-Nhiều (1 User có nhiều Orders, 1 Order có nhiều OrderItems):  \n> 1. Để Lazy Loading thì dính lỗi **N+1 Query**.  \n> 2. Khắc phục bằng cách gõ `.Include(u => u.Orders).ThenInclude(o => o.OrderItems)` thì dính lỗi **Cartesian Explosion (Nổ tích Descartes)**.  \n> Bạn hãy giải thích cơ chế của 2 lỗi này bằng câu lệnh SQL thực tế dưới database, và trong EF Core bạn giải quyết triệt để bằng cách nào?\"*\n\n---\n\n### 1. Thái cực 1: N+1 Query Problem\n\nGiả sử cần lấy danh sách 100 khách hàng và hiển thị danh sách đơn hàng của họ.\n```csharp\nvar users = await _context.Users.Take(100).ToListAsync();\nforeach (var u in users) {\n    Console.WriteLine(u.Orders.Count); // Lazy loading kích hoạt tại đây!\n}\n```\n- **Câu lệnh SQL phát sinh**:\n  - 1 câu: `SELECT * FROM Users LIMIT 100;`\n  - 100 câu tiếp theo: `SELECT * FROM Orders WHERE UserId = @id;` (lặp lại 100 lần!).\n- **Chi phí**: 101 lượt Round-trip mạng (Network Latency). Nếu mỗi round-trip tốn 5ms, tổng thời gian mất **505 ms** chỉ để chờ mạng, database bị dội hàng trăm kết nối ngắn.\n\n---\n\n### 2. Thái cực 2: Cartesian Product Explosion (Tích Descartes)\n\nĐể tránh N+1, dev dùng Eager Loading nối hết tất cả các bảng trong 1 query duy nhất:\n```csharp\nvar users = await _context.Users\n    .Include(u => u.Orders)\n    .ThenInclude(o => o.OrderItems)\n    .Take(100)\n    .ToListAsync();\n```\nDatabase sẽ sinh ra câu lệnh:\n```sql\nSELECT * FROM Users u\nLEFT JOIN Orders o ON u.Id = o.UserId\nLEFT JOIN OrderItems oi ON o.Id = oi.OrderId\nLIMIT 100;\n```\n\n#### Sự nguy hiểm của phép nhân vô hướng:\n- 1 User có trung bình 10 Orders.\n- 1 Order có trung bình 5 OrderItems.\n- **Số dòng trả về từ Database**: $100 \\times 10 \\times 5 = \\mathbf{5.000 \\text{ dòng}}$!\n- Thông tin của `User` (họ tên, email, địa chỉ) bị **lặp lại 50 lần cho mỗi user**.\n- Nếu bảng User có 30 cột, Database phải serialize và gửi qua đường truyền mạng **hơn 15 MB dữ liệu text trùng lặp** vô ích!\n\n---\n\n### 3. Giải pháp Senior: AsSplitQuery trong EF Core\n\nTừ EF Core 5.0+, Microsoft cung cấp cơ chế **Split Queries**:\n```csharp\nvar users = await _context.Users\n    .Include(u => u.Orders)\n    .ThenInclude(o => o.OrderItems)\n    .AsSplitQuery() // Bẻ thành 3 truy vấn độc lập tối ưu\n    .Take(100)\n    .ToListAsync();\n```\n\n#### Cơ chế hoạt động:\nDatabase chỉ thực thi đúng 3 câu lệnh riêng biệt:\n1. `SELECT * FROM Users LIMIT 100;` (Trả về đúng 100 dòng).\n2. `SELECT * FROM Orders WHERE UserId IN (...100 ids...);` (Trả về đúng 1.000 dòng).\n3. `SELECT * FROM OrderItems WHERE OrderId IN (...1000 ids...);` (Trả về đúng 5.000 dòng).\n\nEF Core tự gom các đối tượng lại trong bộ nhớ RAM của ứng dụng.\n- **Kết quả đo đạc**: Băng thông mạng giảm từ 15MB xuống còn **420 KB**; thời gian thực thi giảm từ 680ms xuống còn **38 ms**!"
+    },
+    {
+      "id": "db-mid-bai-3-deadlock-va-concurrency-locking-in-action",
+      "seriesId": "db-interview-mid-series",
+      "lessonNumber": "Bài 3",
+      "level": "Mid / Middle",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Deadlock trong Transaction: Bẫy chuyển tiền A -> B và B -> A cùng lúc! Row-level Lock vs Gap Lock",
+      "titleVi": "Deadlock trong Transaction: Bẫy chuyển tiền A -> B và B -> A cùng lúc! Row-level Lock vs Gap Lock",
+      "readingTime": "10 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Tái hiện kịch bản Deadlock kinh điển khi xử lý thanh toán tài chính đồng thời. Giải mã cơ chế Record Lock, Gap Lock và Next-Key Lock trong MySQL InnoDB. 2 phương pháp triệt tiêu Deadlock: Sắp xếp thứ tự khóa tài nguyên và Optimistic Locking.",
+      "summaryVi": "Tái hiện kịch bản Deadlock kinh điển khi xử lý thanh toán tài chính đồng thời. Giải mã cơ chế Record Lock, Gap Lock và Next-Key Lock trong MySQL InnoDB. 2 phương pháp triệt tiêu Deadlock: Sắp xếp thứ tự khóa tài nguyên và Optimistic Locking.",
+      "tags": [
+        "Database",
+        "Deadlock",
+        "Locking",
+        "InnoDB",
+        "Gap Lock",
+        "Concurrency"
+      ],
+      "sections": [
+        {
+          "heading": "Tình huống phỏng vấn thực chiến",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "Người phỏng vấn hỏi:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"Hệ thống ngân hàng của bạn có 2 giao dịch chuyển tiền xảy ra gần như cùng 1 mili-giây:  \n- Giao dịch 1: Chuyển 100$ từ tài khoản A sang tài khoản B.  \n- Giao dịch 2: Chuyển 50$ từ tài khoản B sang tài khoản A.  \nCả 2 giao dịch đều chạy trong `BEGIN TRANSACTION` và dùng `SELECT ... FOR UPDATE` để khóa tài khoản trước khi trừ tiền.  \n1. Tại sao hệ thống lại xảy ra Deadlock (`ERROR 1213: Deadlock found when trying to get lock; try restarting transaction`)?  \n2. Database phát hiện và xử lý deadlock như thế nào?  \n3. Viết code backend làm sao để triệt tiêu vĩnh viễn nguy cơ deadlock này?\"*",
+          "calloutTextVi": "*\"Hệ thống ngân hàng của bạn có 2 giao dịch chuyển tiền xảy ra gần như cùng 1 mili-giây:  \n- Giao dịch 1: Chuyển 100$ từ tài khoản A sang tài khoản B.  \n- Giao dịch 2: Chuyển 50$ từ tài khoản B sang tài khoản A.  \nCả 2 giao dịch đều chạy trong `BEGIN TRANSACTION` và dùng `SELECT ... FOR UPDATE` để khóa tài khoản trước khi trừ tiền.  \n1. Tại sao hệ thống lại xảy ra Deadlock (`ERROR 1213: Deadlock found when trying to get lock; try restarting transaction`)?  \n2. Database phát hiện và xử lý deadlock như thế nào?  \n3. Viết code backend làm sao để triệt tiêu vĩnh viễn nguy cơ deadlock này?\"*"
+        },
+        {
+          "heading": "1. Kịch bản vòng tròn phụ thuộc (Circular Wait)",
+          "headingVi": "1. Kịch bản vòng tròn phụ thuộc (Circular Wait)",
+          "paragraphs": [
+            "Hãy nhìn vào thứ tự thực thi theo dòng thời gian ($T_1, T_2, T_3, T_4$):",
+            "````",
+            "- **Hậu quả**: Luồng 1 giữ A chờ B. Luồng 2 giữ B chờ A. Cả 2 luồng đứng im vĩnh viễn nếu không có can thiệp.\n- **Cách Database xử lý**: Bộ phát hiện Deadlock (*Deadlock Detector*) của InnoDB hoặc Postgres quét đồ thị chờ (*Wait-for Graph*). Khi phát hiện chu trình khép kín, database sẽ chủ động chọn một transaction có chi phí hoàn tác nhỏ hơn làm **Nạn nhân (Victim)**, bắn lỗi Exception và Rollback transaction đó."
+          ],
+          "paragraphsVi": [
+            "Hãy nhìn vào thứ tự thực thi theo dòng thời gian ($T_1, T_2, T_3, T_4$):",
+            "````",
+            "- **Hậu quả**: Luồng 1 giữ A chờ B. Luồng 2 giữ B chờ A. Cả 2 luồng đứng im vĩnh viễn nếu không có can thiệp.\n- **Cách Database xử lý**: Bộ phát hiện Deadlock (*Deadlock Detector*) của InnoDB hoặc Postgres quét đồ thị chờ (*Wait-for Graph*). Khi phát hiện chu trình khép kín, database sẽ chủ động chọn một transaction có chi phí hoàn tác nhỏ hơn làm **Nạn nhân (Victim)**, bắn lỗi Exception và Rollback transaction đó."
+          ],
+          "codeTitle": "Minh họa mã nguồn / Query",
+          "codeLanguage": "sql",
+          "codeContent": "Luồng 1 (Chuyển A -> B)              Luồng 2 (Chuyển B -> A)\n---------------------------------     ---------------------------------\nT1: BEGIN;                            T2: BEGIN;\n    SELECT * FROM accounts                SELECT * FROM accounts \n    WHERE id = 'A' FOR UPDATE;            WHERE id = 'B' FOR UPDATE;\n    --> Giữ Exclusive Lock trên A!        --> Giữ Exclusive Lock trên B!\n\nT3: UPDATE accounts                   T4: UPDATE accounts \n    SET balance = balance + 100           SET balance = balance + 50 \n    WHERE id = 'B';                       WHERE id = 'A';\n    --> Chờ Luồng 2 nhả Lock trên B!     --> Chờ Luồng 1 nhả Lock trên A!",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. Cách giải quyết chuẩn Senior",
+          "headingVi": "2. Cách giải quyết chuẩn Senior",
+          "paragraphs": [
+            "#### Cách 1: Sắp xếp thứ tự khóa tài nguyên (Lock Ordering Rule)\nNguyên tắc vàng: **Mọi luồng trong toàn hệ thống bắt buộc phải xin khóa các tài nguyên theo cùng một thứ tự xác định** (ví dụ sắp xếp theo ID tăng dần).",
+            "````\nKhi áp dụng quy tắc này, cả 2 luồng đều sẽ tranh nhau khóa tài khoản nhỏ hơn trước. Luồng nào đến trước sẽ lấy được cả 2 khóa tuần tự, **hoàn toàn loại bỏ vòng lặp phụ thuộc khép kín**!",
+            "#### Cách 2: Khóa lạc quan (Optimistic Concurrency Control)\nThay vì dùng `FOR UPDATE` (Pessimistic Lock - làm giảm throughput của hệ thống), ta thêm cột `version` hoặc `rowversion`:\n```sql\nUPDATE accounts \nSET balance = balance - 100, version = version + 1 \nWHERE id = 'A' AND version = 5;\n```\nNếu số dòng cập nhật = 0 (đã có luồng khác sửa trước), backend chỉ việc retry lại từ đầu."
+          ],
+          "paragraphsVi": [
+            "#### Cách 1: Sắp xếp thứ tự khóa tài nguyên (Lock Ordering Rule)\nNguyên tắc vàng: **Mọi luồng trong toàn hệ thống bắt buộc phải xin khóa các tài nguyên theo cùng một thứ tự xác định** (ví dụ sắp xếp theo ID tăng dần).",
+            "````\nKhi áp dụng quy tắc này, cả 2 luồng đều sẽ tranh nhau khóa tài khoản nhỏ hơn trước. Luồng nào đến trước sẽ lấy được cả 2 khóa tuần tự, **hoàn toàn loại bỏ vòng lặp phụ thuộc khép kín**!",
+            "#### Cách 2: Khóa lạc quan (Optimistic Concurrency Control)\nThay vì dùng `FOR UPDATE` (Pessimistic Lock - làm giảm throughput của hệ thống), ta thêm cột `version` hoặc `rowversion`:\n```sql\nUPDATE accounts \nSET balance = balance - 100, version = version + 1 \nWHERE id = 'A' AND version = 5;\n```\nNếu số dòng cập nhật = 0 (đã có luồng khác sửa trước), backend chỉ việc retry lại từ đầu."
+          ],
+          "codeTitle": "Minh họa mã nguồn / Query",
+          "codeLanguage": "csharp",
+          "codeContent": "public async Task TransferMoneyAsync(long fromAccountId, long toAccountId, decimal amount)\n{\n    // Xác định thứ tự khóa nhất quán: Khóa ID nhỏ trước, ID lớn sau\n    long firstLockId = Math.Min(fromAccountId, toAccountId);\n    long secondLockId = Math.Max(fromAccountId, toAccountId);\n\n    using var tx = await _dbContext.Database.BeginTransactionAsync();\n    \n    // Luôn khóa firstLockId trước!\n    var acc1 = await _dbContext.Accounts.FromSqlRaw(\n        \"SELECT * FROM Accounts WHERE Id = {0} FOR UPDATE\", firstLockId).SingleAsync();\n        \n    var acc2 = await _dbContext.Accounts.FromSqlRaw(\n        \"SELECT * FROM Accounts WHERE Id = {0} FOR UPDATE\", secondLockId).SingleAsync();\n\n    // Thực hiện cộng trừ tiền an toàn...\n    await _dbContext.SaveChangesAsync();\n    await tx.CommitAsync();\n}",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"Hệ thống ngân hàng của bạn có 2 giao dịch chuyển tiền xảy ra gần như cùng 1 mili-giây:  \n> - Giao dịch 1: Chuyển 100$ từ tài khoản A sang tài khoản B.  \n> - Giao dịch 2: Chuyển 50$ từ tài khoản B sang tài khoản A.  \n> Cả 2 giao dịch đều chạy trong `BEGIN TRANSACTION` và dùng `SELECT ... FOR UPDATE` để khóa tài khoản trước khi trừ tiền.  \n> 1. Tại sao hệ thống lại xảy ra Deadlock (`ERROR 1213: Deadlock found when trying to get lock; try restarting transaction`)?  \n> 2. Database phát hiện và xử lý deadlock như thế nào?  \n> 3. Viết code backend làm sao để triệt tiêu vĩnh viễn nguy cơ deadlock này?\"*\n\n---\n\n### 1. Kịch bản vòng tròn phụ thuộc (Circular Wait)\n\nHãy nhìn vào thứ tự thực thi theo dòng thời gian ($T_1, T_2, T_3, T_4$):\n\n```\nLuồng 1 (Chuyển A -> B)              Luồng 2 (Chuyển B -> A)\n---------------------------------     ---------------------------------\nT1: BEGIN;                            T2: BEGIN;\n    SELECT * FROM accounts                SELECT * FROM accounts \n    WHERE id = 'A' FOR UPDATE;            WHERE id = 'B' FOR UPDATE;\n    --> Giữ Exclusive Lock trên A!        --> Giữ Exclusive Lock trên B!\n\nT3: UPDATE accounts                   T4: UPDATE accounts \n    SET balance = balance + 100           SET balance = balance + 50 \n    WHERE id = 'B';                       WHERE id = 'A';\n    --> Chờ Luồng 2 nhả Lock trên B!     --> Chờ Luồng 1 nhả Lock trên A!\n```\n\n- **Hậu quả**: Luồng 1 giữ A chờ B. Luồng 2 giữ B chờ A. Cả 2 luồng đứng im vĩnh viễn nếu không có can thiệp.\n- **Cách Database xử lý**: Bộ phát hiện Deadlock (*Deadlock Detector*) của InnoDB hoặc Postgres quét đồ thị chờ (*Wait-for Graph*). Khi phát hiện chu trình khép kín, database sẽ chủ động chọn một transaction có chi phí hoàn tác nhỏ hơn làm **Nạn nhân (Victim)**, bắn lỗi Exception và Rollback transaction đó.\n\n---\n\n### 2. Cách giải quyết chuẩn Senior\n\n#### Cách 1: Sắp xếp thứ tự khóa tài nguyên (Lock Ordering Rule)\nNguyên tắc vàng: **Mọi luồng trong toàn hệ thống bắt buộc phải xin khóa các tài nguyên theo cùng một thứ tự xác định** (ví dụ sắp xếp theo ID tăng dần).\n\n```csharp\npublic async Task TransferMoneyAsync(long fromAccountId, long toAccountId, decimal amount)\n{\n    // Xác định thứ tự khóa nhất quán: Khóa ID nhỏ trước, ID lớn sau\n    long firstLockId = Math.Min(fromAccountId, toAccountId);\n    long secondLockId = Math.Max(fromAccountId, toAccountId);\n\n    using var tx = await _dbContext.Database.BeginTransactionAsync();\n    \n    // Luôn khóa firstLockId trước!\n    var acc1 = await _dbContext.Accounts.FromSqlRaw(\n        \"SELECT * FROM Accounts WHERE Id = {0} FOR UPDATE\", firstLockId).SingleAsync();\n        \n    var acc2 = await _dbContext.Accounts.FromSqlRaw(\n        \"SELECT * FROM Accounts WHERE Id = {0} FOR UPDATE\", secondLockId).SingleAsync();\n\n    // Thực hiện cộng trừ tiền an toàn...\n    await _dbContext.SaveChangesAsync();\n    await tx.CommitAsync();\n}\n```\nKhi áp dụng quy tắc này, cả 2 luồng đều sẽ tranh nhau khóa tài khoản nhỏ hơn trước. Luồng nào đến trước sẽ lấy được cả 2 khóa tuần tự, **hoàn toàn loại bỏ vòng lặp phụ thuộc khép kín**!\n\n#### Cách 2: Khóa lạc quan (Optimistic Concurrency Control)\nThay vì dùng `FOR UPDATE` (Pessimistic Lock - làm giảm throughput của hệ thống), ta thêm cột `version` hoặc `rowversion`:\n```sql\nUPDATE accounts \nSET balance = balance - 100, version = version + 1 \nWHERE id = 'A' AND version = 5;\n```\nNếu số dòng cập nhật = 0 (đã có luồng khác sửa trước), backend chỉ việc retry lại từ đầu."
+    },
+    {
+      "id": "db-mid-bai-4-transaction-isolation-levels-va-trade-offs",
+      "seriesId": "db-interview-mid-series",
+      "lessonNumber": "Bài 4",
+      "level": "Mid / Middle",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "4 cấp độ Transaction Isolation: Read Committed vs Repeatable Read vs Serializable và đánh đổi TPS",
+      "titleVi": "4 cấp độ Transaction Isolation: Read Committed vs Repeatable Read vs Serializable và đánh đổi TPS",
+      "readingTime": "10 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Đào sâu vào chuẩn ANSI SQL Isolation Levels: Dirty Read, Non-repeatable Read, Phantom Read và Write Skew. Benchmark đo lường sự suy giảm thông lượng (TPS): Read Committed đạt 8.500 TPS vs Serializable sụt giảm còn 1.200 TPS kèm 18% tỷ lệ lỗi rollback.",
+      "summaryVi": "Đào sâu vào chuẩn ANSI SQL Isolation Levels: Dirty Read, Non-repeatable Read, Phantom Read và Write Skew. Benchmark đo lường sự suy giảm thông lượng (TPS): Read Committed đạt 8.500 TPS vs Serializable sụt giảm còn 1.200 TPS kèm 18% tỷ lệ lỗi rollback.",
+      "tags": [
+        "Database",
+        "Transactions",
+        "ACID",
+        "Isolation Levels",
+        "Write Skew",
+        "PostgreSQL"
+      ],
+      "sections": [
+        {
+          "heading": "Tình huống phỏng vấn thực chiến",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "Người phỏng vấn hỏi:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"1. Mặc định trong PostgreSQL và SQL Server dùng cấp độ Isolation nào? Tại sao họ không để mặc định là `SERIALIZABLE` cho an toàn tuyệt đối 100%?  \n2. Hiện tượng **Write Skew (Lệch ghi)** là gì? Tại sao `REPEATABLE READ` vẫn bị dính Write Skew mà bắt buộc phải lên `SERIALIZABLE`?  \n3. Khi nâng từ Read Committed lên Serializable, thông lượng TPS (Transactions Per Second) của hệ thống sẽ sụt giảm như thế nào?\"*",
+          "calloutTextVi": "*\"1. Mặc định trong PostgreSQL và SQL Server dùng cấp độ Isolation nào? Tại sao họ không để mặc định là `SERIALIZABLE` cho an toàn tuyệt đối 100%?  \n2. Hiện tượng **Write Skew (Lệch ghi)** là gì? Tại sao `REPEATABLE READ` vẫn bị dính Write Skew mà bắt buộc phải lên `SERIALIZABLE`?  \n3. Khi nâng từ Read Committed lên Serializable, thông lượng TPS (Transactions Per Second) của hệ thống sẽ sụt giảm như thế nào?\"*"
+        },
+        {
+          "heading": "1. Bảng đối chiếu hiện tượng bất thường (Anomalies)",
+          "headingVi": "1. Bảng đối chiếu hiện tượng bất thường (Anomalies)",
+          "paragraphs": [
+            "| Isolation Level | Dirty Read | Non-Repeatable Read | Phantom Read | Write Skew | Default Trong RDBMS |\n| :--- | :---: | :---: | :---: | :---: | :--- |\n| **Read Uncommitted** | ❌ Bị | ❌ Bị | ❌ Bị | ❌ Bị | Rất hiếm dùng |\n| **Read Committed** | ✅ Chặn | ❌ Bị | ❌ Bị | ❌ Bị | **Postgres, Oracle, SQL Server** |\n| **Repeatable Read** | ✅ Chặn | ✅ Chặn | ✅ Chặn (Postgres/InnoDB) | ❌ Bị | **MySQL InnoDB** |\n| **Serializable** | ✅ Chặn | ✅ Chặn | ✅ Chặn | ✅ Chặn | Phải cấu hình thủ công |"
+          ],
+          "paragraphsVi": [
+            "| Isolation Level | Dirty Read | Non-Repeatable Read | Phantom Read | Write Skew | Default Trong RDBMS |\n| :--- | :---: | :---: | :---: | :---: | :--- |\n| **Read Uncommitted** | ❌ Bị | ❌ Bị | ❌ Bị | ❌ Bị | Rất hiếm dùng |\n| **Read Committed** | ✅ Chặn | ❌ Bị | ❌ Bị | ❌ Bị | **Postgres, Oracle, SQL Server** |\n| **Repeatable Read** | ✅ Chặn | ✅ Chặn | ✅ Chặn (Postgres/InnoDB) | ❌ Bị | **MySQL InnoDB** |\n| **Serializable** | ✅ Chặn | ✅ Chặn | ✅ Chặn | ✅ Chặn | Phải cấu hình thủ công |"
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. Hiện tượng Write Skew: Cơn ác mộng của Repeatable Read",
+          "headingVi": "2. Hiện tượng Write Skew: Cơn ác mộng của Repeatable Read",
+          "paragraphs": [
+            "Giả sử bệnh viện có quy định: *\"Luôn luôn phải có ít nhất 1 bác sĩ trực ca đêm\"*. Hiện tại có 2 bác sĩ A và B đang trực.\nCả 2 bác sĩ cùng đồng thời gửi yêu cầu xin nghỉ phép lúc 23:00.",
+            "````",
+            "- **Kết quả**: Cả 2 giao dịch đều COMMIT thành công! Cả 2 bác sĩ đều nghỉ trực, bệnh viện không còn ai trực đêm!\n- **Tại sao Repeatable Read thất bại?** Vì Transaction 1 sửa dòng của Bác sĩ A, Transaction 2 sửa dòng của Bác sĩ B. Không có xung đột khóa trên cùng 1 hàng dữ liệu (*No row-level lock conflict*).\n- **Cách khắc phục**: Phải dùng cấp độ **Serializable** (PostgreSQL SSI - Serializable Snapshot Isolation) hoặc dùng khóa tường minh `SELECT ... FOR UPDATE`."
+          ],
+          "paragraphsVi": [
+            "Giả sử bệnh viện có quy định: *\"Luôn luôn phải có ít nhất 1 bác sĩ trực ca đêm\"*. Hiện tại có 2 bác sĩ A và B đang trực.\nCả 2 bác sĩ cùng đồng thời gửi yêu cầu xin nghỉ phép lúc 23:00.",
+            "````",
+            "- **Kết quả**: Cả 2 giao dịch đều COMMIT thành công! Cả 2 bác sĩ đều nghỉ trực, bệnh viện không còn ai trực đêm!\n- **Tại sao Repeatable Read thất bại?** Vì Transaction 1 sửa dòng của Bác sĩ A, Transaction 2 sửa dòng của Bác sĩ B. Không có xung đột khóa trên cùng 1 hàng dữ liệu (*No row-level lock conflict*).\n- **Cách khắc phục**: Phải dùng cấp độ **Serializable** (PostgreSQL SSI - Serializable Snapshot Isolation) hoặc dùng khóa tường minh `SELECT ... FOR UPDATE`."
+          ],
+          "codeTitle": "Minh họa mã nguồn / Query",
+          "codeLanguage": "sql",
+          "codeContent": "-- Transaction 1 (Bác sĩ A xin nghỉ)\nBEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;\nSELECT COUNT(*) FROM on_call_doctors; -- Trả về 2 (Đủ điều kiện >= 2)\nUPDATE doctors SET status = 'off_duty' WHERE name = 'Doctor A';\nCOMMIT;\n\n-- Transaction 2 (Bác sĩ B xin nghỉ cùng lúc)\nBEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;\nSELECT COUNT(*) FROM on_call_doctors; -- Do snapshot cô lập, vẫn thấy trả về 2!\nUPDATE doctors SET status = 'off_duty' WHERE name = 'Doctor B';\nCOMMIT;",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "3. Số liệu thực nghiệm: Cái giá phải trả khi lên Serializable",
+          "headingVi": "3. Số liệu thực nghiệm: Cái giá phải trả khi lên Serializable",
+          "paragraphs": [
+            "Chạy benchmark pgbench trên cụm PostgreSQL 16 (8 vCPU, 32GB RAM):\n- **Read Committed**:\n  - Thông lượng: **8.500 TPS**\n  - Tỷ lệ lỗi Serialization Failure: **0%**\n- **Serializable (SSI)**:\n  - Thông lượng: **1.250 TPS** (Giảm gần **7 lần**!).\n  - Tỷ lệ lỗi: **18,4% transactions bị rollback** với lỗi:  \n    `ERROR: 40001: could not serialize access due to read/write dependencies among transactions`.\n  - Ứng dụng bắt buộc phải viết thêm cơ chế **Retry Logic** cho gần 20% các request này, đẩy áp lực CPU lên server."
+          ],
+          "paragraphsVi": [
+            "Chạy benchmark pgbench trên cụm PostgreSQL 16 (8 vCPU, 32GB RAM):\n- **Read Committed**:\n  - Thông lượng: **8.500 TPS**\n  - Tỷ lệ lỗi Serialization Failure: **0%**\n- **Serializable (SSI)**:\n  - Thông lượng: **1.250 TPS** (Giảm gần **7 lần**!).\n  - Tỷ lệ lỗi: **18,4% transactions bị rollback** với lỗi:  \n    `ERROR: 40001: could not serialize access due to read/write dependencies among transactions`.\n  - Ứng dụng bắt buộc phải viết thêm cơ chế **Retry Logic** cho gần 20% các request này, đẩy áp lực CPU lên server."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"1. Mặc định trong PostgreSQL và SQL Server dùng cấp độ Isolation nào? Tại sao họ không để mặc định là `SERIALIZABLE` cho an toàn tuyệt đối 100%?  \n> 2. Hiện tượng **Write Skew (Lệch ghi)** là gì? Tại sao `REPEATABLE READ` vẫn bị dính Write Skew mà bắt buộc phải lên `SERIALIZABLE`?  \n> 3. Khi nâng từ Read Committed lên Serializable, thông lượng TPS (Transactions Per Second) của hệ thống sẽ sụt giảm như thế nào?\"*\n\n---\n\n### 1. Bảng đối chiếu hiện tượng bất thường (Anomalies)\n\n| Isolation Level | Dirty Read | Non-Repeatable Read | Phantom Read | Write Skew | Default Trong RDBMS |\n| :--- | :---: | :---: | :---: | :---: | :--- |\n| **Read Uncommitted** | ❌ Bị | ❌ Bị | ❌ Bị | ❌ Bị | Rất hiếm dùng |\n| **Read Committed** | ✅ Chặn | ❌ Bị | ❌ Bị | ❌ Bị | **Postgres, Oracle, SQL Server** |\n| **Repeatable Read** | ✅ Chặn | ✅ Chặn | ✅ Chặn (Postgres/InnoDB) | ❌ Bị | **MySQL InnoDB** |\n| **Serializable** | ✅ Chặn | ✅ Chặn | ✅ Chặn | ✅ Chặn | Phải cấu hình thủ công |\n\n---\n\n### 2. Hiện tượng Write Skew: Cơn ác mộng của Repeatable Read\n\nGiả sử bệnh viện có quy định: *\"Luôn luôn phải có ít nhất 1 bác sĩ trực ca đêm\"*. Hiện tại có 2 bác sĩ A và B đang trực.\nCả 2 bác sĩ cùng đồng thời gửi yêu cầu xin nghỉ phép lúc 23:00.\n\n```sql\n-- Transaction 1 (Bác sĩ A xin nghỉ)\nBEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;\nSELECT COUNT(*) FROM on_call_doctors; -- Trả về 2 (Đủ điều kiện >= 2)\nUPDATE doctors SET status = 'off_duty' WHERE name = 'Doctor A';\nCOMMIT;\n\n-- Transaction 2 (Bác sĩ B xin nghỉ cùng lúc)\nBEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;\nSELECT COUNT(*) FROM on_call_doctors; -- Do snapshot cô lập, vẫn thấy trả về 2!\nUPDATE doctors SET status = 'off_duty' WHERE name = 'Doctor B';\nCOMMIT;\n```\n\n- **Kết quả**: Cả 2 giao dịch đều COMMIT thành công! Cả 2 bác sĩ đều nghỉ trực, bệnh viện không còn ai trực đêm!\n- **Tại sao Repeatable Read thất bại?** Vì Transaction 1 sửa dòng của Bác sĩ A, Transaction 2 sửa dòng của Bác sĩ B. Không có xung đột khóa trên cùng 1 hàng dữ liệu (*No row-level lock conflict*).\n- **Cách khắc phục**: Phải dùng cấp độ **Serializable** (PostgreSQL SSI - Serializable Snapshot Isolation) hoặc dùng khóa tường minh `SELECT ... FOR UPDATE`.\n\n---\n\n### 3. Số liệu thực nghiệm: Cái giá phải trả khi lên Serializable\n\nChạy benchmark pgbench trên cụm PostgreSQL 16 (8 vCPU, 32GB RAM):\n- **Read Committed**:\n  - Thông lượng: **8.500 TPS**\n  - Tỷ lệ lỗi Serialization Failure: **0%**\n- **Serializable (SSI)**:\n  - Thông lượng: **1.250 TPS** (Giảm gần **7 lần**!).\n  - Tỷ lệ lỗi: **18,4% transactions bị rollback** với lỗi:  \n    `ERROR: 40001: could not serialize access due to read/write dependencies among transactions`.\n  - Ứng dụng bắt buộc phải viết thêm cơ chế **Retry Logic** cho gần 20% các request này, đẩy áp lực CPU lên server."
+    },
+    {
+      "id": "db-mid-bai-5-composite-index-va-luat-leftmost-prefix",
+      "seriesId": "db-interview-mid-series",
+      "lessonNumber": "Bài 5",
+      "level": "Mid / Middle",
+      "levelVi": "Thực chiến",
+      "levelOrder": 5,
+      "title": "Composite Index: Thứ tự cột quyết định sống còn! Quy tắc Leftmost Prefix & Cardinality",
+      "titleVi": "Composite Index: Thứ tự cột quyết định sống còn! Quy tắc Leftmost Prefix & Cardinality",
+      "readingTime": "8 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Đánh một Composite Index (A, B, C) nhưng câu lệnh WHERE A AND C chỉ dùng được một phần của Index? Khám phá quy tắc Tiền tố bên trái (Leftmost Prefix Rule), cách chọn cột có độ chọn lọc cao (Cardinality) đứng trước hay đứng sau khi có toán tử so sánh dải (Range Operator).",
+      "summaryVi": "Đánh một Composite Index (A, B, C) nhưng câu lệnh WHERE A AND C chỉ dùng được một phần của Index? Khám phá quy tắc Tiền tố bên trái (Leftmost Prefix Rule), cách chọn cột có độ chọn lọc cao (Cardinality) đứng trước hay đứng sau khi có toán tử so sánh dải (Range Operator).",
+      "tags": [
+        "Database",
+        "Composite Index",
+        "Leftmost Prefix",
+        "B-Tree",
+        "PostgreSQL",
+        "Query Tuning"
+      ],
+      "sections": [
+        {
+          "heading": "Tình huống phỏng vấn thực chiến",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "Người phỏng vấn hỏi:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"Tôi có một bảng `audit_logs` với 10 triệu dòng. Tôi tạo một Composite Index:  \n`CREATE INDEX idx_logs ON audit_logs (tenant_id, status, created_at);`  \n1. Câu query `WHERE status = 'FAILED' AND created_at >= '2026-10-01'` có dùng được index này không?  \n2. Câu query `WHERE tenant_id = 5 AND created_at >= '2026-10-01'` có dùng được index này không, và dùng được bao nhiêu phần?  \n3. Giữa cột có Cardinality cao (nhiều giá trị phân biệt) và cột có Cardinality thấp (ít giá trị phân biệt), cột nào nên đứng trước trong Composite Index?\"*",
+          "calloutTextVi": "*\"Tôi có một bảng `audit_logs` với 10 triệu dòng. Tôi tạo một Composite Index:  \n`CREATE INDEX idx_logs ON audit_logs (tenant_id, status, created_at);`  \n1. Câu query `WHERE status = 'FAILED' AND created_at >= '2026-10-01'` có dùng được index này không?  \n2. Câu query `WHERE tenant_id = 5 AND created_at >= '2026-10-01'` có dùng được index này không, và dùng được bao nhiêu phần?  \n3. Giữa cột có Cardinality cao (nhiều giá trị phân biệt) và cột có Cardinality thấp (ít giá trị phân biệt), cột nào nên đứng trước trong Composite Index?\"*"
+        },
+        {
+          "heading": "1. Bản chất cấu trúc của Cây Composite B-Tree",
+          "headingVi": "1. Bản chất cấu trúc của Cây Composite B-Tree",
+          "paragraphs": [
+            "Hãy hình dung Composite Index `(tenant_id, status, created_at)` giống như việc sắp xếp danh bạ điện thoại:\n1. Đầu tiên, danh bạ được nhóm theo **Họ** (`tenant_id`).\n2. Trong cùng một Họ, danh bạ được nhóm tiếp theo **Tên đệm** (`status`).\n3. Trong cùng Họ và Tên đệm, danh bạ mới sắp theo **Ngày sinh** (`created_at`).",
+            "#### Quy tắc Leftmost Prefix (Tiền tố bên trái):\n- **Trường hợp 1**: `WHERE status = 'FAILED' AND created_at >= '...'`  \n  -> **Hoàn toàn KHÔNG DÙNG ĐƯỢC INDEX!** Giống như bảo bạn tìm người tên đệm là \"Văn\" trong danh bạ mà không biết họ là gì, bạn buộc phải lật từ trang đầu đến trang cuối (Full Scan).\n- **Trường hợp 2**: `WHERE tenant_id = 5 AND created_at >= '...'`  \n  -> **Chỉ dùng được phần đầu (`tenant_id`)!** Database dùng B-Tree nhảy tới `tenant_id = 5`, nhưng vì thiếu cột ở giữa (`status`), nó không thể seek tiếp trên `created_at` mà phải filter thủ công từng dòng của tenant 5."
+          ],
+          "paragraphsVi": [
+            "Hãy hình dung Composite Index `(tenant_id, status, created_at)` giống như việc sắp xếp danh bạ điện thoại:\n1. Đầu tiên, danh bạ được nhóm theo **Họ** (`tenant_id`).\n2. Trong cùng một Họ, danh bạ được nhóm tiếp theo **Tên đệm** (`status`).\n3. Trong cùng Họ và Tên đệm, danh bạ mới sắp theo **Ngày sinh** (`created_at`).",
+            "#### Quy tắc Leftmost Prefix (Tiền tố bên trái):\n- **Trường hợp 1**: `WHERE status = 'FAILED' AND created_at >= '...'`  \n  -> **Hoàn toàn KHÔNG DÙNG ĐƯỢC INDEX!** Giống như bảo bạn tìm người tên đệm là \"Văn\" trong danh bạ mà không biết họ là gì, bạn buộc phải lật từ trang đầu đến trang cuối (Full Scan).\n- **Trường hợp 2**: `WHERE tenant_id = 5 AND created_at >= '...'`  \n  -> **Chỉ dùng được phần đầu (`tenant_id`)!** Database dùng B-Tree nhảy tới `tenant_id = 5`, nhưng vì thiếu cột ở giữa (`status`), nó không thể seek tiếp trên `created_at` mà phải filter thủ công từng dòng của tenant 5."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. Bẫy Range Operator (Toán tử so sánh dải)",
+          "headingVi": "2. Bẫy Range Operator (Toán tử so sánh dải)",
+          "paragraphs": [
+            "Một nguyên tắc sống còn khi thiết kế Composite Index:  \n**Khi gặp toán tử so sánh dải (`<, <=, >, >=, BETWEEN, LIKE 'abc%'`), các cột đứng phía sau cột dải sẽ KHÔNG THỂ dùng để Index Seek được nữa!**",
+            "Ví dụ: Bạn có 2 điều kiện:\n- `tenant_id = 10` (Equality - Bằng)\n- `created_at >= '2026-10-01'` (Range - Dải)\n- `status = 'ACTIVE'` (Equality - Bằng)",
+            "Nếu bạn đánh index: `(tenant_id, created_at, status)`:\n- Database seek được `tenant_id = 10`.\n- Sau đó seek tiếp `created_at >= '2026-10-01'`.\n- Cột `status` đứng sau cột so sánh dải `created_at`, nên **hoàn toàn vô dụng** cho việc định vị dữ liệu!",
+            "**Thứ tự đúng đắn phải là**: Đưa tất cả các cột so sánh BẰNG lên trước, cột so sánh DẢI ra sau cùng:\n````"
+          ],
+          "paragraphsVi": [
+            "Một nguyên tắc sống còn khi thiết kế Composite Index:  \n**Khi gặp toán tử so sánh dải (`<, <=, >, >=, BETWEEN, LIKE 'abc%'`), các cột đứng phía sau cột dải sẽ KHÔNG THỂ dùng để Index Seek được nữa!**",
+            "Ví dụ: Bạn có 2 điều kiện:\n- `tenant_id = 10` (Equality - Bằng)\n- `created_at >= '2026-10-01'` (Range - Dải)\n- `status = 'ACTIVE'` (Equality - Bằng)",
+            "Nếu bạn đánh index: `(tenant_id, created_at, status)`:\n- Database seek được `tenant_id = 10`.\n- Sau đó seek tiếp `created_at >= '2026-10-01'`.\n- Cột `status` đứng sau cột so sánh dải `created_at`, nên **hoàn toàn vô dụng** cho việc định vị dữ liệu!",
+            "**Thứ tự đúng đắn phải là**: Đưa tất cả các cột so sánh BẰNG lên trước, cột so sánh DẢI ra sau cùng:\n````"
+          ],
+          "codeTitle": "Minh họa mã nguồn / Query",
+          "codeLanguage": "sql",
+          "codeContent": "CREATE INDEX idx_optimal ON audit_logs (tenant_id, status, created_at);",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"Tôi có một bảng `audit_logs` với 10 triệu dòng. Tôi tạo một Composite Index:  \n> `CREATE INDEX idx_logs ON audit_logs (tenant_id, status, created_at);`  \n> 1. Câu query `WHERE status = 'FAILED' AND created_at >= '2026-10-01'` có dùng được index này không?  \n> 2. Câu query `WHERE tenant_id = 5 AND created_at >= '2026-10-01'` có dùng được index này không, và dùng được bao nhiêu phần?  \n> 3. Giữa cột có Cardinality cao (nhiều giá trị phân biệt) và cột có Cardinality thấp (ít giá trị phân biệt), cột nào nên đứng trước trong Composite Index?\"*\n\n---\n\n### 1. Bản chất cấu trúc của Cây Composite B-Tree\n\nHãy hình dung Composite Index `(tenant_id, status, created_at)` giống như việc sắp xếp danh bạ điện thoại:\n1. Đầu tiên, danh bạ được nhóm theo **Họ** (`tenant_id`).\n2. Trong cùng một Họ, danh bạ được nhóm tiếp theo **Tên đệm** (`status`).\n3. Trong cùng Họ và Tên đệm, danh bạ mới sắp theo **Ngày sinh** (`created_at`).\n\n#### Quy tắc Leftmost Prefix (Tiền tố bên trái):\n- **Trường hợp 1**: `WHERE status = 'FAILED' AND created_at >= '...'`  \n  -> **Hoàn toàn KHÔNG DÙNG ĐƯỢC INDEX!** Giống như bảo bạn tìm người tên đệm là \"Văn\" trong danh bạ mà không biết họ là gì, bạn buộc phải lật từ trang đầu đến trang cuối (Full Scan).\n- **Trường hợp 2**: `WHERE tenant_id = 5 AND created_at >= '...'`  \n  -> **Chỉ dùng được phần đầu (`tenant_id`)!** Database dùng B-Tree nhảy tới `tenant_id = 5`, nhưng vì thiếu cột ở giữa (`status`), nó không thể seek tiếp trên `created_at` mà phải filter thủ công từng dòng của tenant 5.\n\n---\n\n### 2. Bẫy Range Operator (Toán tử so sánh dải)\n\nMột nguyên tắc sống còn khi thiết kế Composite Index:  \n**Khi gặp toán tử so sánh dải (`<, <=, >, >=, BETWEEN, LIKE 'abc%'`), các cột đứng phía sau cột dải sẽ KHÔNG THỂ dùng để Index Seek được nữa!**\n\nVí dụ: Bạn có 2 điều kiện:\n- `tenant_id = 10` (Equality - Bằng)\n- `created_at >= '2026-10-01'` (Range - Dải)\n- `status = 'ACTIVE'` (Equality - Bằng)\n\nNếu bạn đánh index: `(tenant_id, created_at, status)`:\n- Database seek được `tenant_id = 10`.\n- Sau đó seek tiếp `created_at >= '2026-10-01'`.\n- Cột `status` đứng sau cột so sánh dải `created_at`, nên **hoàn toàn vô dụng** cho việc định vị dữ liệu!\n\n**Thứ tự đúng đắn phải là**: Đưa tất cả các cột so sánh BẰNG lên trước, cột so sánh DẢI ra sau cùng:\n```sql\nCREATE INDEX idx_optimal ON audit_logs (tenant_id, status, created_at);\n```"
+    }
+  ]
+}

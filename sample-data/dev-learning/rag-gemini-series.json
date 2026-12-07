@@ -1,0 +1,563 @@
+{
+  "id": "rag-gemini-series",
+  "category": "ai",
+  "title": "Building Multimodal RAG with Google Gemini: Document Chunking to Grounded Citations",
+  "titleVi": "Chuyên Đề Multimodal RAG với Google Gemini: Từ Chunking Tài Liệu, Vector DB đến Trích Dẫn Nguồn",
+  "icon": "bi-cpu-fill",
+  "color": "#1a73e8",
+  "badge": "6 Bài Viết",
+  "description": "Lộ trình thực chiến toàn diện bám sát chuẩn Google Codelabs: Tách chiết tài liệu PDF phức tạp, tóm tắt ảnh/bảng biểu bằng Gemini Vision, Multi-Vector Retriever với Chroma DB, Hybrid Search và LLM trả lời có trích dẫn nguồn chuẩn xác.",
+  "descriptionVi": "Lộ trình thực chiến toàn diện bám sát chuẩn Google Codelabs: Tách chiết tài liệu PDF phức tạp, tóm tắt ảnh/bảng biểu bằng Gemini Vision, Multi-Vector Retriever với Chroma DB, Hybrid Search và LLM trả lời có trích dẫn nguồn chuẩn xác.",
+  "articles": [
+    {
+      "id": "rag-bai-1-tong-quan-multimodal-rag",
+      "seriesId": "rag-gemini-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "Bản Chất RAG và Cuộc Cách Mạng Multimodal RAG với Google Gemini",
+      "titleVi": "Bản Chất RAG và Cuộc Cách Mạng Multimodal RAG với Google Gemini",
+      "readingTime": "9 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Tìm hiểu lý do RAG truyền thống (Text-only) thất bại trước các tài liệu chứa biểu đồ và bảng biểu, 2 hướng tiếp cận Multimodal RAG và kiến trúc tổng quan 5 bước với Google Gemini.",
+      "summaryVi": "Tìm hiểu lý do RAG truyền thống (Text-only) thất bại trước các tài liệu chứa biểu đồ và bảng biểu, 2 hướng tiếp cận Multimodal RAG và kiến trúc tổng quan 5 bước với Google Gemini.",
+      "tags": [
+        "rag",
+        "multimodal-rag",
+        "google-gemini",
+        "gemini-pro",
+        "architecture"
+      ],
+      "sections": [
+        {
+          "heading": "1. Giới Hạn Của RAG Truyền Thống (Text-Only) và Sự Ra Đời Của Multimodal RAG",
+          "headingVi": "1. Giới Hạn Của RAG Truyền Thống (Text-Only) và Sự Ra Đời Của Multimodal RAG",
+          "paragraphs": [
+            "Tạo sinh tăng cường truy xuất (Retrieval-Augmented Generation - RAG) là kỹ thuật cung cấp tài liệu bên ngoài vào cửa sổ ngữ cảnh của LLM để trả lời câu hỏi chính xác và giảm thiểu hiện tượng ảo tưởng (Hallucination).",
+            "Tuy nhiên, hơn 80% tài liệu thực tế của doanh nghiệp (Báo cáo tài chính, tài liệu kỹ thuật y khoa, nghiên cứu khoa học, catalogue sản phẩm) chứa các thông tin quan trọng nhất nằm trong: Biểu đồ cột, đồ thị xu hướng, sơ đồ kiến trúc và bảng số liệu nhiều dòng.",
+            "RAG truyền thống chỉ đọc được văn bản thô (raw text). Khi gặp hình ảnh biểu đồ, parser sẽ bỏ qua hoàn toàn hoặc chỉ đọc được vài chú thích rời rạc, khiến câu trả lời của AI bị sai lệch nghiêm trọng. Multimodal RAG (RAG Đa Phương Thức) ra đời để giải quyết triệt để vấn đề này bằng cách xử lý đồng thời cả chữ, bảng và hình ảnh trực quan."
+          ],
+          "paragraphsVi": [
+            "Tạo sinh tăng cường truy xuất (Retrieval-Augmented Generation - RAG) là kỹ thuật cung cấp tài liệu bên ngoài vào cửa sổ ngữ cảnh của LLM để trả lời câu hỏi chính xác và giảm thiểu hiện tượng ảo tưởng (Hallucination).",
+            "Tuy nhiên, hơn 80% tài liệu thực tế của doanh nghiệp (Báo cáo tài chính, tài liệu kỹ thuật y khoa, nghiên cứu khoa học, catalogue sản phẩm) chứa các thông tin quan trọng nhất nằm trong: Biểu đồ cột, đồ thị xu hướng, sơ đồ kiến trúc và bảng số liệu nhiều dòng.",
+            "RAG truyền thống chỉ đọc được văn bản thô (raw text). Khi gặp hình ảnh biểu đồ, parser sẽ bỏ qua hoàn toàn hoặc chỉ đọc được vài chú thích rời rạc, khiến câu trả lời của AI bị sai lệch nghiêm trọng. Multimodal RAG (RAG Đa Phương Thức) ra đời để giải quyết triệt để vấn đề này bằng cách xử lý đồng thời cả chữ, bảng và hình ảnh trực quan."
+          ],
+          "codeTitle": "So sánh Text-only RAG vs Multimodal RAG",
+          "codeLanguage": "text",
+          "codeContent": "Tài liệu Báo Cáo Tài Chính 2026:\n- Chữ: \"Chi tiết tăng trưởng doanh thu quý 3 xem ở Biểu đồ 4.\"\n- Hình ảnh: [Biểu đồ cột hiển thị Doanh thu Q3 đạt 45.2 triệu USD, tăng 18%]\n\n❌ Text-Only RAG: \"Tài liệu chỉ nói xem ở biểu đồ 4, tôi không có số liệu cụ thể.\"\n Multimodal RAG: \"Doanh thu Q3 đạt 45.2 triệu USD, tăng 18% so với cùng kỳ [Kèm ảnh Biểu đồ 4, Trang 12].\"",
+          "calloutType": "tip",
+          "calloutTitle": "Lợi ích vượt trội",
+          "calloutTitleVi": "Lợi ích vượt trội",
+          "calloutText": "Multimodal RAG không chỉ trích xuất đúng thông tin số liệu từ biểu đồ mà còn có khả năng đính kèm chính xác tấm ảnh biểu đồ gốc làm bằng chứng minh họa cho người dùng.",
+          "calloutTextVi": "Multimodal RAG không chỉ trích xuất đúng thông tin số liệu từ biểu đồ mà còn có khả năng đính kèm chính xác tấm ảnh biểu đồ gốc làm bằng chứng minh họa cho người dùng."
+        },
+        {
+          "heading": "2. Hai Hướng Tiếp Cận Multimodal RAG Theo Chuẩn Google Codelabs",
+          "headingVi": "2. Hai Hướng Tiếp Cận Multimodal RAG Theo Chuẩn Google Codelabs",
+          "paragraphs": [
+            "Theo nghiên cứu chính thức của Google Cloud và LangChain, có 2 cách kiến trúc Multimodal RAG:",
+            "1. Lựa chọn 1: Multimodal Embeddings (Nhúng chung không gian Vector): Sử dụng mô hình nhúng đa phương thức (1408 chiều) để biến cả ảnh và text về cùng một không gian vector. Khi tìm kiếm, text query có thể khớp trực tiếp với vector của hình ảnh.",
+            "2. Lựa chọn 2: Multi-Vector Retriever (Khuyên dùng - Sản phẩm bạn sẽ xây dựng): Sử dụng mô hình đa phương thức Gemini Pro Vision để tóm tắt chi tiết ngữ nghĩa của từng bức ảnh/bảng biểu thành văn bản tóm tắt (Summary). Ta nhúng bản tóm tắt này vào Vector DB để tìm kiếm nhanh, nhưng khi truy xuất thì trả về chính bức ảnh gốc nguyên bản cho Gemini tổng hợp câu trả lời."
+          ],
+          "paragraphsVi": [
+            "Theo nghiên cứu chính thức của Google Cloud và LangChain, có 2 cách kiến trúc Multimodal RAG:",
+            "1. Lựa chọn 1: Multimodal Embeddings (Nhúng chung không gian Vector): Sử dụng mô hình nhúng đa phương thức (1408 chiều) để biến cả ảnh và text về cùng một không gian vector. Khi tìm kiếm, text query có thể khớp trực tiếp với vector của hình ảnh.",
+            "2. Lựa chọn 2: Multi-Vector Retriever (Khuyên dùng - Sản phẩm bạn sẽ xây dựng): Sử dụng mô hình đa phương thức Gemini Pro Vision để tóm tắt chi tiết ngữ nghĩa của từng bức ảnh/bảng biểu thành văn bản tóm tắt (Summary). Ta nhúng bản tóm tắt này vào Vector DB để tìm kiếm nhanh, nhưng khi truy xuất thì trả về chính bức ảnh gốc nguyên bản cho Gemini tổng hợp câu trả lời."
+          ],
+          "codeTitle": "Mô hình kiến trúc Multi-Vector Retriever",
+          "codeLanguage": "text",
+          "codeContent": "[Tài liệu PDF] ──► [Tách: Text + Tables + Images]\n                     │\n                     ├── [Gemini Vision]: Sinh bản mô tả tóm tắt (Summary)\n                     │         │\n                     │         ▼ (Embeddings: text-embedding-004)\n                     │    [Vector Store: Chroma DB] ◄── [Truy vấn của User]\n                     │         │ (Tìm ra ID tương đồng nhất)\n                     │         ▼\n                     └──► [Doc Store]: Lấy ra Hình ảnh gốc + Bảng gốc\n                               │\n                               ▼\n            [Gemini Pro Multimodal Synthesis]\n                               │\n                               ▼\n                 [Câu Trả Lời Kèm Ảnh Nguồn]",
+          "calloutType": "info",
+          "calloutTitle": "Tại sao Multi-Vector Retriever lại tối ưu hơn?",
+          "calloutTitleVi": "Tại sao Multi-Vector Retriever lại tối ưu hơn?",
+          "calloutText": "Bởi vì các mô hình text embedding xử lý văn bản tóm tắt cực kỳ chính xác, đồng thời việc truyền ảnh gốc chất lượng cao cho Gemini Pro Vision phân tích ở bước cuối giúp triệt tiêu hoàn toàn hiện tượng mất mát thông tin.",
+          "calloutTextVi": "Bởi vì các mô hình text embedding xử lý văn bản tóm tắt cực kỳ chính xác, đồng thời việc truyền ảnh gốc chất lượng cao cho Gemini Pro Vision phân tích ở bước cuối giúp triệt tiêu hoàn toàn hiện tượng mất mát thông tin."
+        },
+        {
+          "heading": "3. Lộ Trình 5 Bước Triển Khai Thực Chiến",
+          "headingVi": "3. Lộ Trình 5 Bước Triển Khai Thực Chiến",
+          "paragraphs": [
+            "1. Bước 1: Document Parsing - Trích xuất text, bảng và cắt ảnh tự động từ file PDF bằng `unstructured` và `pypdf`.",
+            "2. Bước 2: Image & Table Summarization - Dùng Gemini để sinh tóm tắt giàu ngữ nghĩa cho từng phần tử.",
+            "3. Bước 3: Multi-Vector Indexing - Lưu trữ vector của bản tóm tắt vào Chroma DB và lưu dữ liệu gốc vào Document Store.",
+            "4. Bước 4: Hybrid Search & Re-ranking - Truy xuất tài liệu chính xác kết hợp từ khóa và ngữ nghĩa.",
+            "5. Bước 5: Grounded Generation - Gemini tổng hợp câu trả lời có trích dẫn nguồn số trang và hiển thị ảnh biểu đồ minh chứng."
+          ],
+          "paragraphsVi": [
+            "1. Bước 1: Document Parsing - Trích xuất text, bảng và cắt ảnh tự động từ file PDF bằng `unstructured` và `pypdf`.",
+            "2. Bước 2: Image & Table Summarization - Dùng Gemini để sinh tóm tắt giàu ngữ nghĩa cho từng phần tử.",
+            "3. Bước 3: Multi-Vector Indexing - Lưu trữ vector của bản tóm tắt vào Chroma DB và lưu dữ liệu gốc vào Document Store.",
+            "4. Bước 4: Hybrid Search & Re-ranking - Truy xuất tài liệu chính xác kết hợp từ khóa và ngữ nghĩa.",
+            "5. Bước 5: Grounded Generation - Gemini tổng hợp câu trả lời có trích dẫn nguồn số trang và hiển thị ảnh biểu đồ minh chứng."
+          ],
+          "codeTitle": "Cài đặt thư viện theo chuẩn Google Codelabs",
+          "codeLanguage": "bash",
+          "codeContent": "pip install -U --quiet langchain langchain-community chromadb langchain-google-vertexai\npip install --quiet \"unstructured[all-docs]\" pypdf pillow pydantic lxml matplotlib tiktoken",
+          "calloutType": "tip",
+          "calloutTitle": "Môi trường thực thi",
+          "calloutTitleVi": "Môi trường thực thi",
+          "calloutText": "Bạn có thể chạy toàn bộ mã nguồn này trên Google Colab miễn phí hoặc triển khai trực tiếp trên máy chủ backend Python/FastAPI nội bộ.",
+          "calloutTextVi": "Bạn có thể chạy toàn bộ mã nguồn này trên Google Colab miễn phí hoặc triển khai trực tiếp trên máy chủ backend Python/FastAPI nội bộ."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rag-bai-2-chunking-document-ingestion",
+      "seriesId": "rag-gemini-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Document Ingestion & Chiến Lược Phân Mảnh Tài Liệu (Chunking Strategies) Chuyên Sâu",
+      "titleVi": "Document Ingestion & Chiến Lược Phân Mảnh Tài Liệu (Chunking Strategies) Chuyên Sâu",
+      "readingTime": "11 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Tách chiết tài liệu PDF phức tạp bằng unstructured và pypdf: Phân loại văn bản, bảng HTML biểu diễn dữ liệu và tự động cắt các vùng chứa hình ảnh biểu đồ kèm số trang.",
+      "summaryVi": "Tách chiết tài liệu PDF phức tạp bằng unstructured và pypdf: Phân loại văn bản, bảng HTML biểu diễn dữ liệu và tự động cắt các vùng chứa hình ảnh biểu đồ kèm số trang.",
+      "tags": [
+        "document-ingestion",
+        "chunking",
+        "pypdf",
+        "unstructured",
+        "pdf-parsing"
+      ],
+      "sections": [
+        {
+          "heading": "1. Tại Sao Chunking Quyết Định 80% Chất Lượng Của Hệ Thống RAG?",
+          "headingVi": "1. Tại Sao Chunking Quyết Định 80% Chất Lượng Của Hệ Thống RAG?",
+          "paragraphs": [
+            "Nếu bạn cắt đoạn văn quá ngắn (ví dụ 100 ký tự): Đoạn text sẽ bị mất ngữ cảnh xung quanh, vector sinh ra không mang đủ ý nghĩa.",
+            "Nếu bạn cắt đoạn văn quá dài (ví dụ 5.000 ký tự): Đoạn text bị loãng, chứa quá nhiều chủ đề hỗn tạp, khiến thuật toán tìm kiếm vector khó tìm thấy điểm tương đồng chính xác.",
+            "Với tài liệu phức tạp: Không được phép gộp bảng biểu vào giữa đoạn văn xuôi. Bảng biểu cần được giữ nguyên cấu trúc hàng-cột (Table HTML/Markdown), còn hình ảnh biểu đồ cần được cắt riêng ra file ảnh (.png/.jpg) kèm siêu dữ liệu số trang (Metadata)."
+          ],
+          "paragraphsVi": [
+            "Nếu bạn cắt đoạn văn quá ngắn (ví dụ 100 ký tự): Đoạn text sẽ bị mất ngữ cảnh xung quanh, vector sinh ra không mang đủ ý nghĩa.",
+            "Nếu bạn cắt đoạn văn quá dài (ví dụ 5.000 ký tự): Đoạn text bị loãng, chứa quá nhiều chủ đề hỗn tạp, khiến thuật toán tìm kiếm vector khó tìm thấy điểm tương đồng chính xác.",
+            "Với tài liệu phức tạp: Không được phép gộp bảng biểu vào giữa đoạn văn xuôi. Bảng biểu cần được giữ nguyên cấu trúc hàng-cột (Table HTML/Markdown), còn hình ảnh biểu đồ cần được cắt riêng ra file ảnh (.png/.jpg) kèm siêu dữ liệu số trang (Metadata)."
+          ],
+          "codeTitle": "Các chiến lược Chunking phổ biến",
+          "codeLanguage": "text",
+          "codeContent": "1. Fixed-Size Chunking: Cắt cứng 500 tokens, lặp lại 50 tokens (Overlap).\n2. Header-Based Chunking: Cắt theo cấu trúc tiêu đề Markdown (# H1, ## H2, ### H3).\n3. Semantic Chunking: Đo khoảng cách ngữ nghĩa giữa các câu, chỉ ngắt đoạn khi chủ đề thay đổi.\n4. Multimodal Partitioning: Tách độc lập 3 danh sách: text_elements, table_elements, image_elements.",
+          "calloutType": "info",
+          "calloutTitle": "Khuyên dùng cho tài liệu doanh nghiệp",
+          "calloutTitleVi": "Khuyên dùng cho tài liệu doanh nghiệp",
+          "calloutText": "Chiến lược Multimodal Partitioning là giải pháp duy nhất giữ trọn vẹn giá trị của các bảng tài chính và đồ thị phức tạp.",
+          "calloutTextVi": "Chiến lược Multimodal Partitioning là giải pháp duy nhất giữ trọn vẹn giá trị của các bảng tài chính và đồ thị phức tạp."
+        },
+        {
+          "heading": "2. Sử Dụng Thư Viện Unstructured Phân Tách PDF Thành Text, Tables và Images",
+          "headingVi": "2. Sử Dụng Thư Viện Unstructured Phân Tách PDF Thành Text, Tables và Images",
+          "paragraphs": [
+            "Thư viện `unstructured` sử dụng mô hình thị giác máy tính phát hiện layout (Layout Detection Model) để nhận biết đâu là tiêu đề, đâu là bảng số liệu và đâu là hình ảnh minh họa trong từng trang PDF.",
+            "Hàm `partition_pdf` tự động trích xuất các bảng biểu dưới dạng HTML và cắt toàn bộ hình ảnh lưu vào thư mục đĩa cứng."
+          ],
+          "paragraphsVi": [
+            "Thư viện `unstructured` sử dụng mô hình thị giác máy tính phát hiện layout (Layout Detection Model) để nhận biết đâu là tiêu đề, đâu là bảng số liệu và đâu là hình ảnh minh họa trong từng trang PDF.",
+            "Hàm `partition_pdf` tự động trích xuất các bảng biểu dưới dạng HTML và cắt toàn bộ hình ảnh lưu vào thư mục đĩa cứng."
+          ],
+          "codeTitle": "Code Python phân tách tài liệu PDF bằng partition_pdf",
+          "codeLanguage": "python",
+          "codeContent": "from unstructured.partition.pdf import partition_pdf\n\n# Trích xuất toàn bộ phần tử từ file PDF\nraw_pdf_elements = partition_pdf(\n    filename=\"financial_report_2026.pdf\",\n    extract_images_in_pdf=True,               # Tự động cắt và lưu các hình ảnh biểu đồ\n    infer_table_structure=True,               # Nhận diện cấu trúc bảng nhiều dòng/cột\n    chunking_strategy=\"by_title\",             # Nhóm các đoạn văn theo tiêu đề gần nhất\n    max_characters=4000,\n    new_after_n_chars=3800,\n    combine_text_under_n_chars=2000,\n    image_output_dir_path=\"./extracted_images\" # Thư mục lưu các file ảnh cắt ra\n)\n\n# Phân loại thành 2 danh sách: Văn bản và Bảng biểu\ntexts = []\ntables = []\nfor element in raw_pdf_elements:\n    if \"Table\" in str(type(element)):\n        tables.append(str(element))\n    elif \"CompositeElement\" in str(type(element)):\n        texts.append(str(element))\n\nprint(f\"Đã trích xuất: {len(texts)} đoạn văn, {len(tables)} bảng biểu số liệu.\")",
+          "calloutType": "tip",
+          "calloutTitle": "Lợi ích của bảng HTML",
+          "calloutTitleVi": "Lợi ích của bảng HTML",
+          "calloutText": "Khi bảng được trích xuất thành định dạng `<table><tr><td>...</td></tr></table>`, LLM hiểu được mối quan hệ giữa dòng tiêu đề và từng ô dữ liệu chính xác gấp 10 lần so với chuỗi văn bản bị dính liền.",
+          "calloutTextVi": "Khi bảng được trích xuất thành định dạng `<table><tr><td>...</td></tr></table>`, LLM hiểu được mối quan hệ giữa dòng tiêu đề và từng ô dữ liệu chính xác gấp 10 lần so với chuỗi văn bản bị dính liền."
+        },
+        {
+          "heading": "3. Mã Hóa Hình Ảnh Sang Base64 Để Truyền Cho Gemini",
+          "headingVi": "3. Mã Hóa Hình Ảnh Sang Base64 Để Truyền Cho Gemini",
+          "paragraphs": [
+            "Để gửi hình ảnh đã trích xuất từ PDF lên Google Gemini API, chúng ta chuyển đổi file ảnh sang chuỗi mã hóa Base64 chuẩn mực.",
+            "Đồng thời, lưu trữ đường dẫn ảnh và số trang vào Metadata của Document để phục vụ bước hiển thị trích dẫn nguồn sau này."
+          ],
+          "paragraphsVi": [
+            "Để gửi hình ảnh đã trích xuất từ PDF lên Google Gemini API, chúng ta chuyển đổi file ảnh sang chuỗi mã hóa Base64 chuẩn mực.",
+            "Đồng thời, lưu trữ đường dẫn ảnh và số trang vào Metadata của Document để phục vụ bước hiển thị trích dẫn nguồn sau này."
+          ],
+          "codeTitle": "Hàm mã hóa ảnh sang Base64 trong Python",
+          "codeLanguage": "python",
+          "codeContent": "import base64\nimport os\n\ndef encode_image_to_base64(image_path):\n    with open(image_path, \"rb\") as image_file:\n        return base64.b64encode(image_file.read()).decode('utf-8')\n\n# Đọc tất cả hình ảnh đã được trích xuất\nimage_files = [os.path.join(\"./extracted_images\", f) for f in os.listdir(\"./extracted_images\") if f.endswith(('.png', '.jpg'))]\nbase64_images = [encode_image_to_base64(img_path) for img_path in sorted(image_files)]\n\nprint(f\"Đã chuẩn bị {len(base64_images)} hình ảnh biểu đồ sẵn sàng phân tích.\")",
+          "calloutType": "info",
+          "calloutTitle": "Tối ưu dung lượng",
+          "calloutTitleVi": "Tối ưu dung lượng",
+          "calloutText": "Nếu file ảnh quá nặng (> 5MB), hãy dùng thư viện PIL (`Pillow`) resize kích thước tối đa về 1920x1080 trước khi mã hóa để tiết kiệm băng thông và giảm độ trễ gọi API.",
+          "calloutTextVi": "Nếu file ảnh quá nặng (> 5MB), hãy dùng thư viện PIL (`Pillow`) resize kích thước tối đa về 1920x1080 trước khi mã hóa để tiết kiệm băng thông và giảm độ trễ gọi API."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rag-bai-3-tom-tat-anh-bang-gemini-vision",
+      "seriesId": "rag-gemini-series",
+      "lessonNumber": "Bài 3",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Tóm Tắt Bảng Biểu & Hình Ảnh Bằng Gemini Pro Vision",
+      "titleVi": "Tóm Tắt Bảng Biểu & Hình Ảnh Bằng Gemini Pro Vision",
+      "readingTime": "12 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Kỹ thuật tóm tắt bảng số liệu và hình ảnh đồ thị thành văn bản ngữ nghĩa cực kỳ chi tiết bằng Google Gemini Pro Vision, phục vụ cho bước Embed và tìm kiếm vector chính xác cao.",
+      "summaryVi": "Kỹ thuật tóm tắt bảng số liệu và hình ảnh đồ thị thành văn bản ngữ nghĩa cực kỳ chi tiết bằng Google Gemini Pro Vision, phục vụ cho bước Embed và tìm kiếm vector chính xác cao.",
+      "tags": [
+        "gemini-pro-vision",
+        "image-summary",
+        "table-summary",
+        "langchain",
+        "prompting"
+      ],
+      "sections": [
+        {
+          "heading": "1. Tại Sao Phải Tóm Tắt Hình Ảnh và Bảng Biểu?",
+          "headingVi": "1. Tại Sao Phải Tóm Tắt Hình Ảnh và Bảng Biểu?",
+          "paragraphs": [
+            "Các mô hình nhúng Text Embeddings thông thường không thể nhận trực tiếp dữ liệu dạng nhị phân của ảnh hoặc bảng HTML phức tạp.",
+            "Bằng cách đưa ảnh biểu đồ vào mô hình đa phương thức Gemini Pro Vision, Gemini sẽ đóng vai trò như một chuyên gia phân tích dữ liệu: nó nhìn vào biểu đồ và mô tả lại toàn bộ trục tung, trục hoành, các cột mốc doanh thu, xu hướng tăng giảm thành một đoạn văn bản tóm tắt giàu ngữ nghĩa.",
+            "Đoạn tóm tắt này sau đó được chuyển thành vector. Khi người dùng đặt câu hỏi 'Doanh thu năm 2026 tăng hay giảm?', câu hỏi sẽ khớp hoàn hảo với bản tóm tắt này!"
+          ],
+          "paragraphsVi": [
+            "Các mô hình nhúng Text Embeddings thông thường không thể nhận trực tiếp dữ liệu dạng nhị phân của ảnh hoặc bảng HTML phức tạp.",
+            "Bằng cách đưa ảnh biểu đồ vào mô hình đa phương thức Gemini Pro Vision, Gemini sẽ đóng vai trò như một chuyên gia phân tích dữ liệu: nó nhìn vào biểu đồ và mô tả lại toàn bộ trục tung, trục hoành, các cột mốc doanh thu, xu hướng tăng giảm thành một đoạn văn bản tóm tắt giàu ngữ nghĩa.",
+            "Đoạn tóm tắt này sau đó được chuyển thành vector. Khi người dùng đặt câu hỏi 'Doanh thu năm 2026 tăng hay giảm?', câu hỏi sẽ khớp hoàn hảo với bản tóm tắt này!"
+          ],
+          "codeTitle": "Prompt chuyên dụng cho Gemini tóm tắt hình ảnh đồ thị",
+          "codeLanguage": "text",
+          "codeContent": "Bạn là chuyên gia phân tích dữ liệu. Hãy phân tích hình ảnh này và đưa ra bản tóm tắt chi tiết phục vụ cho việc tìm kiếm:\n1. Tên biểu đồ/đồ thị là gì?\n2. Trục X và Trục Y thể hiện những chỉ số nào, đơn vị đo lường là gì?\n3. Liệt kê các số liệu cụ thể của từng mốc thời gian hoặc từng danh mục.\n4. Rút ra kết luận xu hướng chính (Tăng/Giảm bao nhiêu %).\nBản tóm tắt cần rõ ràng, chính xác về mặt con số và không được tự bịa đặt.",
+          "calloutType": "tip",
+          "calloutTitle": "Prompting cho bảng số liệu",
+          "calloutTitleVi": "Prompting cho bảng số liệu",
+          "calloutText": "Với bảng số liệu (Tables), hãy yêu cầu Gemini tóm tắt lại các con số nổi bật nhất (Giá trị cao nhất, thấp nhất, tổng cộng) để vector search có thể bắt trúng từ khóa nhanh hơn.",
+          "calloutTextVi": "Với bảng số liệu (Tables), hãy yêu cầu Gemini tóm tắt lại các con số nổi bật nhất (Giá trị cao nhất, thấp nhất, tổng cộng) để vector search có thể bắt trúng từ khóa nhanh hơn."
+        },
+        {
+          "heading": "2. Triển Khai Chuỗi Tóm Tắt Bằng LangChain & ChatGoogleGenerativeAI",
+          "headingVi": "2. Triển Khai Chuỗi Tóm Tắt Bằng LangChain & ChatGoogleGenerativeAI",
+          "paragraphs": [
+            "Chúng ta sử dụng `langchain-google-vertexai` hoặc `langchain-google-genai` để khởi tạo mô hình Gemini và chạy song song xử lý danh sách bảng và hình ảnh."
+          ],
+          "paragraphsVi": [
+            "Chúng ta sử dụng `langchain-google-vertexai` hoặc `langchain-google-genai` để khởi tạo mô hình Gemini và chạy song song xử lý danh sách bảng và hình ảnh."
+          ],
+          "codeTitle": "Code Python tóm tắt ảnh bằng Gemini Pro",
+          "codeLanguage": "python",
+          "codeContent": "from langchain_google_vertexai import ChatVertexAI\nfrom langchain_core.messages import HumanMessage\nfrom langchain_core.output_parsers import StrOutputParser\n\n# Khởi tạo mô hình Gemini\nmodel = ChatVertexAI(model_name=\"gemini-1.5-flash\", temperature=0.1)\n\ndef summarize_image(base64_image):\n    # Truyền đồng thời Prompt Text và Hình ảnh Base64 cho Gemini\n    message = HumanMessage(\n        content=[\n            {\"type\": \"text\", \"text\": \"Hãy mô tả chi tiết biểu đồ hoặc hình ảnh này, liệt kê toàn bộ số liệu và xu hướng chính:\"},\n            {\"type\": \"image_url\", \"image_url\": {\"url\": f\"data:image/jpeg;base64,{base64_image}\"}}\n        ]\n    )\n    return model.invoke([message]).content\n\n# Chạy tóm tắt cho toàn bộ hình ảnh\nimage_summaries = [summarize_image(img) for img in base64_images]\nprint(\"Ví dụ tóm tắt ảnh đầu tiên:\", image_summaries[0][:200])",
+          "calloutType": "info",
+          "calloutTitle": "Sử dụng gemini-1.5-flash",
+          "calloutTitleVi": "Sử dụng gemini-1.5-flash",
+          "calloutText": "Gemini 1.5/2.0 Flash có tốc độ xử lý hình ảnh cực nhanh (dưới 1 giây/ảnh) và chi phí token rẻ hơn 10 lần so với bản Pro, rất thích hợp cho công việc tiền xử lý dữ liệu hàng loạt.",
+          "calloutTextVi": "Gemini 1.5/2.0 Flash có tốc độ xử lý hình ảnh cực nhanh (dưới 1 giây/ảnh) và chi phí token rẻ hơn 10 lần so với bản Pro, rất thích hợp cho công việc tiền xử lý dữ liệu hàng loạt."
+        },
+        {
+          "heading": "3. Đồng Bộ Hóa Văn Bản Tóm Tắt và Dữ Liệu Gốc",
+          "headingVi": "3. Đồng Bộ Hóa Văn Bản Tóm Tắt và Dữ Liệu Gốc",
+          "paragraphs": [
+            "Một nguyên tắc sống còn trong Multi-Vector Retriever:",
+            "Mỗi bản tóm tắt phải được liên kết với đối tượng gốc thông qua một khóa định danh duy nhất (`doc_id` - UUID).",
+            "Nếu tài liệu có 5 bức ảnh, ta sẽ có 5 bản tóm tắt trong Vector Store với metadata `doc_id`, và 5 file ảnh gốc lưu trong Document Store cũng được đánh dấu bằng chính `doc_id` đó."
+          ],
+          "paragraphsVi": [
+            "Một nguyên tắc sống còn trong Multi-Vector Retriever:",
+            "Mỗi bản tóm tắt phải được liên kết với đối tượng gốc thông qua một khóa định danh duy nhất (`doc_id` - UUID).",
+            "Nếu tài liệu có 5 bức ảnh, ta sẽ có 5 bản tóm tắt trong Vector Store với metadata `doc_id`, và 5 file ảnh gốc lưu trong Document Store cũng được đánh dấu bằng chính `doc_id` đó."
+          ],
+          "codeTitle": "Tạo cấu trúc ánh xạ doc_id giữa Summary và Raw Image",
+          "codeLanguage": "python",
+          "codeContent": "import uuid\nfrom langchain_core.documents import Document\n\n# Tạo doc_ids ngẫu nhiên cho từng ảnh\nimage_doc_ids = [str(uuid.uuid4()) for _ in base64_images]\n\n# Tạo Documents cho Vector Store (chứa Summary)\nsummary_docs = []\nfor i, summary in enumerate(image_summaries):\n    summary_docs.append(\n        Document(\n            page_content=summary,\n            metadata={\"doc_id\": image_doc_ids[i], \"type\": \"image\", \"image_path\": image_files[i]}\n        )\n    )",
+          "calloutType": "tip",
+          "calloutTitle": "Tách biệt rõ ràng",
+          "calloutTitleVi": "Tách biệt rõ ràng",
+          "calloutText": "Bằng cách tách biệt này, Vector Store của bạn chỉ lưu text gọn nhẹ, còn các file ảnh nặng hàng trăm MB được lưu trữ an toàn trong Disk hoặc Object Storage (AWS S3 / Google Cloud Storage).",
+          "calloutTextVi": "Bằng cách tách biệt này, Vector Store của bạn chỉ lưu text gọn nhẹ, còn các file ảnh nặng hàng trăm MB được lưu trữ an toàn trong Disk hoặc Object Storage (AWS S3 / Google Cloud Storage)."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rag-bai-4-multi-vector-retriever-chroma",
+      "seriesId": "rag-gemini-series",
+      "lessonNumber": "Bài 4",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Vector Database & Multi-Vector Retriever: Cài Đặt Chroma DB và Google Embeddings",
+      "titleVi": "Vector Database & Multi-Vector Retriever: Cài Đặt Chroma DB và Google Embeddings",
+      "readingTime": "13 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Xây dựng Multi-Vector Retriever với Chroma DB và Google text-embedding-004: Khám phá thuật toán Cosine Similarity, HNSW Indexing và cơ chế trả về ảnh gốc khi tìm kiếm text.",
+      "summaryVi": "Xây dựng Multi-Vector Retriever với Chroma DB và Google text-embedding-004: Khám phá thuật toán Cosine Similarity, HNSW Indexing và cơ chế trả về ảnh gốc khi tìm kiếm text.",
+      "tags": [
+        "chromadb",
+        "multi-vector-retriever",
+        "embeddings",
+        "vector-search",
+        "vertex-ai"
+      ],
+      "sections": [
+        {
+          "heading": "1. Khái Niệm Vector Embeddings & Mô Hình text-embedding-004 Của Google",
+          "headingVi": "1. Khái Niệm Vector Embeddings & Mô Hình text-embedding-004 Của Google",
+          "paragraphs": [
+            "Mô hình nhúng (Embedding Model) biến đổi một câu văn hoặc đoạn văn bản thành một mảng số thực nhiều chiều (Vector, thường là 768 hoặc 1536 chiều).",
+            "Các câu có cùng ý nghĩa ngữ nghĩa (dù dùng từ ngữ khác nhau) sẽ nằm gần nhau trong không gian vector nhiều chiều.",
+            "Mô hình `text-embedding-004` (mới nhất của Google Vertex AI) đạt điểm benchmark hàng đầu trên bảng xếp hạng MTEB, hỗ trợ tiếng Việt rất tốt và tối ưu hóa cho tác vụ truy xuất thông tin (Retrieval Task)."
+          ],
+          "paragraphsVi": [
+            "Mô hình nhúng (Embedding Model) biến đổi một câu văn hoặc đoạn văn bản thành một mảng số thực nhiều chiều (Vector, thường là 768 hoặc 1536 chiều).",
+            "Các câu có cùng ý nghĩa ngữ nghĩa (dù dùng từ ngữ khác nhau) sẽ nằm gần nhau trong không gian vector nhiều chiều.",
+            "Mô hình `text-embedding-004` (mới nhất của Google Vertex AI) đạt điểm benchmark hàng đầu trên bảng xếp hạng MTEB, hỗ trợ tiếng Việt rất tốt và tối ưu hóa cho tác vụ truy xuất thông tin (Retrieval Task)."
+          ],
+          "codeTitle": "Khởi tạo Google Vertex AI Embeddings",
+          "codeLanguage": "python",
+          "codeContent": "from langchain_google_vertexai import VertexAIEmbeddings\n\n# Khởi tạo mô hình nhúng mới nhất\nembedding_model = VertexAIEmbeddings(\n    model_name=\"text-embedding-004\",\n    project=PROJECT_ID,\n    location=REGION\n)",
+          "calloutType": "tip",
+          "calloutTitle": "Độ tương đồng Cosine (Cosine Similarity)",
+          "calloutTitleVi": "Độ tương đồng Cosine (Cosine Similarity)",
+          "calloutText": "Chroma DB sử dụng độ tương đồng Cosine đo góc giữa 2 vector: Giá trị tiến về 1.0 nghĩa là 2 đoạn văn có ý nghĩa hoàn toàn trùng khớp.",
+          "calloutTextVi": "Chroma DB sử dụng độ tương đồng Cosine đo góc giữa 2 vector: Giá trị tiến về 1.0 nghĩa là 2 đoạn văn có ý nghĩa hoàn toàn trùng khớp."
+        },
+        {
+          "heading": "2. Cấu Hình Chroma DB và InMemoryByteStore Trong LangChain",
+          "headingVi": "2. Cấu Hình Chroma DB và InMemoryByteStore Trong LangChain",
+          "paragraphs": [
+            "MultiVectorRetriever cần 2 thành phần lưu trữ phối hợp:",
+            "1. Vectorstore (Chroma DB): Lưu trữ Vector của các bản tóm tắt (Summaries) để thực hiện tính toán khoảng cách vector siêu tốc.",
+            "2. Docstore (InMemoryByteStore hoặc Local FileStore/Redis): Lưu trữ nội dung nguyên bản (Hình ảnh Base64, bảng HTML đầy đủ, đoạn văn bản gốc).",
+            "Khi có câu hỏi: Chroma DB tìm ra top 3 `doc_id` có vector gần nhất, sau đó Retriever tự động truy vấn vào Docstore để lấy ra 3 đối tượng gốc chuyển tiếp cho LLM."
+          ],
+          "paragraphsVi": [
+            "MultiVectorRetriever cần 2 thành phần lưu trữ phối hợp:",
+            "1. Vectorstore (Chroma DB): Lưu trữ Vector của các bản tóm tắt (Summaries) để thực hiện tính toán khoảng cách vector siêu tốc.",
+            "2. Docstore (InMemoryByteStore hoặc Local FileStore/Redis): Lưu trữ nội dung nguyên bản (Hình ảnh Base64, bảng HTML đầy đủ, đoạn văn bản gốc).",
+            "Khi có câu hỏi: Chroma DB tìm ra top 3 `doc_id` có vector gần nhất, sau đó Retriever tự động truy vấn vào Docstore để lấy ra 3 đối tượng gốc chuyển tiếp cho LLM."
+          ],
+          "codeTitle": "Thiết lập MultiVectorRetriever chuẩn mực",
+          "codeLanguage": "python",
+          "codeContent": "from langchain_community.vectorstores import Chroma\nfrom langchain.storage import InMemoryByteStore\nfrom langchain.retrievers.multi_vector import MultiVectorRetriever\n\n# 1. Khởi tạo Chroma Vector Store\nvectorstore = Chroma(\n    collection_name=\"multimodal_rag_collection\",\n    embedding_function=embedding_model\n)\n\n# 2. Khởi tạo Document Store lưu dữ liệu gốc\nstore = InMemoryByteStore()\nid_key = \"doc_id\"\n\n# 3. Tạo MultiVectorRetriever kết nối cả 2\nretriever = MultiVectorRetriever(\n    vectorstore=vectorstore,\n    byte_store=store,\n    id_key=id_key\n)\n\n# 4. Nạp dữ liệu vào Retriever\n# Đẩy bản tóm tắt vào Vector Store\nretriever.vectorstore.add_documents(summary_docs)\n\n# Đẩy ảnh gốc Base64 vào Byte Store\nretriever.docstore.mset(list(zip(image_doc_ids, base64_images)))",
+          "calloutType": "info",
+          "calloutTitle": "Tính năng mset thần thánh",
+          "calloutTitleVi": "Tính năng mset thần thánh",
+          "calloutText": "Hàm `retriever.docstore.mset(...)` ánh xạ chính xác cặp key-value giữa `doc_id` và chuỗi ảnh gốc Base64.",
+          "calloutTextVi": "Hàm `retriever.docstore.mset(...)` ánh xạ chính xác cặp key-value giữa `doc_id` và chuỗi ảnh gốc Base64."
+        },
+        {
+          "heading": "3. Kiểm Thử Khả Năng Tìm Kiếm Đa Phương Thức",
+          "headingVi": "3. Kiểm Thử Khả Năng Tìm Kiếm Đa Phương Thức",
+          "paragraphs": [
+            "Hãy thử gửi một câu hỏi bằng tiếng Việt hoặc tiếng Anh: 'Biểu đồ nào thể hiện tốc độ tăng trưởng doanh thu quý 3?'.",
+            "Retriever sẽ trả về chính xác danh sách các ảnh gốc dưới dạng Base64 và đoạn văn liên quan."
+          ],
+          "paragraphsVi": [
+            "Hãy thử gửi một câu hỏi bằng tiếng Việt hoặc tiếng Anh: 'Biểu đồ nào thể hiện tốc độ tăng trưởng doanh thu quý 3?'.",
+            "Retriever sẽ trả về chính xác danh sách các ảnh gốc dưới dạng Base64 và đoạn văn liên quan."
+          ],
+          "codeTitle": "Thực hiện truy vấn thử nghiệm",
+          "codeLanguage": "python",
+          "codeContent": "# Gửi câu hỏi tìm kiếm\nquery = \"Biểu đồ nào so sánh biên lợi nhuận giữa các chi nhánh?\"\nretrieved_docs = retriever.invoke(query)\n\nprint(f\"Tìm thấy {len(retrieved_docs)} tài liệu gốc phù hợp!\")\n# retrieved_docs[0] chính là chuỗi Base64 của tấm ảnh biểu đồ cần tìm",
+          "calloutType": "tip",
+          "calloutTitle": "Hiển thị ảnh trên Jupyter Notebook / Colab",
+          "calloutTitleVi": "Hiển thị ảnh trên Jupyter Notebook / Colab",
+          "calloutText": "Bạn có thể dùng `from IPython.display import Image, display; display(Image(base64.b64decode(retrieved_docs[0])))` để ngắm trực tiếp tấm ảnh biểu đồ vừa tìm được ngay trong notebook.",
+          "calloutTextVi": "Bạn có thể dùng `from IPython.display import Image, display; display(Image(base64.b64decode(retrieved_docs[0])))` để ngắm trực tiếp tấm ảnh biểu đồ vừa tìm được ngay trong notebook."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rag-bai-5-hybrid-search-reranking",
+      "seriesId": "rag-gemini-series",
+      "lessonNumber": "Bài 5",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Truy Xuất Kết Hợp (Hybrid Search) & Re-Ranking: Nâng Tầm Độ Chính Xác Lên 95%",
+      "titleVi": "Truy Xuất Kết Hợp (Hybrid Search) & Re-Ranking: Nâng Tầm Độ Chính Xác Lên 95%",
+      "readingTime": "13 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Khắc phục điểm mù của Vector Search bằng Hybrid Search (kết hợp Dense Vector + Sparse BM25 Keyword) và kỹ thuật Re-Ranking với Cohere / Cross-Encoder loại bỏ tài liệu rác.",
+      "summaryVi": "Khắc phục điểm mù của Vector Search bằng Hybrid Search (kết hợp Dense Vector + Sparse BM25 Keyword) và kỹ thuật Re-Ranking với Cohere / Cross-Encoder loại bỏ tài liệu rác.",
+      "tags": [
+        "hybrid-search",
+        "bm25",
+        "reranking",
+        "cohere",
+        "rrf"
+      ],
+      "sections": [
+        {
+          "heading": "1. Điểm Mù Chí Mạng Của Tìm Kiếm Thuần Vector (Dense Only)",
+          "headingVi": "1. Điểm Mù Chí Mạng Của Tìm Kiếm Thuần Vector (Dense Only)",
+          "paragraphs": [
+            "Vector Search rất giỏi hiểu nghĩa tương đương (ví dụ: 'ô tô' gần nghĩa với 'xe hơi').",
+            "Nhưng nó rất tệ khi gặp các từ khóa chính xác tuyệt đối như:",
+            "- Mã lỗi kỹ thuật: `ERR_0x80040154`.",
+            "- Mã sản phẩm / SKU: `IPHONE-16-PRO-MAX-256GB`.",
+            "- Tên riêng ít phổ biến hoặc số hiệu điều khoản hợp đồng: `Điều 14.2 khoản b`.",
+            "Với các từ khóa này, thuật toán tìm kiếm từ khóa truyền thống **BM25 (Best Matching 25)** lại thể hiện sự vượt trội tuyệt đối.",
+            "Giải pháp chuyên nghiệp: Kết hợp cả hai phương pháp thành **Hybrid Search**."
+          ],
+          "paragraphsVi": [
+            "Vector Search rất giỏi hiểu nghĩa tương đương (ví dụ: 'ô tô' gần nghĩa với 'xe hơi').",
+            "Nhưng nó rất tệ khi gặp các từ khóa chính xác tuyệt đối như:",
+            "- Mã lỗi kỹ thuật: `ERR_0x80040154`.",
+            "- Mã sản phẩm / SKU: `IPHONE-16-PRO-MAX-256GB`.",
+            "- Tên riêng ít phổ biến hoặc số hiệu điều khoản hợp đồng: `Điều 14.2 khoản b`.",
+            "Với các từ khóa này, thuật toán tìm kiếm từ khóa truyền thống **BM25 (Best Matching 25)** lại thể hiện sự vượt trội tuyệt đối.",
+            "Giải pháp chuyên nghiệp: Kết hợp cả hai phương pháp thành **Hybrid Search**."
+          ],
+          "codeTitle": "So sánh Dense Vector vs Sparse BM25",
+          "codeLanguage": "text",
+          "codeContent": "┌──────────────────────────────┬──────────────────────────────┐\n│ Dense Search (Vector)        │ Sparse Search (BM25 Keyword) │\n├──────────────────────────────┼──────────────────────────────┤\n│ Hiểu ngữ nghĩa trừu tượng    │ Bắt chính xác từng từ khóa   │\n│ Bỏ sót từ viết tắt, mã lỗi   │ Cực mạnh với mã SKU, tên riêng│\n│ Tốn GPU tính toán Embeddings │ Chạy trên CPU cực nhẹ & nhanh│\n└──────────────────────────────┴──────────────────────────────┘\n         ▼                              ▼\n   HYBRID SEARCH = Kết hợp cả 2 qua Reciprocal Rank Fusion (RRF)",
+          "calloutType": "tip",
+          "calloutTitle": "Công thức RRF (Reciprocal Rank Fusion)",
+          "calloutTitleVi": "Công thức RRF (Reciprocal Rank Fusion)",
+          "calloutText": "RRF tính điểm cho từng tài liệu: `Score = 1 / (60 + Rank_Vector) + 1 / (60 + Rank_BM25)`. Tài liệu nào xuất hiện ở thứ hạng cao ở cả 2 bảng xếp hạng sẽ được đẩy lên vị trí số 1.",
+          "calloutTextVi": "RRF tính điểm cho từng tài liệu: `Score = 1 / (60 + Rank_Vector) + 1 / (60 + Rank_BM25)`. Tài liệu nào xuất hiện ở thứ hạng cao ở cả 2 bảng xếp hạng sẽ được đẩy lên vị trí số 1."
+        },
+        {
+          "heading": "2. Cấu Hình Hybrid Search Với LangChain EnsembleRetriever",
+          "headingVi": "2. Cấu Hình Hybrid Search Với LangChain EnsembleRetriever",
+          "paragraphs": [
+            "LangChain cung cấp sẵn `EnsembleRetriever` giúp bạn ghép một Vector Retriever và một BM25 Retriever lại với nhau, phân bổ trọng số (ví dụ: 60% Vector, 40% BM25)."
+          ],
+          "paragraphsVi": [
+            "LangChain cung cấp sẵn `EnsembleRetriever` giúp bạn ghép một Vector Retriever và một BM25 Retriever lại với nhau, phân bổ trọng số (ví dụ: 60% Vector, 40% BM25)."
+          ],
+          "codeTitle": "Khởi tạo EnsembleRetriever trong Python",
+          "codeLanguage": "python",
+          "codeContent": "from langchain.retrievers import EnsembleRetriever\nfrom langchain_community.retrievers import BM25Retriever\n\n# 1. Khởi tạo BM25 Retriever trên danh sách tài liệu văn bản\nbm25_retriever = BM25Retriever.from_documents(summary_docs)\nbm25_retriever.k = 4\n\n# 2. Khởi tạo Vector Retriever\nvector_retriever = vectorstore.as_retriever(search_kwargs={\"k\": 4})\n\n# 3. Ghép nối Hybrid với trọng số 50 - 50\nhybrid_retriever = EnsembleRetriever(\n    retrievers=[bm25_retriever, vector_retriever],\n    weights=[0.5, 0.5]\n)",
+          "calloutType": "info",
+          "calloutTitle": "Độ bao phủ toàn diện",
+          "calloutTitleVi": "Độ bao phủ toàn diện",
+          "calloutText": "Nhờ có BM25 hỗ trợ, người dùng gõ câu hỏi có chứa số model hay từ viết tắt chuyên ngành đều sẽ được tìm thấy chính xác.",
+          "calloutTextVi": "Nhờ có BM25 hỗ trợ, người dùng gõ câu hỏi có chứa số model hay từ viết tắt chuyên ngành đều sẽ được tìm thấy chính xác."
+        },
+        {
+          "heading": "3. Kỹ Thuật Re-Ranking Với Cross-Encoder / Cohere",
+          "headingVi": "3. Kỹ Thuật Re-Ranking Với Cross-Encoder / Cohere",
+          "paragraphs": [
+            "Sau bước Hybrid Search, bạn lấy ra được Top 20 tài liệu ứng viên. Nhưng nếu nạp cả 20 tài liệu này vào LLM:",
+            "- Tốn chi phí token và làm chậm tốc độ trả lời.",
+            "- Hiện tượng 'Lost in the Middle': LLM thường chỉ chú ý đến đầu và cuối của prompt, dễ bỏ qua tài liệu quan trọng nằm ở giữa.",
+            "Re-Ranker (Mô hình Cross-Encoder chuyên chấm điểm) sẽ đọc đồng thời [Câu hỏi + Từng đoạn văn] và xếp hạng lại mức độ liên quan thực sự, lọc lấy ra đúng Top 3 tài liệu chất lượng nhất."
+          ],
+          "paragraphsVi": [
+            "Sau bước Hybrid Search, bạn lấy ra được Top 20 tài liệu ứng viên. Nhưng nếu nạp cả 20 tài liệu này vào LLM:",
+            "- Tốn chi phí token và làm chậm tốc độ trả lời.",
+            "- Hiện tượng 'Lost in the Middle': LLM thường chỉ chú ý đến đầu và cuối của prompt, dễ bỏ qua tài liệu quan trọng nằm ở giữa.",
+            "Re-Ranker (Mô hình Cross-Encoder chuyên chấm điểm) sẽ đọc đồng thời [Câu hỏi + Từng đoạn văn] và xếp hạng lại mức độ liên quan thực sự, lọc lấy ra đúng Top 3 tài liệu chất lượng nhất."
+          ],
+          "codeTitle": "Tích hợp Cohere Rerank trong LangChain pipeline",
+          "codeLanguage": "python",
+          "codeContent": "from langchain.retrievers import ContextualCompressionRetriever\nfrom langchain_cohere import CohereRerank\n\n# Khởi tạo mô hình Re-ranker\ncompressor = CohereRerank(model=\"rerank-multilingual-v3.0\", top_n=3)\n\n# Bọc quanh Hybrid Retriever\nrerank_retriever = ContextualCompressionRetriever(\n    base_compressor=compressor,\n    base_retriever=hybrid_retriever\n)\n\n# Kết quả trả về luôn là 3 tài liệu liên quan mật thiết nhất\nfinal_docs = rerank_retriever.invoke(\"Chi phí marketing năm 2026 tăng bao nhiêu phần trăm?\")",
+          "calloutType": "tip",
+          "calloutTitle": "Cải thiện độ chính xác",
+          "calloutTitleVi": "Cải thiện độ chính xác",
+          "calloutText": "Các bài benchmark thực tế cho thấy: Việc bổ sung thêm một bước Re-ranking giúp tăng độ chính xác của câu trả lời từ 75% lên tới 92-95%.",
+          "calloutTextVi": "Các bài benchmark thực tế cho thấy: Việc bổ sung thêm một bước Re-ranking giúp tăng độ chính xác của câu trả lời từ 75% lên tới 92-95%."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rag-bai-6-grounded-generation-citations",
+      "seriesId": "rag-gemini-series",
+      "lessonNumber": "Bài 6",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Grounded Generation: LLM Trả Lời Kèm Trích Dẫn Nguồn (Citations) & Ứng Dụng Hoàn Chỉnh",
+      "titleVi": "Grounded Generation: LLM Trả Lời Kèm Trích Dẫn Nguồn (Citations) & Ứng Dụng Hoàn Chỉnh",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Hoàn thiện chuỗi Multimodal RAG Chain hoàn chỉnh: System Prompt chống ảo giác, kỹ thuật Grounding gắn số trang và hiển thị ảnh biểu đồ gốc làm bằng chứng minh họa.",
+      "summaryVi": "Hoàn thiện chuỗi Multimodal RAG Chain hoàn chỉnh: System Prompt chống ảo giác, kỹ thuật Grounding gắn số trang và hiển thị ảnh biểu đồ gốc làm bằng chứng minh họa.",
+      "tags": [
+        "grounded-generation",
+        "citations",
+        "anti-hallucination",
+        "full-pipeline",
+        "streamlit"
+      ],
+      "sections": [
+        {
+          "heading": "1. Xây Dựng Multimodal RAG Chain Bằng LCEL (LangChain Expression Language)",
+          "headingVi": "1. Xây Dựng Multimodal RAG Chain Bằng LCEL (LangChain Expression Language)",
+          "paragraphs": [
+            "Bước cuối cùng của hệ thống RAG là đóng gói toàn bộ luồng xử lý thành một Chain hoàn chỉnh:",
+            "1. Nhận câu hỏi từ người dùng.",
+            "2. Retriever tìm kiếm các đoạn văn và hình ảnh liên quan.",
+            "3. Đóng gói các đoạn văn và hình ảnh Base64 vào cấu trúc `HumanMessage` đa phương thức.",
+            "4. Truyền vào mô hình Gemini Pro để tổng hợp câu trả lời theo đúng sự thật có trong tài liệu."
+          ],
+          "paragraphsVi": [
+            "Bước cuối cùng của hệ thống RAG là đóng gói toàn bộ luồng xử lý thành một Chain hoàn chỉnh:",
+            "1. Nhận câu hỏi từ người dùng.",
+            "2. Retriever tìm kiếm các đoạn văn và hình ảnh liên quan.",
+            "3. Đóng gói các đoạn văn và hình ảnh Base64 vào cấu trúc `HumanMessage` đa phương thức.",
+            "4. Truyền vào mô hình Gemini Pro để tổng hợp câu trả lời theo đúng sự thật có trong tài liệu."
+          ],
+          "codeTitle": "Code Python hoàn chỉnh cho Multimodal RAG Chain",
+          "codeLanguage": "python",
+          "codeContent": "from langchain_core.runnables import RunnablePassthrough, RunnableLambda\nfrom langchain_google_vertexai import ChatVertexAI\nfrom langchain_core.messages import HumanMessage\n\nllm = ChatVertexAI(model_name=\"gemini-1.5-pro\", temperature=0.0)\n\ndef build_multimodal_prompt(input_dict):\n    question = input_dict[\"question\"]\n    context_elements = input_dict[\"context\"]\n    \n    prompt_content = [\n        {\"type\": \"text\", \"text\": f\"\"\"Bạn là trợ lý phân tích tài liệu chuyên nghiệp.\nDựa DUY NHẤT vào các tài liệu văn bản và hình ảnh đính kèm sau đây để trả lời câu hỏi.\nNếu tài liệu không có thông tin, hãy trả lời trung thực: 'Tài liệu không đề cập đến thông tin này'. Tuyệt đối không tự suy diễn.\n\nCâu hỏi: {question}\n\nNội dung tài liệu:\"\"\"}\n    ]\n    \n    # Đính kèm văn bản và hình ảnh vào prompt\n    for elem in context_elements:\n        if isinstance(elem, str) and len(elem) > 500: # Chuỗi Base64 ảnh\n            prompt_content.append({\"type\": \"image_url\", \"image_url\": {\"url\": f\"data:image/jpeg;base64,{elem}\"}})\n        elif hasattr(elem, 'page_content'):\n            prompt_content.append({\"type\": \"text\", \"text\": elem.page_content})\n            \n    return [HumanMessage(content=prompt_content)]\n\n# Ghép nối LCEL Chain\nrag_chain = (\n    {\"context\": retriever, \"question\": RunnablePassthrough()}\n    | RunnableLambda(build_multimodal_prompt)\n    | llm\n    | StrOutputParser()\n)\n\n# Chạy thử nghiệm!\nresponse = rag_chain.invoke(\"Tỷ suất lợi nhuận ròng năm 2026 đạt bao nhiêu và xu hướng như thế nào?\")\nprint(response)",
+          "calloutType": "tip",
+          "calloutTitle": "Temperature = 0.0",
+          "calloutTitleVi": "Temperature = 0.0",
+          "calloutText": "Luôn đặt `temperature = 0.0` để ép mô hình suy luận theo hướng xác định (Deterministic), bám sát 100% dữ liệu gốc và triệt tiêu tính ngẫu nhiên.",
+          "calloutTextVi": "Luôn đặt `temperature = 0.0` để ép mô hình suy luận theo hướng xác định (Deterministic), bám sát 100% dữ liệu gốc và triệt tiêu tính ngẫu nhiên."
+        },
+        {
+          "heading": "2. Cơ Chế Trích Dẫn Nguồn (Source Citations & Grounding)",
+          "headingVi": "2. Cơ Chế Trích Dẫn Nguồn (Source Citations & Grounding)",
+          "paragraphs": [
+            "Người dùng trong doanh nghiệp không bao giờ tin tưởng một câu trả lời AI nếu không có bằng chứng.",
+            "Hệ thống của chúng ta trả về một đối tượng phản hồi gồm 2 phần:",
+            "1. Nội dung câu trả lời được format Markdown đẹp mắt, có trỏ số trang `[Trang 15]`.",
+            "2. Danh sách các hình ảnh biểu đồ gốc trích xuất từ đúng số trang đó để hiển thị trực tiếp bên cạnh câu trả lời cho người dùng đối soát bằng mắt."
+          ],
+          "paragraphsVi": [
+            "Người dùng trong doanh nghiệp không bao giờ tin tưởng một câu trả lời AI nếu không có bằng chứng.",
+            "Hệ thống của chúng ta trả về một đối tượng phản hồi gồm 2 phần:",
+            "1. Nội dung câu trả lời được format Markdown đẹp mắt, có trỏ số trang `[Trang 15]`.",
+            "2. Danh sách các hình ảnh biểu đồ gốc trích xuất từ đúng số trang đó để hiển thị trực tiếp bên cạnh câu trả lời cho người dùng đối soát bằng mắt."
+          ],
+          "codeTitle": "Định dạng JSON phản hồi kèm Citation cho Frontend",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"answer\": \"Doanh thu dịch vụ Cloud trong năm 2026 đạt 32.5 tỷ USD, tăng trưởng 28% so với năm 2025. Chi tiết doanh thu theo từng quý được thể hiện rõ ràng trong biểu đồ phân bổ [Nguồn: Báo Cáo Thường Niên, Trang 18].\",\n  \"citations\": [\n    {\n      \"source\": \"annual_report_2026.pdf\",\n      \"page\": 18,\n      \"type\": \"chart\",\n      \"image_url\": \"/static/extracted_images/figure_page_18_1.png\"\n    }\n  ],\n  \"confidence_score\": 0.98\n}",
+          "calloutType": "info",
+          "calloutTitle": "Niềm tin của người dùng",
+          "calloutTitleVi": "Niềm tin của người dùng",
+          "calloutText": "Khi người dùng thấy câu trả lời của AI khớp 100% với biểu đồ xuất hiện ngay bên cạnh, mức độ tin tưởng vào giải pháp AI của doanh nghiệp đạt mức tối đa.",
+          "calloutTextVi": "Khi người dùng thấy câu trả lời của AI khớp 100% với biểu đồ xuất hiện ngay bên cạnh, mức độ tin tưởng vào giải pháp AI của doanh nghiệp đạt mức tối đa."
+        },
+        {
+          "heading": "3. Triển Khai Giao Diện Hỏi Đáp Với Streamlit / Blazor",
+          "headingVi": "3. Triển Khai Giao Diện Hỏi Đáp Với Streamlit / Blazor",
+          "paragraphs": [
+            "Chỉ với 30 dòng code Python Streamlit (hoặc Blazor WebAssembly C#), bạn đã có thể đưa hệ thống Multimodal RAG này vào vận hành thực tế:",
+            "- Bên trái: Khu vực tải lên file PDF báo cáo tài chính mới.",
+            "- Ở giữa: Khung chat hỏi đáp tương tác với Gemini.",
+            "- Bên phải: Khung hiển thị các hình ảnh biểu đồ chứng cứ được hệ thống tự động bốc tách ra."
+          ],
+          "paragraphsVi": [
+            "Chỉ với 30 dòng code Python Streamlit (hoặc Blazor WebAssembly C#), bạn đã có thể đưa hệ thống Multimodal RAG này vào vận hành thực tế:",
+            "- Bên trái: Khu vực tải lên file PDF báo cáo tài chính mới.",
+            "- Ở giữa: Khung chat hỏi đáp tương tác với Gemini.",
+            "- Bên phải: Khung hiển thị các hình ảnh biểu đồ chứng cứ được hệ thống tự động bốc tách ra."
+          ],
+          "codeTitle": "Giao diện Streamlit đơn giản cho Multimodal RAG",
+          "codeLanguage": "python",
+          "codeContent": "import streamlit as st\nimport base64\n\nst.set_page_config(layout=\"wide\", page_title=\"Multimodal RAG with Gemini\")\nst.title(\" Trợ Lý Hỏi Đáp Báo Cáo Tài Chính Đa Phương Thức\")\n\nuser_query = st.chat_input(\"Nhập câu hỏi về báo cáo tài chính của bạn tại đây...\")\n\nif user_query:\n    with st.spinner(\"Đang truy xuất dữ liệu và biểu đồ...\"):\n        # 1. Gọi RAG chain\n        result = rag_chain.invoke(user_query)\n        docs = retriever.invoke(user_query)\n        \n        col1, col2 = st.columns([3, 2])\n        with col1:\n            st.markdown(\"### 🤖 Câu Trả Lời:\")\n            st.write(result)\n            \n        with col2:\n            st.markdown(\"### 📊 Bằng Chứng Minh Họa:\")\n            for doc in docs:\n                if isinstance(doc, str) and len(doc) > 500: # Ảnh Base64\n                    st.image(base64.b64decode(doc), caption=\"Hình ảnh/Biểu đồ gốc từ tài liệu\", use_column_width=True)",
+          "calloutType": "tip",
+          "calloutTitle": "Sẵn sàng cho Production",
+          "calloutTitleVi": "Sẵn sàng cho Production",
+          "calloutText": "Chúc mừng bạn đã hoàn thành trọn vẹn lộ trình xây dựng hệ thống Multimodal RAG chuẩn Enterprise từ A-Z theo đúng công nghệ tiên tiến nhất của Google Cloud và Gemini!",
+          "calloutTextVi": "Chúc mừng bạn đã hoàn thành trọn vẹn lộ trình xây dựng hệ thống Multimodal RAG chuẩn Enterprise từ A-Z theo đúng công nghệ tiên tiến nhất của Google Cloud và Gemini!"
+        }
+      ],
+      "content": ""
+    }
+  ]
+}
