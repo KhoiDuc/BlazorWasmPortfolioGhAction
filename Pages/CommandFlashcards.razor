@@ -1,0 +1,217 @@
+@page "/learning/flashcards"
+@page "/{lang:regex(^(en|vn)$)}/learning/flashcards"
+@page "/learning/flashcards/{DeckId}"
+@page "/{lang:regex(^(en|vn)$)}/learning/flashcards/{DeckId}"
+@inherits CultureAwareComponent
+@using System.Text.Json
+
+<div class="dev-master-app">
+    <div class="dev-wrapper">
+        <LearningSubNav ActiveSection="flashcards" />
+
+        <header class="dev-top-hero">
+            <div class="dev-ambient-glow" aria-hidden="true"></div>
+            <div class="dev-brand-row">
+                <span class="dev-brand-symbol"><i class="bi bi-soundwave"></i></span>
+                <div class="dev-brand-text">
+                    <h1>@(CultureService.IsEnglish ? "Listen & Memorize Commands" : "Nghe Để Học Thuộc Lệnh")</h1>
+                    <p>@(CultureService.IsEnglish ? "Audio flashcards for Docker, Git, Kubernetes, Rust, SSH & microservice patterns" : "Flashcard âm thanh cho Docker, Git, Kubernetes, Rust, SSH & pattern microservice")</p>
+                </div>
+            </div>
+            <div class="dev-hero-stats">
+                <span class="dev-hero-stat"><b>@(_data?.Decks.Count ?? 0)</b> @(CultureService.IsEnglish ? "Decks" : "Bộ thẻ")</span>
+                <span class="dev-hero-stat"><b>@TotalCards</b> @(CultureService.IsEnglish ? "Cards" : "Thẻ")</span>
+                <span class="dev-hero-stat"><b>@_mastered.Count</b> @(CultureService.IsEnglish ? "Mastered" : "Đã thuộc")</span>
+            </div>
+        </header>
+
+        @if (_isLoading)
+        {
+            <div style="text-align:center;padding:3rem;">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p>@(CultureService.IsEnglish ? "Loading flashcard decks..." : "Đang tải bộ thẻ...")</p>
+            </div>
+        }
+        else if (_data == null || !_data.Decks.Any())
+        {
+            <div class="dev-empty-feed">
+                <i class="bi bi-folder-x"></i>
+                <h5>@(CultureService.IsEnglish ? "No flashcard data found" : "Không tìm thấy dữ liệu flashcard")</h5>
+            </div>
+        }
+        else
+        {
+            <!-- Deck Selector -->
+            <div class="fc-toolbar">
+                <div class="fc-filter-group">
+                    <select @bind="_selectedDeckId" @bind:after="ResetDeck" class="fc-select" aria-label="@(CultureService.IsEnglish ? "Select deck" : "Chọn bộ thẻ")">
+                        <option value="all">@(CultureService.IsEnglish ? $"All decks ({TotalCards} cards)" : $"Tất cả bộ thẻ ({TotalCards} thẻ)")</option>
+                        @foreach (var d in _data.Decks)
+                        {
+                            <option value="@d.Id">@(CultureService.IsEnglish ? d.Title : d.TitleVi) (@d.Cards.Count)</option>
+                        }
+                    </select>
+
+                    <div class="fc-direction-toggle">
+                        <button type="button" class="fc-dir-btn @(_direction == "cmd-to-expl" ? "active" : "")" @onclick='() => SetDirection("cmd-to-expl")'>
+                            @(CultureService.IsEnglish ? "Command → Explain" : "Lệnh → Giải thích")
+                        </button>
+                        <button type="button" class="fc-dir-btn @(_direction == "expl-to-cmd" ? "active" : "")" @onclick='() => SetDirection("expl-to-cmd")'>
+                            @(CultureService.IsEnglish ? "Explain → Command" : "Giải thích → Lệnh")
+                        </button>
+                    </div>
+                </div>
+
+                <div class="fc-actions-top">
+                    <button type="button" class="fc-tool-btn" @onclick="ShuffleDeck" title="@(CultureService.IsEnglish ? "Shuffle" : "Trộn thẻ")">
+                        <i class="bi bi-shuffle"></i> @(CultureService.IsEnglish ? "Shuffle" : "Trộn")
+                    </button>
+                    <button type="button" class="fc-tool-btn" @onclick="StartPlaylist" disabled="@(!_deck.Any())" title="@(CultureService.IsEnglish ? "Auto-play audio" : "Tự động phát âm thanh")">
+                        <i class="bi bi-play-circle-fill"></i> @(CultureService.IsEnglish ? "Listen All" : "Nghe Tất Cả")
+                    </button>
+                </div>
+            </div>
+
+            <!-- Playlist Control Bar -->
+            @if (_isPlaylistMode)
+            {
+                <div class="cf-playlist-bar">
+                    <span class="cf-pl-status">
+                        <i class="bi @(_isPlaying ? "bi-volume-up-fill" : "bi-pause-fill")"></i>
+                        @(CultureService.IsEnglish ? $"Playing {_playlistIndex + 1} / {_deck.Count}" : $"Đang phát {_playlistIndex + 1} / {_deck.Count}")
+                    </span>
+                    <div class="cf-pl-controls">
+                        <button type="button" class="cf-pl-btn" @onclick="PlaylistPrev" disabled="@(_playlistIndex == 0)"><i class="bi bi-skip-start-fill"></i></button>
+                        @if (_isPlaying)
+                        {
+                            <button type="button" class="cf-pl-btn" @onclick="PausePlaylist"><i class="bi bi-pause-fill"></i></button>
+                        }
+                        else
+                        {
+                            <button type="button" class="cf-pl-btn" @onclick="ResumePlaylist"><i class="bi bi-play-fill"></i></button>
+                        }
+                        <button type="button" class="cf-pl-btn" @onclick="StopPlaylist"><i class="bi bi-stop-fill"></i></button>
+                        <button type="button" class="cf-pl-btn" @onclick="PlaylistNext" disabled="@(_playlistIndex >= _deck.Count - 1)"><i class="bi bi-skip-end-fill"></i></button>
+                    </div>
+                    <div class="cf-pl-rate">
+                        <label>@(CultureService.IsEnglish ? "Speed" : "Tốc độ")</label>
+                        <select @bind="_rate" class="fc-select sm">
+                            <option value="0.7f">0.7×</option>
+                            <option value="0.8f">0.8×</option>
+                            <option value="0.9f">0.9×</option>
+                            <option value="1.0f">1.0×</option>
+                            <option value="1.2f">1.2×</option>
+                        </select>
+                    </div>
+                </div>
+            }
+
+            <!-- Progress -->
+            <div class="fc-progress-wrapper">
+                <div class="fc-progress-meta">
+                    <span>@(CultureService.IsEnglish ? $"Card" : "Thẻ") <b>@(_deck.Any() ? _currentIndex + 1 : 0)</b> / @_deck.Count</span>
+                    <span>@(CultureService.IsEnglish ? "Mastered" : "Đã thuộc") <b>@_deck.Count(c => _mastered.Contains(c.Id))</b></span>
+                </div>
+                <div class="fc-progress-track">
+                    <div class="fc-progress-fill" style="width:@ProgressPercentage%"></div>
+                </div>
+            </div>
+
+            <!-- 3D Card -->
+            @if (_deck.Any() && _currentCard != null)
+            {
+                <div class="fc-card-scene" @onclick="FlipCard">
+                    <div class="fc-card-3d @(_isFlipped ? "is-flipped" : "")">
+                        <!-- Front: Command -->
+                        <div class="fc-card-face fc-card-front">
+                            <div class="fc-face-header">
+                                <span class="fc-tag-badge">@_currentCard.Category</span>
+                            </div>
+                            <div class="fc-face-center">
+                                @if (_direction == "cmd-to-expl")
+                                {
+                                    <div class="cf-command-block">
+                                        <i class="bi bi-terminal-fill cf-cmd-icon"></i>
+                                        <code class="cf-command-text">@_currentCard.Command</code>
+                                    </div>
+                                    <p class="fc-subhint">@(CultureService.IsEnglish ? "What does this command do?" : "Lệnh này làm gì?")</p>
+                                }
+                                else
+                                {
+                                    <h2 class="fc-headword vi">@(CultureService.IsEnglish ? _currentCard.Explanation : _currentCard.ExplanationVi)</h2>
+                                    <p class="fc-subhint">@(CultureService.IsEnglish ? "Which command is this?" : "Đây là lệnh gì?")</p>
+                                }
+                            </div>
+                            <div class="fc-face-footer">
+                                <span class="fc-flip-indicator"><i class="bi bi-arrow-repeat"></i> @(CultureService.IsEnglish ? "Click to flip" : "Bấm để lật")</span>
+                                <button type="button" class="fc-audio-btn" @onclick:stopPropagation="true" @onclick="SpeakCommand" title="@(CultureService.IsEnglish ? "Hear command" : "Nghe lệnh")">
+                                    <i class="bi bi-volume-up-fill"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- Back: Explanation -->
+                        <div class="fc-card-face fc-card-back">
+                            <div class="fc-face-header">
+                                <span class="fc-tag-badge success">@(CultureService.IsEnglish ? "Answer" : "Đáp án")</span>
+                                <button type="button" class="fc-audio-btn sm" @onclick:stopPropagation="true" @onclick="SpeakExplanation" title="@(CultureService.IsEnglish ? "Hear explanation" : "Nghe giải thích")">
+                                    <i class="bi bi-volume-up-fill"></i> @(CultureService.IsEnglish ? "Listen" : "Nghe")
+                                </button>
+                            </div>
+                            <div class="fc-face-center">
+                                @if (_direction == "cmd-to-expl")
+                                {
+                                    <h3 class="fc-back-meaning">@(CultureService.IsEnglish ? _currentCard.Explanation : _currentCard.ExplanationVi)</h3>
+                                }
+                                else
+                                {
+                                    <div class="cf-command-block">
+                                        <i class="bi bi-terminal-fill cf-cmd-icon"></i>
+                                        <code class="cf-command-text">@_currentCard.Command</code>
+                                    </div>
+                                }
+                            </div>
+                            <div class="fc-face-footer">
+                                <span class="fc-flip-indicator"><i class="bi bi-arrow-repeat"></i> @(CultureService.IsEnglish ? "Click to flip back" : "Bấm để lật lại")</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="fc-empty-state">
+                    <i class="bi bi-folder-x"></i>
+                    <h3>@(CultureService.IsEnglish ? "No cards in this deck" : "Không có thẻ nào trong bộ này")</h3>
+                </div>
+            }
+
+            <!-- Controls -->
+            <div class="fc-control-bar">
+                <button type="button" class="fc-nav-btn" @onclick="() => MoveCard(-1)" disabled="@(!_deck.Any())">
+                    <i class="bi bi-arrow-left"></i> @(CultureService.IsEnglish ? "Prev" : "Trước")
+                </button>
+                <button type="button" class="fc-action-btn fc-flip-trigger" @onclick="FlipCard" disabled="@(!_deck.Any())">
+                    <i class="bi bi-arrow-repeat"></i> @(CultureService.IsEnglish ? "Flip" : "Lật")
+                </button>
+                <button type="button" class="fc-action-btn fc-master-btn @(_mastered.Contains(_currentCard?.Id ?? "") ? "is-learned" : "")"
+                        @onclick="ToggleMastered" disabled="@(!_deck.Any())">
+                    <i class="bi @(_mastered.Contains(_currentCard?.Id ?? "") ? "bi-check-circle-fill" : "bi-check-circle")"></i>
+                    <span>@(_mastered.Contains(_currentCard?.Id ?? "") ? (CultureService.IsEnglish ? "Mastered" : "Đã thuộc") : (CultureService.IsEnglish ? "Mark Mastered" : "Đánh dấu"))</span>
+                </button>
+                <button type="button" class="fc-nav-btn" @onclick="() => MoveCard(1)" disabled="@(!_deck.Any())">
+                    @(CultureService.IsEnglish ? "Next" : "Tiếp") <i class="bi bi-arrow-right"></i>
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? DeckId { get; set; }
+
+    private void SetDirection(string dir)
+    {
+        _direction = dir;
+        _isFlipped = false;
+    }
+}
