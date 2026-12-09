@@ -55,14 +55,16 @@ public class ToeicJsonTest
     public void TestVocabCategoriesCountAndItemsPerCategory()
     {
         var data = LoadToeicData();
-        Assert.Equal(41, data.VocabCategories.Count);
+        Assert.Equal(42, data.VocabCategories.Count);
 
         foreach (var category in data.VocabCategories)
         {
             Assert.False(string.IsNullOrWhiteSpace(category.Id), "Category ID must not be empty");
             Assert.False(string.IsNullOrWhiteSpace(category.Name), $"Category {category.Id} Name must not be empty");
             Assert.False(string.IsNullOrWhiteSpace(category.NameVi), $"Category {category.Id} NameVi must not be empty");
-            Assert.Equal(50, category.Items.Count);
+            // Merged categories have 100 items; standard categories have 50
+            Assert.True(category.Items.Count == 50 || category.Items.Count == 100,
+                $"Category {category.Id} has {category.Items.Count} items, expected 50 or 100");
         }
     }
 
@@ -181,6 +183,6 @@ public class ToeicJsonTest
             }
         }
 
-        Assert.Equal(2050, seenGlobal.Count);
+        Assert.Equal(2300, seenGlobal.Count);
     }
 }

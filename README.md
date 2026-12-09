@@ -48,9 +48,9 @@ Dự án được xây dựng theo mô hình **Client-side Single Page Applicati
 Phân hệ ôn thi TOEIC toàn diện được thiết kế chuẩn hóa theo cấu trúc của ETS và IIG Việt Nam:
 - **Cấu trúc 7 Part & Phân bổ 120 phút**: Phân tích chi tiết format đề thi, phân bổ thời gian từng giây cho 200 câu hỏi nhằm tránh thiếu giờ ở Part 7, cẩm nang phòng thi IIG (DOs & DON'Ts) và nhận diện 4 ngữ điệu phát âm (Mỹ, Anh, Úc, Canada).
 - **Interactive Score Calculator (10–990)**: Bộ chuyển đổi điểm thô Listening & Reading sang điểm chuẩn ETS theo thuật toán đường cong phân vị thực tế, tự động quy đổi sang khung năng lực Châu Âu **CEFR (A1–C1)** và đưa ra nhận xét định hướng cá nhân hóa.
-- **Kho Từ Vựng 2.050 Từ & Word Family Đầy Đủ**:
-  - 41 chủ đề cốt lõi (50 từ/chủ đề) với đầy đủ 4 vị trí họ từ (`v`, `n`, `adj`, `adv`), phiên âm IPA, audio phát âm và collocations.
-  - **Instant Search**: Thanh tra cứu siêu tốc toàn cục trên cả 2.050 từ theo tiếng Anh, tiếng Việt, cụm từ hoặc loại từ.
+- **Kho Từ Vựng 2.300 Từ & Word Family Đầy Đủ**:
+  - 42 chủ đề cốt lõi (50–100 từ/chủ đề) với đầy đủ 4 vị trí họ từ (`v`, `n`, `adj`, `adv`), phiên âm IPA, audio phát âm và collocations.
+  - **Instant Search**: Thanh tra cứu siêu tốc toàn cục trên cả 2.300 từ theo tiếng Anh, tiếng Việt, cụm từ hoặc loại từ.
   - **Thẻ nhớ Flashcard 3D**: Lật thẻ 3D trực quan, hỗ trợ phím tắt bàn phím (<kbd>Space</kbd>, <kbd>←</kbd>, <kbd>→</kbd>, <kbd>M</kbd>), lọc riêng từ chưa thuộc / đã thuộc.
   - **Game Nối Từ (Match Pairs)**: Mini-game tính điểm phản xạ từ vựng.
   - **AI Daily Vocab**: Tích hợp Google Gemini AI tạo 10 từ vựng mỗi ngày kèm chuỗi Streak học tập.
@@ -139,7 +139,7 @@ Dự án duy trì bộ kiểm thử tự động nghiêm ngặt trong thư mục
 dotnet test tests/BlazorWasmPortfolioGhAction.Tests/BlazorWasmPortfolioGhAction.Tests.csproj --configuration Release
 ```
 
-- **ToeicJsonTest**: Kiểm tra tính toàn vẹn của file dữ liệu TOEIC (đảm bảo đủ 2.050 từ/cụm từ, 100% có Word Family hợp lệ, không có ký tự ngoại lai/rò rỉ CJK/Cyrillic, không trùng lặp nghĩa trong cùng chủ đề).
+- **ToeicJsonTest**: Kiểm tra tính toàn vẹn của file dữ liệu TOEIC (đảm bảo đủ 2.300 từ/cụm từ, 100% có Word Family hợp lệ, không có ký tự ngoại lai/rò rỉ CJK/Cyrillic, không trùng lặp nghĩa trong cùng chủ đề).
 - **DevLearningJsonTest**: Kiểm định tính tuần tự của các bài giảng, mapping category của series và loại bỏ ký tự rò rỉ LaTeX arrow.
 - **FinanceMathTests & VnMarketRulesTests**: Kiểm chứng độ chính xác của các thuật toán tính thuế phí, biên độ giá và quản trị danh mục chứng khoán.
 - **NavButtonTests & Component Tests**: Kiểm tra khả năng render và tiêu chuẩn trợ năng (Accessibility aria-labels) bằng bUnit.
