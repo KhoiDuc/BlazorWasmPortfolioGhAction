@@ -1,0 +1,428 @@
+@using BlazorWasmPortfolioGhAction.Pages
+@using BlazorWasmPortfolioGhAction.Services.Toeic
+
+<div class="toeic-radio-wrap">
+    @if (!VoiceStatus.Supported)
+    {
+        <div class="toeic-audio-notice warn">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            Trình duyệt hiện tại không hỗ trợ Web Speech API. Vui lòng dùng Microsoft Edge hoặc Google Chrome trên máy tính/điện thoại.
+        </div>
+    }
+    else if (!VoiceStatus.HasVi && Settings.LanguageMode != ToeicAudioLanguageMode.EnOnly)
+    {
+        <div class="toeic-audio-notice info">
+            <i class="bi bi-info-circle-fill me-2"></i>
+            Trình duyệt chưa cài giọng tiếng Việt cục bộ — hệ thống tự động chia câu và dùng giọng tiếng Việt trực tuyến dự phòng. Để nghe mượt nhất khi làm việc, khuyến nghị dùng Microsoft Edge (có sẵn giọng Natural).
+        </div>
+    }
+
+    @if (ResumeState != null && !IsPlaying)
+    {
+        <div class="toeic-radio-resume-banner">
+            <div class="toeic-radio-resume-info">
+                <i class="bi bi-clock-history"></i>
+                <div>
+                    <div class="toeic-radio-resume-label">Phiên nghe gần nhất</div>
+                    <div class="toeic-radio-resume-title">@ResumeState.TrackTitle</div>
+                </div>
+            </div>
+            <button type="button" class="toeic-timer-btn primary" @onclick="OnResumeLastSession">
+                <i class="bi bi-play-fill me-1"></i> Nghe tiếp (Bài @(ResumeState.TrackIndex + 1))
+            </button>
+        </div>
+    }
+
+    <!-- 1. Channel Selector Grid -->
+    <section class="toeic-radio-section">
+        <div class="toeic-radio-section-head">
+            <h3 class="toeic-radio-heading">
+                <i class="bi bi-broadcast-pin me-2"></i> Chọn Kênh Phát TOEIC Audio Radio
+            </h3>
+            <span class="toeic-radio-subhint">Tự động biên dịch từ dữ liệu TOEIC Hub · Chạy nền xuyên suốt các tab</span>
+        </div>
+
+        <div class="toeic-radio-channel-grid">
+            @foreach (var ch in Channels)
+            {
+                var isSelected = Settings.ChannelId == ch.Id;
+                <button type="button"
+                        class="toeic-radio-channel-card @(isSelected ? "active" : "")"
+                        @onclick="() => OnSelectChannel.InvokeAsync(ch.Id)">
+                    <div class="toeic-radio-ch-top">
+                        <span class="toeic-radio-ch-icon"><i class="bi @ch.Icon"></i></span>
+                        <span class="toeic-radio-ch-badge">@ch.Badge</span>
+                    </div>
+                    <div class="toeic-radio-ch-title">@ch.Title</div>
+                    <div class="toeic-radio-ch-desc">@ch.Description</div>
+                </button>
+            }
+        </div>
+    </section>
+
+    <!-- 2. Settings & Channel Filters -->
+    <section class="toeic-radio-section toeic-radio-config-panel">
+        <div class="toeic-radio-config-grid">
+            <label class="toeic-audio-setting">
+                <span>Chế độ nghe</span>
+                <select value="@Settings.ListenStyle" @onchange="HandleListenStyleChange">
+                    <option value="@ToeicAudioListenStyle.WorkRadio">Work Radio (Chạy mượt khi làm việc)</option>
+                    <option value="@ToeicAudioListenStyle.Shadowing">Active Shadowing (Có nhịp nghỉ nhại)</option>
+                </select>
+            </label>
+
+            <label class="toeic-audio-setting">
+                <span>Ngôn ngữ</span>
+                <select value="@Settings.LanguageMode" @onchange="HandleLanguageModeChange">
+                    <option value="@ToeicAudioLanguageMode.EnOnly">Chỉ Tiếng Anh (Luyện Listening)</option>
+                    <option value="@ToeicAudioLanguageMode.EnVi">Anh → Việt</option>
+                    <option value="@ToeicAudioLanguageMode.ViEn">Việt → Anh</option>
+                </select>
+            </label>
+
+            <label class="toeic-audio-setting">
+                <span>Giọng đọc TOEIC</span>
+                <select value="@Settings.AccentMode" @onchange="HandleAccentModeChange">
+                    <option value="rotate">Xoay vòng 4 giọng (US/UK/AU/CA)</option>
+                    <option value="en-US">Mỹ (en-US)</option>
+                    <option value="en-GB">Anh (en-GB)</option>
+                    <option value="en-AU">Úc (en-AU)</option>
+                    <option value="en-CA">Canada (en-CA)</option>
+                </select>
+            </label>
+
+            <label class="toeic-audio-setting">
+                <span>Tốc độ</span>
+                <select value="@Settings.Rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" @onchange="HandleRateChange">
+                    <option value="0.75">0.75x (Chậm)</option>
+                    <option value="0.85">0.85x (Vừa chậm)</option>
+                    <option value="0.95">0.95x (Chuẩn nghe nền)</option>
+                    <option value="1">1.0x (Tự nhiên)</option>
+                    <option value="1.1">1.1x (Nhanh)</option>
+                    <option value="1.25">1.25x (Tốc độ cao)</option>
+                </select>
+            </label>
+
+            <label class="toeic-audio-setting">
+                <span>Hẹn giờ tắt (Pomodoro)</span>
+                <select value="@Settings.SleepTimerMinutes" @onchange="HandleSleepTimerChange">
+                    <option value="0">Không hẹn giờ</option>
+                    <option value="15">15 phút</option>
+                    <option value="25">25 phút (1 Pomodoro)</option>
+                    <option value="45">45 phút</option>
+                </select>
+            </label>
+
+            @if (Settings.ChannelId == ToeicAudioChannelId.Modules)
+            {
+                <label class="toeic-audio-setting">
+                    <span>Nhóm chuyên đề</span>
+                    <select value="@Settings.ModuleCategoryFilter" @onchange="HandleModuleFilterChange">
+                        <option value="All">Tất cả (28 chuyên đề)</option>
+                        <option value="Vocab">Từ vựng (Vocab)</option>
+                        <option value="Grammar">Ngữ pháp (Grammar)</option>
+                        <option value="Traps">Bẫy đề thi (Traps)</option>
+                        <option value="Skills">Kỹ năng (Skills)</option>
+                        <option value="Speaking">Speaking</option>
+                        <option value="Writing">Writing</option>
+                    </select>
+                </label>
+            }
+
+            @if (Settings.ChannelId == ToeicAudioChannelId.VocabTopics)
+            {
+                <label class="toeic-audio-setting">
+                    <span>Chủ đề từ vựng</span>
+                    <select value="@Settings.VocabCategoryId" @onchange="HandleVocabCategoryChange">
+                        <option value="all">Tất cả 42 chủ đề</option>
+                        @foreach (var cat in Data.VocabCategories)
+                        {
+                            <option value="@cat.Id">@cat.NameVi (@cat.Items.Count từ)</option>
+                        }
+                    </select>
+                </label>
+            }
+        </div>
+
+        <div class="toeic-radio-toggles-row">
+            <button type="button"
+                    class="toeic-audio-toggle @(Settings.LoopAll ? "active" : "")"
+                    @onclick="OnToggleLoop">
+                <i class="bi bi-repeat me-1"></i> Lặp danh sách
+            </button>
+
+            <button type="button"
+                    class="toeic-audio-toggle @(Settings.Shuffle ? "active" : "")"
+                    @onclick="OnToggleShuffle">
+                <i class="bi bi-shuffle me-1"></i> Xáo trộn
+            </button>
+
+            @if (Settings.ChannelId == ToeicAudioChannelId.VocabTopics)
+            {
+                <button type="button"
+                        class="toeic-audio-toggle @(Settings.MustKnowOnly ? "active" : "")"
+                        @onclick="OnToggleMustKnow">
+                    <i class="bi bi-star-fill me-1"></i> Chỉ từ Must-Know
+                </button>
+            }
+
+            @if (VoiceStatus.Accents.Count > 0)
+            {
+                <span class="toeic-radio-accents-info">
+                    Giọng khả dụng trên máy: @string.Join(" · ", VoiceStatus.Accents)
+                </span>
+            }
+        </div>
+    </section>
+
+    <!-- 3. Now Playing & Live Transcript + Queue -->
+    <div class="toeic-radio-workspace">
+        <section class="toeic-radio-now-playing">
+            <div class="toeic-radio-np-header">
+                <div>
+                    <span class="toeic-audio-badge">
+                        <i class="bi bi-soundwave me-1"></i> @(IsPlaying ? (IsPaused ? "Tạm dừng" : "Đang phát") : "Sẵn sàng")
+                    </span>
+                    @if (!string.IsNullOrEmpty(CurrentAccentCode))
+                    {
+                        <span class="toeic-radio-accent-pill">@CurrentAccentCode</span>
+                    }
+                    @if (SleepRemainingText is not null)
+                    {
+                        <span class="toeic-radio-timer-pill">
+                            <i class="bi bi-hourglass-split me-1"></i> @SleepRemainingText
+                        </span>
+                    }
+                </div>
+                <span class="toeic-audio-counter">
+                    @(Tracks.Count > 0 ? $"Bài {CurrentTrackIndex + 1} / {Tracks.Count}" : "0 bài")
+                </span>
+            </div>
+
+            @{
+                var currentTrack = CurrentTrackIndex >= 0 && CurrentTrackIndex < Tracks.Count ? Tracks[CurrentTrackIndex] : null;
+                var pct = Tracks.Count > 0 ? Math.Round((double)(CurrentTrackIndex + 1) / Tracks.Count * 100, 1) : 0;
+            }
+
+            @if (currentTrack != null)
+            {
+                <div class="toeic-radio-track-hero">
+                    <div class="toeic-radio-track-cat">@currentTrack.Category · @currentTrack.Subtitle</div>
+                    <h4 class="toeic-radio-track-title">@currentTrack.Title</h4>
+                </div>
+
+                <div class="toeic-audio-progress-track">
+                    <div class="toeic-audio-progress-fill" style="width: @(pct)%;"></div>
+                </div>
+
+                <div class="toeic-radio-transport-bar">
+                    <button type="button" class="toeic-tool-btn" title="Bài trước"
+                            disabled="@(Tracks.Count == 0 || CurrentTrackIndex <= 0)"
+                            @onclick="OnPrevTrack">
+                        <i class="bi bi-skip-backward-fill"></i>
+                    </button>
+
+                    @if (!IsPlaying)
+                    {
+                        <button type="button" class="toeic-timer-btn primary" @onclick="() => OnPlayTrack.InvokeAsync(CurrentTrackIndex)">
+                            <i class="bi bi-play-fill me-1"></i> Bắt đầu nghe (@Tracks.Count bài)
+                        </button>
+                    }
+                    else if (IsPaused)
+                    {
+                        <button type="button" class="toeic-timer-btn primary" @onclick="OnResume">
+                            <i class="bi bi-play-fill me-1"></i> Tiếp tục
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="toeic-timer-btn primary" @onclick="OnPause">
+                            <i class="bi bi-pause-fill me-1"></i> Tạm dừng
+                        </button>
+                    }
+
+                    <button type="button" class="toeic-tool-btn" title="Bài tiếp theo"
+                            disabled="@(Tracks.Count == 0 || CurrentTrackIndex >= Tracks.Count - 1)"
+                            @onclick="OnNextTrack">
+                        <i class="bi bi-skip-forward-fill"></i>
+                    </button>
+
+                    @if (IsPlaying)
+                    {
+                        <button type="button" class="toeic-timer-btn secondary" @onclick="OnStop">
+                            <i class="bi bi-stop-fill me-1"></i> Dừng
+                        </button>
+                    }
+                </div>
+
+                <!-- Live Transcript -->
+                <div class="toeic-radio-transcript">
+                    <div class="toeic-radio-transcript-label">Nội dung đang đọc (Live Transcript)</div>
+                    <div class="toeic-radio-segments">
+                        @for (int i = 0; i < currentTrack.Segments.Count; i++)
+                        {
+                            var segIdx = i;
+                            var seg = currentTrack.Segments[segIdx];
+                            var isSegActive = IsPlaying && segIdx == CurrentSegmentIndex;
+                            <div class="toeic-radio-seg @(isSegActive ? "active" : "") @(seg.Lang == "vi" ? "lang-vi" : "lang-en")">
+                                <span class="toeic-radio-seg-tag">@(seg.Lang == "vi" ? "VI" : "EN")</span>
+                                <span class="toeic-radio-seg-text">@seg.Display</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="toeic-audio-notice info">Không có bài nào khớp với bộ lọc hiện tại.</div>
+            }
+        </section>
+
+        <!-- Queue List -->
+        <aside class="toeic-radio-queue">
+            <div class="toeic-radio-queue-head">
+                <strong>Danh sách phát (@Tracks.Count)</strong>
+                <input type="search"
+                       class="toeic-radio-queue-search"
+                       placeholder="Tìm nhanh bài..."
+                       @bind="_queueSearch"
+                       @bind:event="oninput" />
+            </div>
+
+            <div class="toeic-radio-queue-list">
+                @foreach (var entry in GetVisibleQueueTracks())
+                {
+                    var isCurrent = entry.Index == CurrentTrackIndex;
+                    <button type="button"
+                            class="toeic-radio-queue-item @(isCurrent ? "active" : "")"
+                            @onclick="() => OnPlayTrack.InvokeAsync(entry.Index)">
+                        <span class="toeic-radio-q-num">@(entry.Index + 1)</span>
+                        <div class="toeic-radio-q-body">
+                            <div class="toeic-radio-q-title">@entry.Track.Title</div>
+                            <div class="toeic-radio-q-sub">@entry.Track.Subtitle · @entry.Track.Segments.Count đoạn</div>
+                        </div>
+                        @if (isCurrent && IsPlaying && !IsPaused)
+                        {
+                            <i class="bi bi-volume-up-fill toeic-radio-q-playing"></i>
+                        }
+                    </button>
+                }
+            </div>
+        </aside>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ToeicData Data { get; set; } = default!;
+    [Parameter, EditorRequired] public List<ToeicAudioChannelInfo> Channels { get; set; } = new();
+    [Parameter, EditorRequired] public List<ToeicAudioTrack> Tracks { get; set; } = new();
+    [Parameter, EditorRequired] public ToeicAudioSettings Settings { get; set; } = new();
+    [Parameter, EditorRequired] public ToeicRadioVoiceStatus VoiceStatus { get; set; } = new();
+
+    [Parameter] public ToeicAudioResumeState? ResumeState { get; set; }
+    [Parameter] public int CurrentTrackIndex { get; set; }
+    [Parameter] public int CurrentSegmentIndex { get; set; }
+    [Parameter] public string CurrentAccentCode { get; set; } = "US";
+    [Parameter] public bool IsPlaying { get; set; }
+    [Parameter] public bool IsPaused { get; set; }
+    [Parameter] public string? SleepRemainingText { get; set; }
+
+    [Parameter] public EventCallback<string> OnSelectChannel { get; set; }
+    [Parameter] public EventCallback<int> OnPlayTrack { get; set; }
+    [Parameter] public EventCallback OnPause { get; set; }
+    [Parameter] public EventCallback OnResume { get; set; }
+    [Parameter] public EventCallback OnStop { get; set; }
+    [Parameter] public EventCallback OnPrevTrack { get; set; }
+    [Parameter] public EventCallback OnNextTrack { get; set; }
+    [Parameter] public EventCallback OnSettingsChanged { get; set; }
+    [Parameter] public EventCallback<int> OnSleepTimerChanged { get; set; }
+    [Parameter] public EventCallback OnResumeLastSession { get; set; }
+
+    private string _queueSearch = "";
+
+    private IEnumerable<(int Index, ToeicAudioTrack Track)> GetVisibleQueueTracks()
+    {
+        var q = Tracks.Select((t, i) => (Index: i, Track: t));
+        if (!string.IsNullOrWhiteSpace(_queueSearch))
+        {
+            var term = _queueSearch.Trim();
+            return q.Where(x =>
+                x.Track.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                x.Track.Subtitle.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                x.Track.Category.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .Take(100);
+        }
+
+        if (Tracks.Count <= 120) return q;
+
+        // Keep window around current playing track for smooth rendering on 2300-word channel
+        var start = Math.Max(0, CurrentTrackIndex - 20);
+        return q.Skip(start).Take(100);
+    }
+
+    private async Task HandleListenStyleChange(ChangeEventArgs e)
+    {
+        Settings.ListenStyle = e.Value?.ToString() ?? ToeicAudioListenStyle.WorkRadio;
+        await OnSettingsChanged.InvokeAsync();
+    }
+
+    private async Task HandleLanguageModeChange(ChangeEventArgs e)
+    {
+        Settings.LanguageMode = e.Value?.ToString() ?? ToeicAudioLanguageMode.EnVi;
+        await OnSettingsChanged.InvokeAsync();
+    }
+
+    private async Task HandleAccentModeChange(ChangeEventArgs e)
+    {
+        Settings.AccentMode = e.Value?.ToString() ?? "rotate";
+        await OnSettingsChanged.InvokeAsync();
+    }
+
+    private async Task HandleRateChange(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var rate))
+        {
+            Settings.Rate = rate;
+            await OnSettingsChanged.InvokeAsync();
+        }
+    }
+
+    private async Task HandleSleepTimerChange(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var mins))
+        {
+            Settings.SleepTimerMinutes = mins;
+            await OnSleepTimerChanged.InvokeAsync(mins);
+        }
+    }
+
+    private async Task HandleModuleFilterChange(ChangeEventArgs e)
+    {
+        Settings.ModuleCategoryFilter = e.Value?.ToString() ?? "All";
+        await OnSettingsChanged.InvokeAsync();
+    }
+
+    private async Task HandleVocabCategoryChange(ChangeEventArgs e)
+    {
+        Settings.VocabCategoryId = e.Value?.ToString() ?? "all";
+        await OnSettingsChanged.InvokeAsync();
+    }
+
+    private async Task OnToggleLoop()
+    {
+        Settings.LoopAll = !Settings.LoopAll;
+        await OnSettingsChanged.InvokeAsync();
+    }
+
+    private async Task OnToggleShuffle()
+    {
+        Settings.Shuffle = !Settings.Shuffle;
+        await OnSettingsChanged.InvokeAsync();
+    }
+
+    private async Task OnToggleMustKnow()
+    {
+        Settings.MustKnowOnly = !Settings.MustKnowOnly;
+        await OnSettingsChanged.InvokeAsync();
+    }
+}

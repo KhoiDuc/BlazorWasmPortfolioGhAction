@@ -1,0 +1,98 @@
+@using BlazorWasmPortfolioGhAction.Pages
+
+@if (Visible && CurrentTrack != null)
+{
+    var pct = TotalTracks > 0 ? Math.Round((double)(CurrentTrackIndex + 1) / TotalTracks * 100, 1) : 0;
+    <div class="toeic-mini-player" role="region" aria-label="Trình phát TOEIC Audio Radio">
+        <div class="toeic-mini-progress-track">
+            <div class="toeic-mini-progress-fill" style="width: @(pct)%;"></div>
+        </div>
+
+        <div class="toeic-mini-inner">
+            <div class="toeic-mini-info" @onclick="OnOpenRadioTab" title="Mở tab Audio Radio">
+                <div class="toeic-mini-eq @(IsPlaying && !IsPaused ? "active" : "")" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </div>
+                <div class="toeic-mini-text">
+                    <div class="toeic-mini-title-row">
+                        <span class="toeic-radio-accent-pill compact">@CurrentAccentCode</span>
+                        <strong class="toeic-mini-title">@CurrentTrack.Title</strong>
+                    </div>
+                    <div class="toeic-mini-sub">
+                        @CurrentTrack.Category · Bài @(CurrentTrackIndex + 1)/@TotalTracks
+                        @if (!string.IsNullOrEmpty(SleepRemainingText))
+                        {
+                            <span> · <i class="bi bi-hourglass-split"></i> @SleepRemainingText</span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="toeic-mini-controls">
+                <button type="button" class="toeic-mini-btn" title="Bài trước"
+                        disabled="@(CurrentTrackIndex <= 0)"
+                        @onclick="OnPrevTrack">
+                    <i class="bi bi-skip-backward-fill"></i>
+                </button>
+
+                @if (IsPlaying && !IsPaused)
+                {
+                    <button type="button" class="toeic-mini-btn primary" title="Tạm dừng" @onclick="OnPause">
+                        <i class="bi bi-pause-fill"></i>
+                    </button>
+                }
+                else if (IsPlaying && IsPaused)
+                {
+                    <button type="button" class="toeic-mini-btn primary" title="Tiếp tục" @onclick="OnResume">
+                        <i class="bi bi-play-fill"></i>
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="toeic-mini-btn primary" title="Phát" @onclick="OnPlayCurrent">
+                        <i class="bi bi-play-fill"></i>
+                    </button>
+                }
+
+                <button type="button" class="toeic-mini-btn" title="Bài tiếp theo"
+                        disabled="@(CurrentTrackIndex >= TotalTracks - 1)"
+                        @onclick="OnNextTrack">
+                    <i class="bi bi-skip-forward-fill"></i>
+                </button>
+
+                <button type="button" class="toeic-mini-rate-btn" title="Đổi nhanh tốc độ đọc" @onclick="OnCycleRate">
+                    @(Rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))x
+                </button>
+
+                <button type="button" class="toeic-mini-btn" title="Mở Tab Audio Radio" @onclick="OnOpenRadioTab">
+                    <i class="bi bi-arrows-angle-expand"></i>
+                </button>
+
+                <button type="button" class="toeic-mini-btn" title="Dừng và đóng" @onclick="OnStopAndClose">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public ToeicAudioTrack? CurrentTrack { get; set; }
+    [Parameter] public int CurrentTrackIndex { get; set; }
+    [Parameter] public int TotalTracks { get; set; }
+    [Parameter] public string CurrentAccentCode { get; set; } = "US";
+    [Parameter] public bool IsPlaying { get; set; }
+    [Parameter] public bool IsPaused { get; set; }
+    [Parameter] public double Rate { get; set; } = 0.95;
+    [Parameter] public string? SleepRemainingText { get; set; }
+
+    [Parameter] public EventCallback OnPlayCurrent { get; set; }
+    [Parameter] public EventCallback OnPause { get; set; }
+    [Parameter] public EventCallback OnResume { get; set; }
+    [Parameter] public EventCallback OnPrevTrack { get; set; }
+    [Parameter] public EventCallback OnNextTrack { get; set; }
+    [Parameter] public EventCallback OnCycleRate { get; set; }
+    [Parameter] public EventCallback OnOpenRadioTab { get; set; }
+    [Parameter] public EventCallback OnStopAndClose { get; set; }
+}
