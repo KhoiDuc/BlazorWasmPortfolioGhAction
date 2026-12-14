@@ -583,10 +583,12 @@ public static class ToeicWordFamilyBuilder
             }
             else if (pos == "n")
             {
+                // ponytail: no safe verb/adjective derivation for bare nouns; synthetic forms like
+                // "logoal" / "tourismally" were wrong. Add curated entries above when a real family is known.
                 n = n ?? lower;
-                v = v ?? (lower.EndsWith("e") ? lower : lower);
-                adj = adj ?? (lower.EndsWith("e") ? lower[..^1] + "al" : lower + "al");
-                adv = adv ?? (adj != null ? adj + "ly" : null);
+                v = null;
+                adj = null;
+                adv = null;
             }
             else if (pos == "adj")
             {
