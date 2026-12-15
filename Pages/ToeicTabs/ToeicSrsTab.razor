@@ -1,0 +1,185 @@
+@using BlazorWasmPortfolioGhAction.Services.Toeic
+
+<div class="toeic-fc-wrapper" tabindex="0" @onkeydown="OnKey" style="outline: none;">
+    <div class="toeic-fc-toolbar">
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" value="@_catId" @onchange="OnCatChanged">
+                <option value="all">Toàn bộ kho (@AllWords.Count)</option>
+                @foreach (var c in Data.VocabCategories)
+                {
+                    <option value="@c.Id">@c.Name (@c.Items.Count)</option>
+                }
+            </select>
+            <button type="button" class="toeic-tool-btn" title="Xóa tiến trình SRS" @onclick="ResetProgress">
+                <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+            </button>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--color-text-secondary); font-weight: 600;">
+            <span class="me-3">Đến hạn: <b class="text-warning">@DueCount</b></span>
+            <span class="me-3">Từ mới: <b>@NewCount</b></span>
+            <span>Đã thuộc (tầng 5): <b class="text-success">@MasteredCount</b></span>
+        </div>
+    </div>
+
+    @if (_queue.Count == 0)
+    {
+        <div style="text-align: center; padding: 3rem;">
+            <i class="bi bi-check-circle-fill text-success" style="font-size: 3rem;"></i>
+            <h3 style="margin: 1rem 0 0.5rem; font-weight: 800;">@(DueCount == 0 ? "Không còn từ đến hạn. Quay lại sau!" : "Đã xong lượt ôn hôm nay.")</h3>
+            @if (NewCount > 0)
+            {
+                <p style="color: var(--color-text-secondary);">Còn @NewCount từ mới chưa học.</p>
+                <button type="button" class="toeic-timer-btn primary" @onclick="StartNewBatch"><i class="bi bi-plus-circle me-1"></i> Học @Math.Min(10, NewCount) từ mới</button>
+            }
+        </div>
+    }
+    else
+    {
+        var w = Current!;
+        <div style="height: 6px; background: var(--color-bg-surface-elevated); border-radius: 9999px; margin-bottom: 1.5rem; overflow: hidden;">
+            <div style="height: 100%; width: @(_done * 100.0 / (_done + _queue.Count))%; background: var(--gradient-brand, #ca8a04); transition: width 0.3s ease;"></div>
+        </div>
+
+        <div class="toeic-fc-card-scene" @onclick="() => _flipped = !_flipped">
+            <div class="toeic-fc-card @(_flipped ? "is-flipped" : "")">
+                <div class="toeic-fc-face toeic-fc-front">
+                    <div class="toeic-fc-badge-row">
+                        <span class="toeic-tag">@w.Pos</span>
+                        <span class="toeic-tag" style="background: rgba(59,130,246,.12); color:#3b82f6;">
+                            @(_entries.TryGetValue(w.En, out var e) ? $"Tầng {e.Stage + 1}/5" : "Từ mới")
+                        </span>
+                    </div>
+                    <div class="toeic-fc-word-large">@w.En</div>
+                    <div class="toeic-fc-ipa">@w.Ipa</div>
+                    <button type="button" class="toeic-tts-btn" style="font-size: 1.5rem; margin-top: 1rem;" title="Nghe"
+                            @onclick:stopPropagation="true" @onclick="() => OnSpeak.InvokeAsync(w.En)">
+                        <i class="bi bi-volume-up-fill"></i>
+                    </button>
+                    <div class="toeic-fc-hint"><i class="bi bi-hand-index-thumb me-1"></i> Space: lật thẻ</div>
+                </div>
+                <div class="toeic-fc-face toeic-fc-back">
+                    <div class="toeic-fc-badge-row"><span class="toeic-tag" style="background: rgba(202,138,4,.15); color: var(--color-brand-symbol, #ca8a04);">Nghĩa Tiếng Việt</span></div>
+                    <div class="toeic-fc-vi">@w.Vi</div>
+                    @if (!string.IsNullOrEmpty(w.Collocation))
+                    {
+                        <div class="toeic-fc-colloc"><i class="bi bi-link-45deg me-1"></i> <b>Cụm đi kèm:</b> @w.Collocation</div>
+                    }
+                    <div class="toeic-fc-example">"@w.Example"</div>
+                    <div class="toeic-fc-hint"><i class="bi bi-hand-index-thumb me-1"></i> Chạm để xem lại mặt trước</div>
+                </div>
+            </div>
+        </div>
+
+        @if (_flipped)
+        {
+            <div class="toeic-fc-controls">
+                <button type="button" class="toeic-timer-btn secondary" style="border-color:#ef4444; color:#ef4444;" @onclick="() => Grade(0)"><i class="bi bi-x-circle me-1"></i>Again <kbd>1</kbd></button>
+                <button type="button" class="toeic-timer-btn secondary" style="border-color:#f59e0b; color:#f59e0b;" @onclick="() => Grade(1)"><i class="bi bi-dash-circle me-1"></i>Hard <kbd>2</kbd></button>
+                <button type="button" class="toeic-timer-btn primary" @onclick="() => Grade(2)"><i class="bi bi-check-circle me-1"></i>Good <kbd>3</kbd></button>
+                <button type="button" class="toeic-timer-btn secondary" style="border-color:#16a34a; color:#16a34a;" @onclick="() => Grade(3)"><i class="bi bi-stars me-1"></i>Easy <kbd>4</kbd></button>
+            </div>
+        }
+        else
+        {
+            <div class="toeic-fc-controls">
+                <button type="button" class="toeic-timer-btn primary" @onclick="() => _flipped = true"><i class="bi bi-arrow-repeat"></i> Lật thẻ</button>
+            </div>
+        }
+        <div class="toeic-keyboard-shortcuts"><span><kbd>Space</kbd> Lật</span><span><kbd>1</kbd>–<kbd>4</kbd> Đánh giá (khi đã lật)</span></div>
+    }
+</div>
+
+@code {
+    [Parameter] public ToeicData Data { get; set; } = default!;
+    [Parameter] public EventCallback<string> OnSpeak { get; set; }
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private const string Key = "toeic_srs";
+    private Dictionary<string, SrsEntry> _entries = new();
+    private string _catId = "all";
+    private bool _flipped;
+    private int _done;
+    private List<ToeicWordItem> _queue = new();
+
+    private List<ToeicWordItem> AllWords => Data.VocabCategories.SelectMany(c => c.Items).ToList();
+    private List<ToeicWordItem> Scope => _catId == "all" ? AllWords : Data.VocabCategories.FirstOrDefault(c => c.Id == _catId)?.Items.ToList() ?? AllWords;
+    private ToeicWordItem? Current => _queue.Count > 0 ? _queue[0] : null;
+    private int NewCount => Scope.Count(w => !_entries.ContainsKey(w.En));
+    private int DueCount => Scope.Count(w => _entries.TryGetValue(w.En, out var e) && SrsScheduler.IsDue(e.Due, DateTime.UtcNow));
+    private int MasteredCount => Scope.Count(w => _entries.TryGetValue(w.En, out var e) && e.Stage >= 4);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", Key);
+            if (!string.IsNullOrEmpty(raw))
+                _entries = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, SrsEntry>>(raw) ?? new();
+        }
+        catch { }
+        BuildQueue();
+        StateHasChanged();
+    }
+
+    private void OnCatChanged(ChangeEventArgs e)
+    {
+        _catId = e.Value?.ToString() ?? "all";
+        _done = 0;
+        BuildQueue();
+    }
+
+    private void BuildQueue()
+    {
+        var now = DateTime.UtcNow;
+        _queue = Scope.Where(w => _entries.TryGetValue(w.En, out var e) && SrsScheduler.IsDue(e.Due, now))
+            .Concat(Scope.Where(w => !_entries.ContainsKey(w.En)).Take(10))
+            .ToList();
+        _flipped = false;
+    }
+
+    private void StartNewBatch()
+    {
+        _queue = Scope.Where(w => !_entries.ContainsKey(w.En)).Take(10).ToList();
+        _done = 0;
+        _flipped = false;
+    }
+
+    private async void Grade(int g)
+    {
+        var w = Current;
+        if (w == null) return;
+        _entries.TryGetValue(w.En, out var e);
+        e ??= new SrsEntry();
+        var (stage, due) = SrsScheduler.Next(e.Stage, g, DateTime.UtcNow);
+        e.Stage = stage;
+        e.Due = due;
+        if (g == 0) e.Lapses++;
+        _entries[w.En] = e;
+        _queue.RemoveAt(0);
+        _done++;
+        _flipped = false;
+        StateHasChanged();
+        await Save();
+    }
+
+    private async Task Save()
+    {
+        try { await JS.InvokeVoidAsync("localStorage.setItem", Key, System.Text.Json.JsonSerializer.Serialize(_entries)); }
+        catch { }
+    }
+
+    private async void ResetProgress()
+    {
+        _entries.Clear();
+        _done = 0;
+        BuildQueue();
+        await Save();
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == " " || e.Key == "Enter") { _flipped = true; }
+        else if (_flipped && e.Key is "1" or "2" or "3" or "4") Grade(int.Parse(e.Key) - 1);
+    }
+}

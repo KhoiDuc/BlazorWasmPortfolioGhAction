@@ -1,0 +1,152 @@
+@using BlazorWasmPortfolioGhAction.Services.Toeic
+
+<div class="toeic-fc-wrapper">
+    <div class="toeic-fc-toolbar">
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" value="@_catId" @onchange="OnCatChanged">
+                <option value="all">Toàn bộ kho</option>
+                @foreach (var c in Data.VocabCategories)
+                {
+                    <option value="@c.Id">@c.Name</option>
+                }
+            </select>
+            <button type="button" class="toeic-tts-btn" title="Nghe câu" @onclick="SpeakSentence">
+                <i class="bi bi-volume-up-fill"></i>
+            </button>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--color-text-secondary); font-weight: 600;">
+            Đúng <b class="text-success">@_correct</b>/@_answered
+            <span class="ms-2">Chuỗi <b class="text-warning">@_streak</b></span>
+        </div>
+    </div>
+
+    @if (_q == null)
+    {
+        <div style="text-align: center; padding: 3rem;">
+            <i class="bi bi-patch-question" style="font-size: 3rem; color: var(--color-text-muted);"></i>
+            <h3 style="font-weight: 800; margin: 1rem 0 0.5rem;">Không có câu hỏi cho chủ đề này</h3>
+        </div>
+    }
+    else
+    {
+        <div style="text-align: center; padding: 2rem 1rem;">
+            <span class="toeic-tag" style="background: rgba(202,138,4,.15); color: var(--color-brand-symbol, #ca8a04);">Part 5 • Word Form</span>
+
+            <p style="font-size: 1.3rem; line-height: 1.7; margin: 1.5rem auto; max-width: 720px; color: var(--color-text-primary);">
+                @foreach (var seg in _segments)
+                {
+                    @if (seg.IsBlank)
+                    {
+                        <u class="text-warning" style="text-decoration-thickness: 3px; font-weight: 800; padding: 0 0.75rem;">&nbsp;&nbsp;&nbsp;</u>
+                    }
+                    else
+                    {
+                        @seg.Text
+                    }
+                }
+            </p>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; max-width: 720px; margin: 0 auto;">
+                @foreach (var opt in _options)
+                {
+                    var isPicked = _picked == opt;
+                    var isAnswer = opt.Equals(_q.Answer, StringComparison.OrdinalIgnoreCase);
+                    <button type="button"
+                            class="toeic-game-card @(isPicked && !_revealed ? "selected" : "")"
+                            style="@(_revealed && isAnswer ? "border-color:#16a34a; background:rgba(34,197,94,.08);" : _revealed && isPicked ? "border-color:#ef4444; background:rgba(239,68,68,.08);" : "")"
+                            disabled="@_revealed"
+                            @onclick="() => Pick(opt)">
+                        <span class="toeic-game-word">@opt</span>
+                        @if (_revealed && isAnswer) { <i class="bi bi-check-circle-fill text-success"></i> }
+                        else if (_revealed && isPicked) { <i class="bi bi-x-circle-fill text-danger"></i> }
+                    </button>
+                }
+            </div>
+
+            @if (_revealed)
+            {
+                <div style="max-width: 720px; margin: 1.5rem auto 0; background: var(--color-bg-surface); border-left: 3px solid @(_picked == _q.Answer ? "#16a34a" : "#ef4444"); border-radius: 6px; padding: 0.85rem 1rem; text-align: left;">
+                    <div><b>@_q.Word.En</b> <span class="text-muted">(@_q.Word.Pos)</span> — @_q.Word.Vi</div>
+                    @if (!string.IsNullOrEmpty(_q.Word.Collocation))
+                    {
+                        <div style="font-size: 0.85rem; color: var(--color-text-secondary); margin-top: 0.35rem;">
+                            <i class="bi bi-link-45deg me-1"></i>@_q.Word.Collocation
+                        </div>
+                    }
+                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+                        @foreach (var f in ToeicQuizBuilder.FamilyForms(_q.Word))
+                        {
+                            <span class="toeic-tag">@f</span>
+                        }
+                    </div>
+                </div>
+                <button type="button" class="toeic-timer-btn primary" style="margin-top: 1.25rem;" @onclick="Next">
+                    Câu tiếp <kbd>Enter</kbd>
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public ToeicData Data { get; set; } = default!;
+    [Parameter] public EventCallback<string> OnSpeak { get; set; }
+
+    
+    private sealed record Seg(string Text, bool IsBlank);
+
+    private string _catId = "all";
+    private ToeicQuizBuilder.Question? _q;
+    private List<Seg> _segments = new();
+    private List<string> _options = new();
+    private string? _picked;
+    private bool _revealed;
+    private int _answered, _correct, _streak;
+    private readonly Random _rng = new();
+
+    private List<ToeicWordItem> Pool => _catId == "all"
+        ? Data.VocabCategories.SelectMany(c => c.Items).ToList()
+        : Data.VocabCategories.FirstOrDefault(c => c.Id == _catId)?.Items.ToList() ?? new();
+
+    protected override void OnInitialized() => Next();
+
+    private void OnCatChanged(ChangeEventArgs e)
+    {
+        _catId = e.Value?.ToString() ?? "all";
+        _answered = _correct = _streak = 0;
+        Next();
+    }
+
+    private static List<Seg> Segment(string masked)
+    {
+        var list = new List<Seg>();
+        foreach (var part in masked.Split("____"))
+        {
+            if (part.Length > 0) list.Add(new Seg(part, false));
+            list.Add(new Seg("", true));
+        }
+        list.RemoveAt(list.Count - 1);
+        return list;
+    }
+
+    private void Pick(string opt)
+    {
+        if (_revealed) return;
+        _picked = opt;
+        _revealed = true;
+        _answered++;
+        if (opt.Equals(_q!.Answer, StringComparison.OrdinalIgnoreCase)) { _correct++; _streak++; }
+        else _streak = 0;
+    }
+
+    private void Next()
+    {
+        _q = ToeicQuizBuilder.Build(Pool, _rng);
+        _segments = _q == null ? new() : Segment(_q.MaskedExample);
+        _options = _q == null ? new() : ToeicQuizBuilder.Options(_q, Pool, _rng);
+        _picked = null;
+        _revealed = false;
+    }
+
+    private Task SpeakSentence() => _q == null ? Task.CompletedTask : OnSpeak.InvokeAsync(_q.Word.Example);
+}

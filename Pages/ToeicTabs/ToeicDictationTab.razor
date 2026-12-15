@@ -1,0 +1,139 @@
+<div class="toeic-fc-wrapper" tabindex="0">
+    <div class="toeic-fc-toolbar">
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" value="@_catId" @onchange="OnCatChanged">
+                <option value="all">Toàn bộ kho</option>
+                @foreach (var c in Data.VocabCategories)
+                {
+                    <option value="@c.Id">@c.Name</option>
+                }
+            </select>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--color-text-secondary); font-weight: 600;">
+            Đúng <b class="text-success">@_correct</b>/@_answered
+            <span class="ms-2">Chuỗi <b class="text-warning">@_streak</b> • Kỷ lục <b>@_best</b></span>
+        </div>
+    </div>
+
+    @if (_word == null)
+    {
+        <div style="text-align: center; padding: 3rem;">
+            <i class="bi bi-keyboard" style="font-size: 3rem; color: var(--color-text-muted);"></i>
+            <h3 style="font-weight: 800; margin: 1rem 0 0.5rem;">Nhấn để bắt đầu</h3>
+        </div>
+    }
+    else
+    {
+        <div style="text-align: center; padding: 2rem 1rem;">
+            <button type="button" class="toeic-tts-btn" style="font-size: 3rem;" title="Nghe lại" @onclick="Speak">
+                <i class="bi bi-volume-up-fill"></i>
+            </button>
+
+            @if (_revealed)
+            {
+                <div class="toeic-fc-word-large" style="margin-top: 1rem;">@_word.En</div>
+                <div class="toeic-fc-ipa">@_word.Ipa</div>
+                <div class="toeic-fc-vi">@_word.Vi</div>
+                <div class="toeic-fc-example" style="margin-top: 0.75rem;">"@_word.Example"</div>
+                @if (!_wasCorrect)
+                {
+                    <div style="color: #ef4444; font-size: 0.9rem; margin-top: 0.5rem;">Bạn gõ: <b>@_input</b></div>
+                }
+                <button type="button" class="toeic-timer-btn primary" style="margin-top: 1.25rem;" @onclick="Next">
+                    Từ tiếp <kbd>Enter</kbd>
+                </button>
+            }
+            else
+            {
+                <div style="max-width: 480px; margin: 1.5rem auto 0;">
+                    <input type="text"
+                           class="toeic-search-input"
+                           style="width: 100%; font-size: 1.3rem; text-align: center; letter-spacing: 0.03em;"
+                           placeholder="Gõ từ bạn nghe được..."
+                           @bind="_input"
+                           @bind:event="oninput"
+                           @onkeydown="OnKey"
+                           @ref="_inputRef" />
+                    <div class="toeic-fc-hint" style="margin-top: 0.75rem;">
+                        <i class="bi bi-lightbulb me-1"></i>Gõ xong nhấn Enter, hoặc bấm nút loa để nghe lại
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public ToeicData Data { get; set; } = default!;
+    [Parameter] public EventCallback<string> OnSpeak { get; set; }
+
+    private string _catId = "all";
+    private ToeicWordItem? _word;
+    private string _input = "";
+    private bool _revealed, _wasCorrect;
+    private int _answered, _correct, _streak, _best;
+    private readonly Random _rng = new();
+
+    private List<ToeicWordItem> Pool => _catId == "all"
+        ? Data.VocabCategories.SelectMany(c => c.Items).ToList()
+        : Data.VocabCategories.FirstOrDefault(c => c.Id == _catId)?.Items.ToList() ?? new();
+
+    private static string Normalize(string s) => s.Trim().ToLowerInvariant().Replace("’", "'");
+
+    protected override void OnInitialized() => Next();
+
+    private void OnCatChanged(ChangeEventArgs e)
+    {
+        _catId = e.Value?.ToString() ?? "all";
+        _answered = _correct = _streak = 0;
+        Next();
+    }
+
+    private void Next()
+    {
+        var pool = Pool;
+        _word = pool.Count > 0 ? pool[_rng.Next(pool.Count)] : null;
+        _input = "";
+        _revealed = false;
+        _needSpeak = true;
+        _needFocus = true;
+    }
+
+    private bool _needSpeak, _needFocus;
+    private ElementReference _inputRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_needFocus)
+        {
+            _needFocus = false;
+            try { await _inputRef.FocusAsync(); } catch { }
+        }
+        if (!_needSpeak || _word == null) return;
+        _needSpeak = false;
+        await OnSpeak.InvokeAsync(_word.En);
+    }
+
+    private void Speak()
+    {
+        if (_word == null) return;
+        _ = OnSpeak.InvokeAsync(_word.En);
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter") return;
+        if (_revealed) Next();
+        else Check();
+    }
+
+    private void Check()
+    {
+        if (_revealed || string.IsNullOrWhiteSpace(_input) || _word == null) return;
+        _revealed = true;
+        _answered++;
+        _wasCorrect = Normalize(_input) == Normalize(_word.En);
+        if (_wasCorrect) { _correct++; _streak++; _best = Math.Max(_best, _streak); }
+        else _streak = 0;
+    }
+}
