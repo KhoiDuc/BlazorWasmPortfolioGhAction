@@ -176,6 +176,17 @@ public partial class DevLearning
         {
             try
             {
+                var readJson = await JS.InvokeAsync<string?>("localStorage.getItem", "dev_blog_read");
+                if (!string.IsNullOrEmpty(readJson))
+                {
+                    var readList = JsonSerializer.Deserialize<List<string>>(readJson);
+                    if (readList != null) _readArticleIds = new HashSet<string>(readList);
+                }
+            }
+            catch { }
+
+            try
+            {
                 var stored = await JS.InvokeAsync<string?>("localStorage.getItem", "dev_blog_bookmarks");
                 if (!string.IsNullOrEmpty(stored))
                 {
@@ -197,6 +208,11 @@ public partial class DevLearning
                 await JS.InvokeVoidAsync("hljs.highlightAll");
             }
             catch { }
+
+            if (_activeArticle != null)
+            {
+                await MarkArticleReadAsync(_activeArticle.Id);
+            }
         }
     }
 
@@ -386,6 +402,11 @@ public partial class DevLearning
                 list = list.Where(a => a.LevelOrder == _selectedLevelFilter.Value);
             }
 
+            if (_showReadOnlyFilter)
+            {
+                list = list.Where(a => _readArticleIds.Contains(a.Id));
+            }
+
             // Filter by search term
             if (!string.IsNullOrWhiteSpace(_searchTerm))
             {
@@ -551,7 +572,7 @@ public partial class DevLearning
         catch { }
     }
 
-    private async void MarkArticleRead(string articleId)
+    private async Task MarkArticleReadAsync(string articleId)
     {
         if (!_readArticleIds.Add(articleId)) return;
         try
@@ -559,18 +580,10 @@ public partial class DevLearning
             await JS.InvokeVoidAsync("localStorage.setItem", "dev_blog_read", JsonSerializer.Serialize(_readArticleIds));
         }
         catch { }
+        StateHasChanged();
     }
 
-    private void ToggleReadFilter()
-    {
-        _showReadOnlyFilter = !_showReadOnlyFilter;
-        if (_showReadOnlyFilter)
-        {
-            _showOnlyBookmarks = false;
-            _viewMode = ViewMode.Feed;
-            _activeArticle = null;
-        }
-    }
+    private void ToggleReadFilter() => _showReadOnlyFilter = !_showReadOnlyFilter;
 
     private int ReadCount => _readArticleIds.Count;
 
