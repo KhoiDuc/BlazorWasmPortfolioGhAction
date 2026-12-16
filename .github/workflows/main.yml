@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [ master ]
+  pull_request:
+    branches: [ master ]
 
 jobs:
   deploy-to-github-pages:
@@ -78,6 +80,7 @@ jobs:
         run: ls -R ${{ env.OUTPUT_FOLDER }}/wwwroot
 
       - name: Commit wwwroot to GitHub Pages
+        if: github.event_name == 'push'
         uses: JamesIves/github-pages-deploy-action@v4.5.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -99,6 +102,7 @@ jobs:
           curl --retry 5 --retry-delay 3 --fail http://localhost:3000${{ env.BASE_HREF }}
 
       - name: Verify Deployment
+        if: github.event_name == 'push'
         run: |
           git fetch origin gh-pages --depth=1
           git show origin/gh-pages:index.html > /dev/null 2>&1 || echo "gh-pages index.html missing"

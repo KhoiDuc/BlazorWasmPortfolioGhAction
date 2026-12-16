@@ -3,7 +3,7 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Blazor WASM](https://img.shields.io/badge/Blazor-WebAssembly-512BD4?logo=blazor&logoColor=white)](https://dotnet.microsoft.com/apps/aspnet/web-apps/blazor)
 [![Deploy to GitHub Pages](https://github.com/KhoiDuc/BlazorWasmPortfolioGhAction/actions/workflows/main.yml/badge.svg)](https://github.com/KhoiDuc/BlazorWasmPortfolioGhAction/actions)
-[![xUnit Tests](https://img.shields.io/badge/Unit%20Tests-32%20Passed-22c55e?logo=xunit&logoColor=white)](tests/BlazorWasmPortfolioGhAction.Tests)
+[![xUnit Tests](https://img.shields.io/badge/Unit%20Tests-66%20Passed-22c55e?logo=xunit&logoColor=white)](tests/BlazorWasmPortfolioGhAction.Tests)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live-Demo-ca8a04?logo=google-chrome&logoColor=white)](https://khoiduc.github.io/BlazorWasmPortfolioGhAction/)
 
@@ -193,8 +193,8 @@ Tệp cấu hình client nằm tại [`wwwroot/appsettings.json`](file:///d:/Bla
     "MockApi": true
   },
   "Wiki": {
-    "RepoOwner": "KhoiDuc",
-    "RepoName": "BlazorWasmPortfolioGhAction"
+    "GitHubOwner": "KhoiDuc",
+    "GitHubRepo": "BlazorWasmPortfolioGhAction"
   },
   "EmailJs": {
     "ServiceId": "YOUR_SERVICE_ID",

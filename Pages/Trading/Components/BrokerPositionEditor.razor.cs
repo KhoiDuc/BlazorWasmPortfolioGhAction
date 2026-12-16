@@ -264,7 +264,7 @@ public partial class BrokerPositionEditor
     private void OnTagKeydown(KeyboardEventArgs e)
     {
         if (e.Key is "Enter" or ",")
-            AddTag();
+            _ = AddTag();
     }
 
     private async Task AddTag()

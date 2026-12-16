@@ -103,7 +103,9 @@ namespace BlazorWasmPortfolioGhAction.Pages
 
         private bool isLoading = false;
 
-        private async void GenerateQR()
+        private void GenerateQR() => _ = GenerateQRAsync();
+
+        private async Task GenerateQRAsync()
         {
             isLoading = true;
             StateHasChanged();
@@ -116,7 +118,7 @@ namespace BlazorWasmPortfolioGhAction.Pages
                 QRImage = $"data:image/svg+xml;base64,{response?.Base64String}";
                 QRByte = response?.ByteData;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 // Handle error (add error message display)
             }
