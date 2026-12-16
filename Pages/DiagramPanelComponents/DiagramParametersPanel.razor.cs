@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using BlazorComponentBus;
 using BlazorWasmPortfolioGhAction.Events;
 using BlazorWasmPortfolioGhAction.Shared.Model;
@@ -12,10 +12,10 @@ namespace BlazorWasmPortfolioGhAction.Pages.DiagramPanelComponents;
 public partial class DiagramParametersPanel
 {
     [Inject]
-    public ComponentBus Bus { get; set; }
+    public ComponentBus Bus { get; set; } = default!;
 
     [Inject]
-    public IMapper Mapper { get; set; }
+    public IMapper Mapper { get; set; } = default!;
 
     [Parameter]
     public DiagramParametersModel ParametersModel { get; set; } = new();

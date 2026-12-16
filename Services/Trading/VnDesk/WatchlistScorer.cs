@@ -47,7 +47,7 @@ public sealed class WatchlistScorer
             PriceChange = ind.PreviousClose > 0 ? (ind.LatestClose - ind.PreviousClose) / ind.PreviousClose * 100 : 0,
             Trend = ind.Trend,
             TrendLabel = _L[IndicatorService.TrendLabel(ind.Trend)].Value,
-            Signal = ind.TradingSignal.Action,
+            Signal = ind.TradingSignal.Action ?? "",
             VolumeRatio = ind.VolumeRatio
         };
     }

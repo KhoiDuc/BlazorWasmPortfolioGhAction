@@ -71,7 +71,7 @@ namespace BlazorWasmPortfolioGhAction.Store.Services
                 {
                     Repositories = repoFaker.Generate(50),
                     HasNextPage = false,
-                    EndCursor = null
+                    EndCursor = null!
                 }));
         }
 

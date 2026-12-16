@@ -1,4 +1,4 @@
-﻿using BlazorComponentBus;
+using BlazorComponentBus;
 using BlazorWasmPortfolioGhAction.Events;
 using Microsoft.AspNetCore.Components;
 
@@ -7,7 +7,7 @@ namespace BlazorWasmPortfolioGhAction.Pages.DiagramPanelComponents;
 public partial class DiagramInformationPanel : IDisposable
 {
     [Inject]
-    public ComponentBus Bus { get; set; }
+    public ComponentBus Bus { get; set; } = default!;
 
     [Parameter]
     public string[] InformationLines { get; set; } = [];

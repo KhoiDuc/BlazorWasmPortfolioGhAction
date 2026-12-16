@@ -147,8 +147,8 @@ public sealed partial class IndicatorService
         {
             Symbol = ind.Symbol,
             Context = _L["Trading_Checklist_Context", _L[TrendLabel(ind.Trend)].Value, close, ind.SMA20, ind.SMA50, ind.SMA200, ind.VolumeRatio, ind.LiquidityAssessment].Value,
-            ConfirmInvalidate = _L["Trading_Checklist_Confirm", ind.TradingSignal.Action, ind.RSI, ind.Histogram, ind.Divergence, nearestSup].Value,
-            Risk = _L["Trading_Checklist_Risk", ind.ATR, ind.TradingSignal.StopLoss, ind.TradingSignal.TakeProfit, nearestRes].Value,
+            ConfirmInvalidate = _L["Trading_Checklist_Confirm", (ind.TradingSignal.Action ?? ""), ind.RSI, ind.Histogram, (ind.Divergence ?? ""), nearestSup].Value,
+            Risk = _L["Trading_Checklist_Risk", ind.ATR, ((object?)ind.TradingSignal.StopLoss ?? ""), ((object?)ind.TradingSignal.TakeProfit ?? ""), nearestRes].Value,
             Verify = string.IsNullOrWhiteSpace(notes)
                 ? _L["Trading_Checklist_VerifyDefault"].Value
                 : notes,

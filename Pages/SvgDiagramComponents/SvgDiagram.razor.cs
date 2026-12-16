@@ -1,4 +1,4 @@
-﻿using BlazorComponentBus;
+using BlazorComponentBus;
 using BlazorWasmPortfolioGhAction.Events;
 using BlazorWasmPortfolioGhAction.Shared.Model;
 using Microsoft.AspNetCore.Components;
@@ -9,10 +9,10 @@ namespace BlazorWasmPortfolioGhAction.Pages.SvgDiagramComponents;
 public partial class SvgDiagram : IAsyncDisposable
 {
     [Inject]
-    public IJSRuntime JsRuntime { get; set; }
+    public IJSRuntime JsRuntime { get; set; } = default!;
 
     [Inject]
-    public ComponentBus Bus { get; set; }
+    public ComponentBus Bus { get; set; } = default!;
 
     [Parameter]
     public string DiagramSvgId { get; set; } = "diagram";
