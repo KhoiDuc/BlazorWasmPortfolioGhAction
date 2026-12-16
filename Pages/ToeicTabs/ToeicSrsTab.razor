@@ -1,16 +1,16 @@
 ﻿@using BlazorWasmPortfolioGhAction.Services.Toeic
 
-<div class="toeic-fc-wrapper" tabindex="0" @onkeydown="OnKey" style="outline: none;">
+<div class="toeic-fc-wrapper" tabindex="0" @onkeydown="OnKey" @ref="_root" style="outline: none;">
     <div class="toeic-fc-toolbar">
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" value="@_catId" @onchange="OnCatChanged">
+            <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" value="@_catId" @onchange="OnCatChanged" @onkeydown:stopPropagation="true">
                 <option value="all">Toàn bộ kho (@AllWords.Count)</option>
                 @foreach (var c in Data.VocabCategories)
                 {
                     <option value="@c.Id">@c.Name (@c.Items.Count)</option>
                 }
             </select>
-            <button type="button" class="toeic-tool-btn" title="Xóa tiến trình SRS" @onclick="ResetProgress">
+            <button type="button" class="toeic-tool-btn" title="Xóa tiến trình SRS" @onclick="ResetProgress" @onkeydown:stopPropagation="true">
                 <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
             </button>
         </div>
@@ -52,7 +52,8 @@
                     <div class="toeic-fc-word-large">@w.En</div>
                     <div class="toeic-fc-ipa">@w.Ipa</div>
                     <button type="button" class="toeic-tts-btn" style="font-size: 1.5rem; margin-top: 1rem;" title="Nghe"
-                            @onclick:stopPropagation="true" @onclick="() => OnSpeak.InvokeAsync(w.En)">
+                            @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                            @onclick="() => OnSpeak.InvokeAsync(w.En)">
                         <i class="bi bi-volume-up-fill"></i>
                     </button>
                     <div class="toeic-fc-hint"><i class="bi bi-hand-index-thumb me-1"></i> Space: lật thẻ</div>
@@ -100,6 +101,8 @@
     private bool _flipped;
     private int _done;
     private List<ToeicWordItem> _queue = new();
+    private ElementReference _root;
+    private bool _focusPending;
 
     private List<ToeicWordItem> AllWords => Data.VocabCategories.SelectMany(c => c.Items).ToList();
     private List<ToeicWordItem> Scope => _catId == "all" ? AllWords : Data.VocabCategories.FirstOrDefault(c => c.Id == _catId)?.Items.ToList() ?? AllWords;
@@ -110,16 +113,25 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        try
+        if (firstRender)
         {
-            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", Key);
-            if (!string.IsNullOrEmpty(raw))
-                _entries = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, SrsEntry>>(raw) ?? new();
+            try
+            {
+                var raw = await JS.InvokeAsync<string?>("localStorage.getItem", Key);
+                if (!string.IsNullOrEmpty(raw))
+                    _entries = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, SrsEntry>>(raw) ?? new();
+            }
+            catch { }
+            BuildQueue();
+            _focusPending = false;
+            StateHasChanged();
+            try { await _root.FocusAsync(); } catch { }
+            return;
         }
-        catch { }
-        BuildQueue();
-        StateHasChanged();
+
+        if (!_focusPending) return;
+        _focusPending = false;
+        try { await _root.FocusAsync(); } catch { }
     }
 
     private void OnCatChanged(ChangeEventArgs e)
@@ -127,6 +139,7 @@
         _catId = e.Value?.ToString() ?? "all";
         _done = 0;
         BuildQueue();
+        _focusPending = true;
     }
 
     private void BuildQueue()
@@ -143,6 +156,7 @@
         _queue = Scope.Where(w => !_entries.ContainsKey(w.En)).Take(10).ToList();
         _done = 0;
         _flipped = false;
+        _focusPending = true;
     }
 
     private async Task Grade(int g)
@@ -159,6 +173,7 @@
         _queue.RemoveAt(0);
         _done++;
         _flipped = false;
+        _focusPending = true;
         StateHasChanged();
         await Save();
         try { await JS.InvokeVoidAsync("toeicProgress.markToday"); } catch { }
@@ -177,6 +192,7 @@ private async Task ResetProgress()
         _entries.Clear();
         _done = 0;
         BuildQueue();
+        _focusPending = true;
         await Save();
         try { await JS.InvokeVoidAsync("toeicProgress.markToday"); } catch { }
     }

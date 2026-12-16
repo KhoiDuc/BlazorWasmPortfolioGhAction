@@ -1,7 +1,7 @@
-<div class="toeic-fc-wrapper" tabindex="0">
+<div class="toeic-fc-wrapper" tabindex="0" @onkeydown="OnRootKey" @ref="_root" style="outline: none;">
     <div class="toeic-fc-toolbar">
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" value="@_catId" @onchange="OnCatChanged">
+            <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" value="@_catId" @onchange="OnCatChanged" @onkeydown:stopPropagation="true">
                 <option value="all">Toàn bộ kho</option>
                 @foreach (var c in Data.VocabCategories)
                 {
@@ -25,9 +25,12 @@
     else
     {
         <div style="text-align: center; padding: 2rem 1rem;">
-            <button type="button" class="toeic-tts-btn" style="font-size: 3rem;" title="Nghe lại" @onclick="Speak">
-                <i class="bi bi-volume-up-fill"></i>
-            </button>
+            <div class="toeic-dictation-speak">
+                <button type="button" class="toeic-tts-btn" style="font-size: 3rem;" title="Nghe lại"
+                        @onclick="Speak" @onkeydown:stopPropagation="true">
+                    <i class="bi bi-volume-up-fill"></i>
+                </button>
+            </div>
 
             @if (_revealed)
             {
@@ -39,7 +42,8 @@
                 {
                     <div style="color: #ef4444; font-size: 0.9rem; margin-top: 0.5rem;">Bạn gõ: <b>@_input</b></div>
                 }
-                <button type="button" class="toeic-timer-btn primary" style="margin-top: 1.25rem;" @onclick="Next">
+                <button type="button" class="toeic-timer-btn primary" style="margin-top: 1.25rem;"
+                        @onclick="Next" @onkeydown:stopPropagation="true">
                     Từ tiếp <kbd>Enter</kbd>
                 </button>
             }
@@ -47,14 +51,15 @@
             {
                 <div style="max-width: 480px; margin: 1.5rem auto 0;">
                     <input type="text"
-                           class="toeic-search-input"
+                           class="toeic-search-input toeic-dictation-input"
                            style="width: 100%; font-size: 1.3rem; text-align: center; letter-spacing: 0.03em;"
                            placeholder="Gõ từ bạn nghe được..."
                            @bind="_input"
                            @bind:event="oninput"
                            @onkeydown="OnKey"
+                           @onkeydown:stopPropagation="true"
                            @ref="_inputRef" />
-                    <div class="toeic-fc-hint" style="margin-top: 0.75rem;">
+                    <div class="toeic-fc-hint-inline" style="text-align: center;">
                         <i class="bi bi-lightbulb me-1"></i>Gõ xong nhấn Enter, hoặc bấm nút loa để nghe lại
                     </div>
                 </div>
@@ -97,10 +102,11 @@
         _revealed = false;
         _needSpeak = true;
         _needFocus = true;
+        _needRootFocus = false;
     }
 
-    private bool _needSpeak, _needFocus;
-    private ElementReference _inputRef;
+    private bool _needSpeak, _needFocus, _needRootFocus;
+    private ElementReference _inputRef, _root;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -108,6 +114,11 @@
         {
             _needFocus = false;
             try { await _inputRef.FocusAsync(); } catch { }
+        }
+        if (_needRootFocus)
+        {
+            _needRootFocus = false;
+            try { await _root.FocusAsync(); } catch { }
         }
         if (!_needSpeak || _word == null) return;
         _needSpeak = false;
@@ -135,5 +146,11 @@
         _wasCorrect = Normalize(_input) == Normalize(_word.En);
         if (_wasCorrect) { _correct++; _streak++; _best = Math.Max(_best, _streak); }
         else _streak = 0;
+        _needRootFocus = true;
+    }
+
+    private void OnRootKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && _revealed) Next();
     }
 }
