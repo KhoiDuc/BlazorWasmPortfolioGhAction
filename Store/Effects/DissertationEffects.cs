@@ -1,4 +1,4 @@
-﻿using BlazorWasmPortfolioGhAction.Store.Services;
+using BlazorWasmPortfolioGhAction.Store.Services;
 using Fluxor;
 using Microsoft.Extensions.Logging;
 using static BlazorWasmPortfolioGhAction.Store.Actions.DissertationAction;
@@ -83,8 +83,8 @@ namespace BlazorWasmPortfolioGhAction.Store.Effects
 
         private static (string path, string title, List<string> images) GetFileData(string file) => file switch
         {
-            "Transcript" => ("files/transcript.pdf", "My transcript", new() { "images/transcript1.png" }),
-            "Degree" => ("files/certificate.pdf", "My bachelor's degree", new() { "images/degree1.png", "images/degree2.png", "images/degree3.png" }),
+            "Transcript" => ("files/transcript.pdf", "My transcript", new() { "images/transcript1.webp" }),
+            "Degree" => ("files/certificate.pdf", "My bachelor's degree", new() { "images/degree1.webp", "images/degree2.webp", "images/degree3.webp" }),
             "CV" => ("files/khoicv.doc.pdf", "My curriculum vitae", new() { "images/khoicv_Page1.png", "images/khoicv_Page2.png", "images/khoicv_Page3.png" }),
             _ => (string.Empty, string.Empty, new())
         };
