@@ -1,0 +1,88 @@
+@using BlazorWasmPortfolioGhAction.Pages
+@using BlazorWasmPortfolioGhAction.Services.DevLearning
+@inject IJSRuntime JS
+
+@if (_questions.Count > 0)
+{
+    <section class="dev-quiz-box">
+        <div class="dev-quiz-header">
+            <div>
+                <i class="bi bi-patch-question-fill"></i>
+                <span>@(CultureService.IsEnglish ? "Quick Check: Which section is this excerpt from?" : "Kiểm Tra Nhanh: Đoạn trích này thuộc mục nào?")</span>
+            </div>
+            <span class="dev-quiz-score">@_correct/@_answered</span>
+        </div>
+
+        @for (var qi = 0; qi < _questions.Count; qi++)
+        {
+            var q = _questions[qi];
+            var qIndex = qi;
+            var picked = _picks.TryGetValue(qIndex, out var p) ? p : (int?)null;
+            <div class="dev-quiz-question">
+                <p class="dev-quiz-prompt">@q.Prompt</p>
+                <div class="dev-quiz-options">
+                    @for (var oi = 0; oi < q.Options.Count; oi++)
+                    {
+                        var opt = oi;
+                        var isCorrect = q.CorrectIndex == opt;
+                        var isPicked = picked == opt;
+                        var cls = picked.HasValue ? (isCorrect ? "correct" : isPicked ? "wrong" : "") : "";
+                        <button type="button" class="dev-quiz-option @cls" disabled="@picked.HasValue" @onclick="() => Pick(qIndex, opt)">
+                            <b>@((char)('A' + opt)).</b> <span>@q.Options[opt]</span>
+                            @if (picked.HasValue && isCorrect) { <i class="bi bi-check-lg"></i> }
+                            else if (picked.HasValue && isPicked) { <i class="bi bi-x-lg"></i> }
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public DevArticle? Article { get; set; }
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private List<DevQuizQuestion> _questions = new();
+    private Dictionary<int, int> _picks = new();
+    private string _key = "";
+    private string? _articleId;
+
+    private int _answered => _picks.Count;
+    private int _correct => _questions.Count(q => _picks.TryGetValue(_questions.IndexOf(q), out var p) && p == q.CorrectIndex);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Article == null || Article.Id == _articleId) return;
+        _articleId = Article.Id;
+        _key = $"dev_quiz_{Article.Id}";
+
+        // Deterministic seed per article so the same quiz is shown across visits.
+        var seed = Article.Id.Aggregate(17, (acc, c) => acc * 31 + c);
+        _questions = DevArticleQuizBuilder.Build(Article, new Random(seed));
+        _picks = new Dictionary<int, int>();
+
+        try
+        {
+            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", _key);
+            if (!string.IsNullOrEmpty(raw))
+            {
+                var saved = JsonSerializer.Deserialize<Dictionary<int, int>>(raw);
+                if (saved != null && saved.Count > 0)
+                    _picks = saved;
+            }
+        }
+        catch { }
+    }
+
+    private async Task Pick(int qIndex, int opt)
+    {
+        if (_picks.ContainsKey(qIndex)) return;
+        _picks[qIndex] = opt;
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", _key, JsonSerializer.Serialize(_picks));
+        }
+        catch { }
+    }
+}

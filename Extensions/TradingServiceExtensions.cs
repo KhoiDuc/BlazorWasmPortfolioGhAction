@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 namespace BlazorWasmPortfolioGhAction.Extensions;
@@ -123,6 +123,11 @@ public static class TradingServiceExtensions
         });
         services.AddScoped<BlazorWasmPortfolioGhAction.Services.Toeic.IDailyVocabService,
             BlazorWasmPortfolioGhAction.Services.Toeic.DailyVocabService>();
+        services.AddHttpClient<BlazorWasmPortfolioGhAction.Services.Toeic.IToeicProgressSyncService,
+            BlazorWasmPortfolioGhAction.Services.Toeic.ToeicProgressSyncService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
 
         return services;
     }

@@ -992,16 +992,7 @@ Accept: application/json
     [Fact]
     public void TestApiDocumentationSeriesExistsAndValid()
     {
-        var path = Path.GetFullPath("../../../../../wwwroot/sample-data/dev-learning.json");
-        Assert.True(File.Exists(path), $"File not found at: {path}");
-
-        var json = File.ReadAllText(path);
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-
-        var data = JsonSerializer.Deserialize<DevBlogData>(json, options);
-        Assert.NotNull(data);
-
-        var series = data.SeriesList.FirstOrDefault(s => s.Id == "dotnet-api-documentation-and-testing-series");
+        var series = DevLearningData.LoadSeries("dotnet-api-documentation-and-testing-series");
         Assert.NotNull(series);
         Assert.Equal("backend", series.Category);
         Assert.Equal(5, series.Articles.Count);

@@ -1,0 +1,392 @@
+@using BlazorWasmPortfolioGhAction.Services.Toeic
+@using BlazorWasmPortfolioGhAction.Services.Trading.Broker
+@using System.Text.Json
+@implements IDisposable
+
+<div class="toeic-mock">
+    @if (_phase == "intro")
+    {
+        <div class="toeic-mock-intro">
+            <h2 class="toeic-section-title"><i class="bi bi-stopwatch-fill text-warning"></i> Reading Mock Test (Part 5 Style)</h2>
+            <p class="toeic-section-desc">
+                Làm bài thi thử gồm câu ngữ pháp và câu điền dạng từ (Word Form) sinh từ kho 2.300 từ.
+                Có đồng hồ đếm ngược, đánh dấu câu, bảng điều hướng và chấm điểm theo công thức quy đổi ETS.
+                Bài thi được lưu cục bộ để xem lại lịch sử.
+            </p>
+
+            <div class="toeic-mock-settings">
+                <label>
+                    <span>Số câu</span>
+                    <select class="toeic-search-input" style="width:auto;padding:.4rem 1rem;" @bind="_questionCount">
+                        <option value="25">25 câu (nhanh)</option>
+                        <option value="50">50 câu</option>
+                        <option value="100">100 câu (Reading)</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Thời gian (phút)</span>
+                    <select class="toeic-search-input" style="width:auto;padding:.4rem 1rem;" @bind="_durationMinutes">
+                        <option value="20">20</option>
+                        <option value="40">40</option>
+                        <option value="75">75 (chuẩn Reading)</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="toeic-mock-intro-actions">
+                <button type="button" class="toeic-timer-btn primary" @onclick="Start">
+                    <i class="bi bi-play-fill me-1"></i> Bắt đầu thi
+                </button>
+                @if (_history.Count > 0)
+                {
+                    <span class="toeic-mock-best">Lần tốt nhất: <b>@_history.Max(h => h.ReadingScore)</b>/495 · @_history.Count lần đã làm</span>
+                }
+            </div>
+        </div>
+    }
+    else if (_phase == "test" && _questions.Count > 0)
+    {
+        var q = _questions[_index];
+        <div class="toeic-mock-bar">
+            <div class="toeic-mock-timer @(_timeLeft <= 300 ? "danger" : "")">
+                <i class="bi bi-clock-history"></i> @FormatTime(_timeLeft)
+            </div>
+            <div class="toeic-mock-progress-text">
+                Câu <b>@(_index + 1)</b> / @_questions.Count · Đã trả lời <b>@_answers.Count</b>
+            </div>
+            <button type="button" class="toeic-timer-btn primary" @onclick="Submit">
+                <i class="bi bi-send-check me-1"></i> Nộp bài
+            </button>
+        </div>
+
+        <div class="toeic-mock-body">
+            <div class="toeic-mock-question-card">
+                <div class="toeic-mock-qhead">
+                    <span class="toeic-tag">@(q.Kind == MockQuestionKind.Grammar ? "Grammar" : "Word Form")</span>
+                    <button type="button"
+                            class="toeic-mock-flag @(_flagged.Contains(_index) ? "active" : "")"
+                            @onclick="() => ToggleFlag(_index)"
+                            title="Đánh dấu xem lại">
+                        <i class="bi @(_flagged.Contains(_index) ? "bi-flag-fill" : "bi-flag")"></i>
+                        @(_flagged.Contains(_index) ? "Đã đánh dấu" : "Đánh dấu")
+                    </button>
+                </div>
+
+                <p class="toeic-mock-prompt">@q.Prompt</p>
+
+                <div class="toeic-mock-options">
+                    @for (var i = 0; i < q.Options.Count; i++)
+                    {
+                        var optIndex = i;
+                        var selected = _answers.TryGetValue(_index, out var picked) && picked == optIndex;
+                        <button type="button"
+                                class="toeic-mock-option @(selected ? "selected" : "")"
+                                @onclick="() => Pick(optIndex)">
+                            <b>@((char)('A' + optIndex)).</b>
+                            <span>@q.Options[optIndex]</span>
+                        </button>
+                    }
+                </div>
+
+                <div class="toeic-mock-nav">
+                    <button type="button" class="toeic-timer-btn secondary" @onclick="Prev" disabled="@(_index == 0)">
+                        <i class="bi bi-arrow-left me-1"></i> Câu trước
+                    </button>
+                    @if (_answers.ContainsKey(_index))
+                    {
+                        <button type="button" class="toeic-tool-btn" @onclick="() => ClearAnswer(_index)">Xóa chọn</button>
+                    }
+                    <button type="button" class="toeic-timer-btn primary" @onclick="Next" disabled="@(_index >= _questions.Count - 1)">
+                        Câu tiếp <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                </div>
+            </div>
+
+            <aside class="toeic-mock-grid" aria-label="Bảng điều hướng câu hỏi">
+                @for (var i = 0; i < _questions.Count; i++)
+                {
+                    var n = i;
+                    var cls = n == _index ? "current" : _flagged.Contains(n) ? "flagged" : _answers.ContainsKey(n) ? "answered" : "";
+                    <button type="button" class="toeic-mock-cell @cls" @onclick="() => Jump(n)">@(n + 1)</button>
+                }
+            </aside>
+        </div>
+    }
+    else if (_phase == "result" && _result != null)
+    {
+        var r = _result;
+        <div class="toeic-mock-result">
+            <h2 class="toeic-section-title"><i class="bi bi-award-fill text-warning"></i> Kết quả bài thi</h2>
+            <div class="toeic-mock-score-row">
+                <div class="toeic-mock-score-card">
+                    <span class="lbl">Reading (quy đổi)</span>
+                    <span class="val">@r.ReadingScore<small>/495</small></span>
+                </div>
+                <div class="toeic-mock-score-card">
+                    <span class="lbl">Số câu đúng</span>
+                    <span class="val">@r.Correct<small>/@r.Total</small></span>
+                </div>
+                <div class="toeic-mock-score-card">
+                    <span class="lbl">CEFR ước tính</span>
+                    <span class="val">@ToeicScoreCalculator.Cefr(r.ReadingScore * 2)</span>
+                </div>
+                <div class="toeic-mock-score-card">
+                    <span class="lbl">Thời gian làm</span>
+                    <span class="val" style="font-size:1.2rem;">@FormatTime(r.TimeSpentSeconds)</span>
+                </div>
+            </div>
+
+            <div class="toeic-mock-breakdown">
+                <span>Word Form: <b>@r.WordFormCorrect/@r.WordFormTotal</b></span>
+                <span>Grammar: <b>@r.GrammarCorrect/@r.GrammarTotal</b></span>
+                <span>Bỏ trống: <b>@(r.Total - r.Answered)</b></span>
+            </div>
+
+            <div class="toeic-mock-result-actions">
+                <button type="button" class="toeic-timer-btn primary" @onclick="Start"><i class="bi bi-arrow-repeat me-1"></i> Làm lại</button>
+                <button type="button" class="toeic-timer-btn secondary" @onclick="BackToIntro">Về màn hình chính</button>
+                <button type="button" class="toeic-tool-btn" @onclick="() => _showReview = !_showReview">
+                    @(_showReview ? "Ẩn" : "Xem") chi tiết @(_result.Wrong.Count) câu sai
+                </button>
+            </div>
+
+            @if (_showReview)
+            {
+                @foreach (var item in r.Wrong)
+                {
+                    var q = item.Question;
+                    <div class="toeic-mock-review-item">
+                        <div class="toeic-mock-review-head">
+                            <b>Câu @(item.Index + 1)</b>
+                            <span class="toeic-tag">@(q.Kind == MockQuestionKind.Grammar ? "Grammar" : "Word Form")</span>
+                        </div>
+                        <p class="toeic-mock-prompt-sm">@q.Prompt</p>
+                        <div class="toeic-mock-review-answer wrong">
+                            Bạn chọn: @(item.Picked >= 0 ? $"{((char)('A' + item.Picked))}. {q.Options[item.Picked]}" : "(bỏ trống)")
+                        </div>
+                        <div class="toeic-mock-review-answer right">
+                            Đáp án: @(((char)('A' + q.CorrectIndex))). @q.Options[q.CorrectIndex]
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(q.Explanation))
+                        {
+                            <div class="toeic-mock-review-explain">@q.Explanation</div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public ToeicData Data { get; set; } = default!;
+
+    private const string HistoryKey = "toeic_mock_history";
+
+    private string _phase = "intro";
+    private int _questionCount = 50;
+    private int _durationMinutes = 40;
+    private List<MockQuestion> _questions = new();
+    private Dictionary<int, int> _answers = new();
+    private HashSet<int> _flagged = new();
+    private int _index;
+    private int _timeLeft;
+    private DateTime _startedAt;
+    private Timer? _timer;
+    private MockResult? _result;
+    private bool _showReview;
+    private List<MockResult> _history = new();
+    private bool _loaded;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _loaded) return;
+        _loaded = true;
+        try
+        {
+            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", HistoryKey);
+            if (!string.IsNullOrEmpty(raw))
+                _history = JsonSerializer.Deserialize<List<MockResult>>(raw) ?? new();
+            StateHasChanged();
+        }
+        catch { }
+    }
+
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IBrokerAuthService BrokerAuth { get; set; } = default!;
+
+    private void Start()
+    {
+        var rng = new Random();
+        _questions = ToeicMockTestBuilder.Build(Data, _questionCount, rng);
+        if (_questions.Count == 0) return;
+
+        _answers = new();
+        _flagged = new();
+        _index = 0;
+        _result = null;
+        _showReview = false;
+        _timeLeft = _durationMinutes * 60;
+        _startedAt = DateTime.UtcNow;
+        _phase = "test";
+
+        _timer?.Dispose();
+        _timer = new Timer(_ =>
+        {
+            if (_phase != "test") return;
+            _timeLeft--;
+            if (_timeLeft <= 0)
+            {
+                _timeLeft = 0;
+                _ = InvokeAsync(Submit);
+            }
+            else
+            {
+                _ = InvokeAsync(StateHasChanged);
+            }
+        }, null, 1000, 1000);
+    }
+
+    private void Pick(int optIndex)
+    {
+        _answers[_index] = optIndex;
+        if (_index < _questions.Count - 1)
+        {
+            _index++;
+        }
+    }
+
+    private void ClearAnswer(int i)
+    {
+        _answers.Remove(i);
+    }
+
+    private void ToggleFlag(int i)
+    {
+        if (!_flagged.Remove(i)) _flagged.Add(i);
+    }
+
+    private void Next()
+    {
+        if (_index < _questions.Count - 1) _index++;
+    }
+
+    private void Prev()
+    {
+        if (_index > 0) _index--;
+    }
+
+    private void Jump(int i) => _index = i;
+
+    private async Task Submit()
+    {
+        if (_phase != "test") return;
+        _timer?.Dispose();
+        _timer = null;
+        _phase = "result";
+
+        var wrong = new List<MockWrong>();
+        int correct = 0, wordFormCorrect = 0, wordFormTotal = 0, grammarCorrect = 0, grammarTotal = 0;
+        for (var i = 0; i < _questions.Count; i++)
+        {
+            var q = _questions[i];
+            var picked = _answers.TryGetValue(i, out var p) ? p : -1;
+            var isRight = picked == q.CorrectIndex;
+            if (q.Kind == MockQuestionKind.WordForm)
+            {
+                wordFormTotal++;
+                if (isRight) wordFormCorrect++;
+            }
+            else
+            {
+                grammarTotal++;
+                if (isRight) grammarCorrect++;
+            }
+
+            if (isRight)
+            {
+                correct++;
+            }
+            else
+            {
+                wrong.Add(new MockWrong(i, picked, q));
+            }
+        }
+
+        var rawReading = _questions.Count > 0 ? (int)Math.Round(100.0 * correct / _questions.Count) : 0;
+        var readingScore = ToeicScoreCalculator.ReadingScaled(rawReading);
+        var spent = (int)Math.Max(0, (DateTime.UtcNow - _startedAt).TotalSeconds);
+
+        _result = new MockResult
+        {
+            TakenAt = DateTime.UtcNow,
+            Total = _questions.Count,
+            Answered = _answers.Count,
+            Correct = correct,
+            WordFormCorrect = wordFormCorrect,
+            WordFormTotal = wordFormTotal,
+            GrammarCorrect = grammarCorrect,
+            GrammarTotal = grammarTotal,
+            ReadingScore = readingScore,
+            TimeSpentSeconds = spent,
+            Wrong = wrong
+        };
+
+        _history.Insert(0, _result);
+        _history = _history.Take(20).ToList();
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", HistoryKey, JsonSerializer.Serialize(_history));
+        }
+        catch { }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void BackToIntro()
+    {
+        _phase = "intro";
+        _result = null;
+    }
+
+    private static string FormatTime(int seconds)
+    {
+        if (seconds < 0) seconds = 0;
+        return $"{seconds / 60:D2}:{seconds % 60:D2}";
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        _timer = null;
+    }
+
+    private sealed class MockResult
+    {
+        public DateTime TakenAt { get; set; }
+        public int Total { get; set; }
+        public int Answered { get; set; }
+        public int Correct { get; set; }
+        public int WordFormCorrect { get; set; }
+        public int WordFormTotal { get; set; }
+        public int GrammarCorrect { get; set; }
+        public int GrammarTotal { get; set; }
+        public int ReadingScore { get; set; }
+        public int TimeSpentSeconds { get; set; }
+        public List<MockWrong> Wrong { get; set; } = new();
+    }
+
+    private sealed class MockWrong
+    {
+        public MockWrong(int index, int picked, MockQuestion question)
+        {
+            Index = index;
+            Picked = picked;
+            Question = question;
+        }
+
+        public int Index { get; set; }
+        public int Picked { get; set; }
+        public MockQuestion Question { get; set; }
+    }
+}

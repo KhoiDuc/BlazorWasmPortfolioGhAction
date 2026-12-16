@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http.Json;
@@ -44,6 +44,8 @@ public partial class DevLearning
     private string? _copiedArticleCardId = null;
 
     private HashSet<string> _bookmarkedIds = new();
+    private HashSet<string> _readArticleIds = new();
+    private bool _showReadOnlyFilter = false;
 
     private static readonly JsonSerializerOptions _jsonOpts = new()
     {
@@ -548,6 +550,29 @@ public partial class DevLearning
         }
         catch { }
     }
+
+    private async void MarkArticleRead(string articleId)
+    {
+        if (!_readArticleIds.Add(articleId)) return;
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", "dev_blog_read", JsonSerializer.Serialize(_readArticleIds));
+        }
+        catch { }
+    }
+
+    private void ToggleReadFilter()
+    {
+        _showReadOnlyFilter = !_showReadOnlyFilter;
+        if (_showReadOnlyFilter)
+        {
+            _showOnlyBookmarks = false;
+            _viewMode = ViewMode.Feed;
+            _activeArticle = null;
+        }
+    }
+
+    private int ReadCount => _readArticleIds.Count;
 
     private async Task ToggleBookmark(string articleId)
     {

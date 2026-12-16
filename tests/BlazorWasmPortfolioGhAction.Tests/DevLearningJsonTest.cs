@@ -7,28 +7,20 @@ namespace BlazorWasmPortfolioGhAction.Tests;
 
 public class DevLearningJsonTest
 {
-    private static string FindPath() => ToeicJsonTest.FindDataPath("dev-learning.json");
+    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
     [Fact]
     public void TestDevLearningJsonDeserialization()
     {
-        var path = FindPath();
-        Assert.True(File.Exists(path), $"File not found at: {path}");
-        var json = File.ReadAllText(path);
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var data = JsonSerializer.Deserialize<DevBlogData>(json, options);
-        Assert.NotNull(data);
+        var data = DevLearningData.LoadIndex();
         Assert.NotEmpty(data.SeriesList);
     }
 
     [Fact]
     public void TestAllSeriesCategoriesMapped()
     {
-        var path = FindPath();
-        var json = File.ReadAllText(path);
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var data = JsonSerializer.Deserialize<DevBlogData>(json, options);
-        Assert.NotNull(data);
+        var data = DevLearningData.LoadIndex();
+        Assert.NotEmpty(data.SeriesList);
 
         var validCategories = new HashSet<string> { "devops", "backend", "cloud", "ai", "standards" };
 
@@ -42,11 +34,8 @@ public class DevLearningJsonTest
     [Fact]
     public void TestArticlesStartFromLesson1AndSequential()
     {
-        var path = FindPath();
-        var json = File.ReadAllText(path);
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var data = JsonSerializer.Deserialize<DevBlogData>(json, options);
-        Assert.NotNull(data);
+        var data = DevLearningData.LoadIndex();
+        Assert.NotEmpty(data.SeriesList);
 
         foreach (var s in data.SeriesList)
         {
@@ -63,10 +52,42 @@ public class DevLearningJsonTest
     [Fact]
     public void TestNoCorruptedArrowsInJson()
     {
-        var path = FindPath();
-        var json = File.ReadAllText(path);
-        Assert.DoesNotContain("$ ightarrow$", json);
-        Assert.DoesNotContain("$ ightarrow", json);
+        // Check the index and every split series file.
+        var indexPath = DevLearningData.FindDataPath("dev-learning-index.json");
+        Assert.DoesNotContain("$ ightarrow$", File.ReadAllText(indexPath));
+
+        var data = DevLearningData.LoadIndex();
+        var seriesDir = Path.Combine(Path.GetDirectoryName(indexPath)!, "dev-learning");
+        foreach (var s in data.SeriesList)
+        {
+            var seriesPath = Path.Combine(seriesDir, s.Id + ".json");
+            Assert.True(File.Exists(seriesPath), $"Series file missing for {s.Id}");
+            var json = File.ReadAllText(seriesPath);
+            Assert.DoesNotContain("$ ightarrow$", json);
+            Assert.DoesNotContain("$ ightarrow", json);
+        }
+    }
+
+    [Fact]
+    public void TestEveryIndexSeriesHasFullSeriesFileWithMatchingArticles()
+    {
+        var data = DevLearningData.LoadIndex();
+        Assert.NotEmpty(data.SeriesList);
+
+        foreach (var s in data.SeriesList)
+        {
+            var full = DevLearningData.LoadSeries(s.Id);
+            Assert.Equal(s.Id, full.Id);
+            Assert.Equal(s.Category, full.Category);
+            Assert.Equal(s.Articles.Count, full.Articles.Count);
+
+            for (int i = 0; i < s.Articles.Count; i++)
+            {
+                Assert.Equal(s.Articles[i].Id, full.Articles[i].Id);
+                Assert.Equal($"Bài {i + 1}", full.Articles[i].LessonNumber);
+                Assert.NotEmpty(full.Articles[i].Sections);
+            }
+        }
     }
 
     [Theory]

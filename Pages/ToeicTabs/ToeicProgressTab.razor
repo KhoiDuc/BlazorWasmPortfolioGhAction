@@ -1,0 +1,312 @@
+﻿@using BlazorWasmPortfolioGhAction.Services.Toeic
+@using System.Text.Json
+@implements IDisposable
+
+@* Note: JSON of complex result (with Question objects) is stored; use plain progress export separately. *@
+<div class="toeic-progress">
+    <div class="toeic-section-header">
+        <h2 class="toeic-section-title"><i class="bi bi-graph-up-arrow text-success"></i> Tiến độ học tập TOEIC</h2>
+        <p class="toeic-section-desc">
+            Tổng hợp tiến độ lưu trên trình duyệt: từ đã học, thẻ SRS, mini quiz ngữ pháp, bài thi thử và hoạt động theo ngày.
+            Có thể xuất/nhập JSON để sao lưu hoặc chuyển máy, và đồng bộ khi đăng nhập Broker.
+        </p>
+    </div>
+
+    @if (_loading)
+    {
+        <div style="text-align:center;padding:2rem;"><div class="spinner-border text-warning" role="status"></div></div>
+    }
+    else
+    {
+        <div class="toeic-progress-grid">
+            <div class="toeic-progress-card">
+                <span class="label">Từ đã đánh dấu thuộc</span>
+                <span class="value">@_learned.Count<small>/@_totalWords</small></span>
+                <div class="bar"><span style="width:@Pct(_learned.Count, _totalWords)%"></span></div>
+            </div>
+            <div class="toeic-progress-card">
+                <span class="label">Thẻ SRS đã học</span>
+                <span class="value">@_srs.Count<small>/@_totalWords</small></span>
+                <div class="bar"><span style="width:@Pct(_srs.Count, _totalWords)%"></span></div>
+            </div>
+            <div class="toeic-progress-card">
+                <span class="label">Đến hạn ôn hôm nay</span>
+                <span class="value">@_dueCount</span>
+                <span class="hint">Trong @_srs.Count thẻ đã học</span>
+            </div>
+            <div class="toeic-progress-card">
+                <span class="label">Mini Quiz ngữ pháp đã làm</span>
+                <span class="value">@_grammarAnswered<small>/@_grammarTotal</small></span>
+                <div class="bar"><span style="width:@Pct(_grammarAnswered, _grammarTotal)%"></span></div>
+            </div>
+            <div class="toeic-progress-card">
+                <span class="label">Bài thi thử đã làm</span>
+                <span class="value">@_mockCount</span>
+                <span class="hint">@(_mockBest > 0 ? $"Cao nhất: {_mockBest}/495" : "Chưa có bài nào")</span>
+            </div>
+            <div class="toeic-progress-card">
+                <span class="label">Chuỗi ngày học</span>
+                <span class="value">@_streak</span>
+                <span class="hint">@string.Join(", ", _activityDays.Take(7).Select(d => d))</span>
+            </div>
+        </div>
+
+        <div class="toeic-progress-actions">
+            <button type="button" class="toeic-timer-btn primary" @onclick="ExportAsync" disabled="@_busy">
+                <i class="bi bi-download me-1"></i> Xuất JSON
+            </button>
+            <label class="toeic-timer-btn secondary" style="cursor:pointer;">
+                <i class="bi bi-upload me-1"></i> Nhập JSON
+                <InputFile OnChange="ImportAsync" accept=".json" style="display:none" />
+            </label>
+            <button type="button" class="toeic-timer-btn secondary" @onclick="SyncAsync" disabled="@(_busy || _syncing)">
+                <i class="bi bi-cloud-arrow-up me-1"></i> @(_syncing ? "Đang đồng bộ..." : "Đồng bộ lên Broker API")
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_message))
+        {
+            <div class="toeic-progress-message" role="status">@_message</div>
+        }
+
+        <h3 class="toeic-section-title" style="font-size:1.1rem;margin-top:2rem;">
+            <i class="bi bi-clock-history"></i> Lịch sử bài thi thử
+        </h3>
+        @if (_mockHistory.Count == 0)
+        {
+            <p class="toeic-section-desc">Chưa có bài thi thử nào. Hãy làm một bài trong tab Mock Test.</p>
+        }
+        else
+        {
+            <div class="toeic-table-responsive">
+                <table class="toeic-cheat-table">
+                    <thead>
+                        <tr><th>Ngày</th><th>Số câu</th><th>Đúng</th><th>Reading</th><th>Thời gian</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var h in _mockHistory.Take(15))
+                        {
+                            <tr>
+                                <td>@h.TakenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@h.Total</td>
+                                <td>@h.Correct (@(h.Total > 0 ? (100.0 * h.Correct / h.Total).ToString("F0") : "0")%)</td>
+                                <td><b>@h.ReadingScore</b></td>
+                                <td>@TimeSpan.FromSeconds(h.TimeSpentSeconds).ToString(@"mm\:ss")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public ToeicData Data { get; set; } = default!;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IToeicProgressSyncService ProgressSync { get; set; } = default!;
+
+    private bool _loading = true;
+    private bool _busy;
+    private bool _syncing;
+    private string? _message;
+
+    private HashSet<string> _learned = new();
+    private Dictionary<string, SrsEntry> _srs = new();
+    private Dictionary<string, int> _grammar = new();
+    private List<MockHistoryRow> _mockHistory = new();
+    private List<string> _activityDays = new();
+
+    private int _totalWords => Data.VocabCategories.Sum(c => c.Items.Count);
+    private int _grammarTotal => Data.GrammarTopics.Sum(t => t.MiniQuiz.Count);
+    private int _grammarAnswered => _grammar.Count;
+    private int _dueCount => _srs.Values.Count(e => e.Due.Date <= DateTime.UtcNow.Date);
+    private int _mockCount => _mockHistory.Count;
+    private int _mockBest => _mockHistory.Count > 0 ? _mockHistory.Max(h => h.ReadingScore) : 0;
+    private int _streak
+    {
+        get
+        {
+            var set = _activityDays.ToHashSet();
+            var streak = 0;
+            var day = DateTime.UtcNow.Date;
+            while (set.Contains(day.ToString("yyyy-MM-dd")))
+            {
+                streak++;
+                day = day.AddDays(-1);
+            }
+            return streak;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            var learnedRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_learned_words");
+            if (!string.IsNullOrEmpty(learnedRaw))
+                _learned = (JsonSerializer.Deserialize<List<string>>(learnedRaw) ?? new()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var srsRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_srs");
+            if (!string.IsNullOrEmpty(srsRaw))
+                _srs = JsonSerializer.Deserialize<Dictionary<string, SrsEntry>>(srsRaw) ?? new();
+
+            var grammarRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_grammar_quiz_answers");
+            if (!string.IsNullOrEmpty(grammarRaw))
+                _grammar = JsonSerializer.Deserialize<Dictionary<string, int>>(grammarRaw) ?? new();
+
+            var mockRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_mock_history");
+            if (!string.IsNullOrEmpty(mockRaw))
+            {
+                using var doc = JsonDocument.Parse(mockRaw);
+                if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var el in doc.RootElement.EnumerateArray())
+                    {
+                        _mockHistory.Add(new MockHistoryRow(
+                            el.TryGetProperty("TakenAt", out var t) || el.TryGetProperty("takenAt", out t) ? t.GetDateTime() : DateTime.MinValue,
+                            el.TryGetProperty("Total", out var total) || el.TryGetProperty("total", out total) ? total.GetInt32() : 0,
+                            el.TryGetProperty("Correct", out var c) || el.TryGetProperty("correct", out c) ? c.GetInt32() : 0,
+                            el.TryGetProperty("ReadingScore", out var rs) || el.TryGetProperty("readingScore", out rs) ? rs.GetInt32() : 0,
+                            el.TryGetProperty("TimeSpentSeconds", out var ts) || el.TryGetProperty("timeSpentSeconds", out ts) ? ts.GetInt32() : 0));
+                    }
+                }
+            }
+
+            var activityRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_activity_days");
+            if (!string.IsNullOrEmpty(activityRaw))
+                _activityDays = (JsonSerializer.Deserialize<List<string>>(activityRaw) ?? new()).OrderByDescending(d => d).ToList();
+        }
+        catch { }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string Pct(int a, int b) => b <= 0 ? "0" : Math.Min(100, Math.Round(100.0 * a / b)).ToString("F0");
+
+    private async Task ExportAsync()
+    {
+        _busy = true;
+        try
+        {
+            var payload = new Dictionary<string, JsonElement>
+            {
+                ["exportedAt"] = JsonSerializer.SerializeToElement(DateTime.UtcNow),
+                ["toeic_learned_words"] = JsonSerializer.SerializeToElement(_learned),
+                ["toeic_srs"] = JsonSerializer.SerializeToElement(_srs),
+                ["toeic_grammar_quiz_answers"] = JsonSerializer.SerializeToElement(_grammar),
+                ["toeic_mock_history"] = await ReadRawElementAsync("toeic_mock_history"),
+                ["toeic_activity_days"] = JsonSerializer.SerializeToElement(_activityDays),
+                ["toeic_mastered_traps"] = await ReadRawElementAsync("toeic_mastered_traps")
+            };
+            var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+            await JS.InvokeVoidAsync("toeicProgress.download", $"toeic-progress-{DateTime.UtcNow:yyyyMMdd}.json", json);
+            _message = "Đã xuất file JSON tiến độ TOEIC.";
+        }
+        catch (Exception ex)
+        {
+            _message = $"Xuất thất bại: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task<JsonElement> ReadRawElementAsync(string key)
+    {
+        try
+        {
+            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", key);
+            if (!string.IsNullOrWhiteSpace(raw))
+                using (var doc = JsonDocument.Parse(raw))
+                    return doc.RootElement.Clone();
+        }
+        catch { }
+        return JsonSerializer.SerializeToElement<object?>(null);
+    }
+
+    private async Task ImportAsync(InputFileChangeEventArgs e)
+    {
+        _busy = true;
+        try
+        {
+            using var stream = e.File.OpenReadStream(5 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            var json = await reader.ReadToEndAsync();
+            using var doc = JsonDocument.Parse(json);
+            var imported = 0;
+            foreach (var key in new[] { "toeic_learned_words", "toeic_srs", "toeic_grammar_quiz_answers", "toeic_mock_history", "toeic_activity_days", "toeic_mastered_traps" })
+            {
+                if (doc.RootElement.TryGetProperty(key, out var value) && value.ValueKind != JsonValueKind.Null)
+                {
+                    await JS.InvokeVoidAsync("localStorage.setItem", key, value.GetRawText());
+                    imported++;
+                }
+            }
+            _message = imported > 0 ? $"Đã nhập {imported} nhóm dữ liệu tiến độ." : "File JSON không chứa dữ liệu TOEIC hợp lệ.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _message = $"Nhập thất bại: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SyncAsync()
+    {
+        _syncing = true;
+        _message = null;
+        try
+        {
+            var raw = await ReadRawElementAsync("toeic_mock_history");
+            var result = await ProgressSync.PushAsync(new ToeicProgressSnapshot
+            {
+                LearnedWords = _learned.ToList(),
+                Srs = _srs,
+                GrammarAnswers = _grammar,
+                MockHistory = raw,
+                ActivityDays = _activityDays
+            });
+            _message = result.Message;
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    public void Dispose() { }
+
+    private sealed class MockHistoryRow
+    {
+        public DateTime TakenAt { get; set; }
+        public int Total { get; set; }
+        public int Correct { get; set; }
+        public int ReadingScore { get; set; }
+        public int TimeSpentSeconds { get; set; }
+
+        public MockHistoryRow(DateTime takenAt, int total, int correct, int readingScore, int timeSpentSeconds)
+        {
+            TakenAt = takenAt;
+            Total = total;
+            Correct = correct;
+            ReadingScore = readingScore;
+            TimeSpentSeconds = timeSpentSeconds;
+        }
+    }
+}

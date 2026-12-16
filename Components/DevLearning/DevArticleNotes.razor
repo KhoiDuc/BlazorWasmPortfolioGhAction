@@ -1,0 +1,94 @@
+@using BlazorWasmPortfolioGhAction.Pages
+@using BlazorWasmPortfolioGhAction.Services.DevLearning
+@inject IJSRuntime JS
+
+<div class="dev-notes-box">
+    <div class="dev-notes-header">
+        <i class="bi bi-journal-text"></i>
+        <span>@(CultureService.IsEnglish ? "My Notes" : "Ghi Chú Cá Nhân")</span>
+        <span class="dev-notes-status">@_status</span>
+    </div>
+    <textarea class="dev-notes-input"
+              rows="4"
+              placeholder="@(CultureService.IsEnglish ? "Jot down key takeaways, questions, or code snippets..." : "Ghi lại ý chính, câu hỏi hoặc đoạn code cần nhớ...")"
+              value="@_value"
+              @oninput="OnInput"></textarea>
+</div>
+
+@code {
+    [Parameter] public string ArticleId { get; set; } = "";
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private const string StorageKey = "dev_article_notes";
+    private string _value = "";
+    private string _status = "";
+    private bool _loaded;
+    private System.Threading.Timer? _saveTimer;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded && _lastId == ArticleId) return;
+        _lastId = ArticleId;
+        await LoadAsync();
+    }
+
+    private string _lastId = "";
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", StorageKey);
+            if (!string.IsNullOrEmpty(raw))
+            {
+                var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(raw);
+                if (dict != null && dict.TryGetValue(ArticleId, out var note))
+                    _value = note;
+                else
+                    _value = "";
+            }
+            else
+            {
+                _value = "";
+            }
+        }
+        catch
+        {
+            _value = "";
+        }
+        _loaded = true;
+        _status = "";
+    }
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        _value = e.Value?.ToString() ?? "";
+        _status = CultureService.IsEnglish ? "Saving..." : "Đang lưu...";
+        _saveTimer?.Dispose();
+        _saveTimer = new System.Threading.Timer(_ => _ = FlushAsync(), null, 600, System.Threading.Timeout.Infinite);
+    }
+
+    private async Task FlushAsync()
+    {
+        try
+        {
+            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", StorageKey);
+            var dict = string.IsNullOrEmpty(raw)
+                ? new Dictionary<string, string>()
+                : JsonSerializer.Deserialize<Dictionary<string, string>>(raw) ?? new Dictionary<string, string>();
+
+            if (string.IsNullOrWhiteSpace(_value))
+                dict.Remove(ArticleId);
+            else
+                dict[ArticleId] = _value;
+
+            await JS.InvokeVoidAsync("localStorage.setItem", StorageKey, JsonSerializer.Serialize(dict));
+            _status = CultureService.IsEnglish ? "Saved" : "Đã lưu";
+        }
+        catch
+        {
+            _status = "";
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+}
