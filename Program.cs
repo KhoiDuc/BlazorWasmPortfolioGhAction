@@ -41,7 +41,7 @@ public static partial class Program
         builder.Services.AddScoped<ComponentBus>();
         builder.Services.AddScoped<RandomFactsService>();
         builder.Services.AddScoped<QRCodeService>();
-        builder.Services.AddAutoMapper(typeof(AutoMapperProfile));
+        
         builder.Services.AddGraphQLClient();
 
         builder.Services.AddSingleton<StateContainer>();

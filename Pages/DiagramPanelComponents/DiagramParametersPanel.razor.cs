@@ -1,4 +1,3 @@
-using AutoMapper;
 using BlazorComponentBus;
 using BlazorWasmPortfolioGhAction.Events;
 using BlazorWasmPortfolioGhAction.Shared.Model;
@@ -14,9 +13,6 @@ public partial class DiagramParametersPanel
     [Inject]
     public ComponentBus Bus { get; set; } = default!;
 
-    [Inject]
-    public IMapper Mapper { get; set; } = default!;
-
     [Parameter]
     public DiagramParametersModel ParametersModel { get; set; } = new();
 
@@ -27,14 +23,28 @@ public partial class DiagramParametersPanel
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
-        _parametersViewModel = Mapper.Map<DiagramParametersViewModel>(ParametersModel);
+        _parametersViewModel = new DiagramParametersViewModel
+        {
+            Width = ParametersModel.Width.ToString(),
+            Height = ParametersModel.Height.ToString(),
+            GridStep = ParametersModel.GridStep.ToString(),
+            ShowGrid = ParametersModel.ShowGrid
+        };
         _editContext = new(_parametersViewModel);
         _validationMessagesStore = new(_editContext);
     }
 
+    private static int ParseOrMin(string? s) => int.TryParse(s, out var n) ? n : DiagramParametersViewModel.MinPositiveInt;
+
     public void ChangeParameters()
     {
-        var parametersModel = Mapper.Map<DiagramParametersModel>(_parametersViewModel);
+        var parametersModel = new DiagramParametersModel
+        {
+            Width = ParseOrMin(_parametersViewModel.Width),
+            Height = ParseOrMin(_parametersViewModel.Height),
+            GridStep = ParseOrMin(_parametersViewModel.GridStep),
+            ShowGrid = _parametersViewModel.ShowGrid
+        };
         Bus.Publish(new DiagramParametersChangedEvent { Parameters = parametersModel });
     }
 
