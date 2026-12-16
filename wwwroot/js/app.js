@@ -171,3 +171,74 @@ window.scrollToTop = function () {
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
 };
+/* Cuộn một element vào vùng nhìn thấy (tôn trọng prefers-reduced-motion). */
+window.scrollElementToView = function (el) {
+    if (!el) return;
+    var behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    el.scrollIntoView({ behavior: behavior, block: 'start' });
+};
+
+/* =============================================================================
+   XSCROLL — báo hiệu thanh tab ngang còn nội dung bị cắt
+   Gắn .xscroll lên vùng cuộn; helper sẽ bật/tắt .has-xscroll-left / -right
+   trên phần tử cha để CSS (.xscroll-fade) hiện gradient mờ ở mép.
+   ============================================================================= */
+window.xscroll = (function () {
+    var scheduled = false;
+
+    function sync(el) {
+        var shell = el.parentElement;
+        if (!shell) return;
+
+        var max = el.scrollWidth - el.clientWidth;
+        var canScroll = max > 1;
+
+        shell.classList.toggle('has-xscroll-left', canScroll && el.scrollLeft > 2);
+        shell.classList.toggle('has-xscroll-right', canScroll && el.scrollLeft < max - 2);
+    }
+
+    function bind(el) {
+        if (el.dataset.xscrollBound === '1') return;
+        el.dataset.xscrollBound = '1';
+
+        el.addEventListener('scroll', function () { sync(el); }, { passive: true });
+
+        if (window.ResizeObserver) {
+            new ResizeObserver(function () { sync(el); }).observe(el);
+        }
+    }
+
+    function scan() {
+        scheduled = false;
+        document.querySelectorAll('.xscroll').forEach(function (el) {
+            bind(el);
+            sync(el);
+        });
+    }
+
+    function schedule() {
+        if (scheduled) return;
+        scheduled = true;
+        window.requestAnimationFrame(scan);
+    }
+
+    return { refresh: schedule };
+})();
+
+(function () {
+    function start() {
+        window.xscroll.refresh();
+
+        // Blazor có thể render lại/thay thế các thanh tab => quét lại khi DOM đổi.
+        new MutationObserver(function () { window.xscroll.refresh(); })
+            .observe(document.body, { childList: true, subtree: true });
+
+        window.addEventListener('resize', function () { window.xscroll.refresh(); });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+})();

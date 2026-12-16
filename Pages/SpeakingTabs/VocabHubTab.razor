@@ -1,14 +1,18 @@
 @* VocabHubTab.razor — Kho từ vựng & ma trận tra cứu thông minh phong cách Studio *@
+@inject IJSRuntime JS
 
 <div class="vocab-hub-container">
+    @{ if (_page > TotalPages) { _page = TotalPages; } }
+
     <!-- Hub Header & Filters -->
-    <div class="vocab-hub-toolbar">
+    <div class="vocab-hub-toolbar" @ref="_toolbarRef">
         <div class="vocab-search-box">
             <i class="bi bi-search" aria-hidden="true"></i>
             <input type="search"
                    placeholder="Tìm từ vựng, nghĩa tiếng Việt, ví dụ..."
                    @bind="_search"
                    @bind:event="oninput"
+                   @bind:after="ResetPage"
                    aria-label="Tìm từ vựng" />
             @if (!string.IsNullOrWhiteSpace(_search))
             {
@@ -19,7 +23,7 @@
         </div>
 
         <div class="vocab-select-group">
-            <select @bind="_selectedGroup" class="vocab-select" aria-label="Lọc theo chủ đề">
+            <select @bind="_selectedGroup" @bind:after="ResetPage" class="vocab-select" aria-label="Lọc theo chủ đề">
                 <option value="all">Tất cả chủ đề (@Data.Vocab.Count từ)</option>
                 @foreach (var g in _groupLabels)
                 {
@@ -27,7 +31,7 @@
                 }
             </select>
 
-            <select @bind="_selectedFilter" class="vocab-select" aria-label="Lọc theo tính chất">
+            <select @bind="_selectedFilter" @bind:after="ResetPage" class="vocab-select" aria-label="Lọc theo tính chất">
                 <option value="all">Tất cả tính chất (@Data.Vocab.Count)</option>
                 <option value="common">🔥 Đời thường quen thuộc (@Data.Vocab.Count(v => v.Common))</option>
                 <option value="priority">⭐ Cụm ưu tiên Speaking (@Data.Vocab.Count(v => v.Priority))</option>
@@ -36,7 +40,7 @@
                 <option value="learned">✓ Đã thuộc (@Data.Vocab.Count(v => Learned.Contains(v.En)))</option>
             </select>
 
-            <select @bind="_selectedKind" class="vocab-select" aria-label="Lọc theo loại từ">
+            <select @bind="_selectedKind" @bind:after="ResetPage" class="vocab-select" aria-label="Lọc theo loại từ">
                 <option value="all">Tất cả loại từ</option>
                 <option value="idiom">💬 Thành ngữ & Cụm tự nhiên (Idioms)</option>
                 <option value="phrasal verb">⚡ Cụm động từ (Phrasal Verbs)</option>
@@ -50,13 +54,13 @@
 
     <!-- Quick Category Chips -->
     <div class="vocab-chips-bar">
-        <button type="button" class="vocab-chip @(_selectedGroup == "all" ? "active" : "")" @onclick='() => _selectedGroup = "all"'>
+        <button type="button" class="vocab-chip @(_selectedGroup == "all" ? "active" : "")" @onclick='() => SetGroup("all")'>
             ✨ Tất cả (@Data.Vocab.Count)
         </button>
         @foreach (var g in _quickChips)
         {
             var count = Data.Vocab.Count(v => v.Group == g.Key);
-            <button type="button" class="vocab-chip @(_selectedGroup == g.Key ? "active" : "")" @onclick="() => _selectedGroup = g.Key">
+            <button type="button" class="vocab-chip @(_selectedGroup == g.Key ? "active" : "")" @onclick="() => SetGroup(g.Key)">
                 @g.Value (@count)
             </button>
         }
@@ -65,7 +69,11 @@
     <!-- Summary Stats Bar -->
     <div class="vocab-meta-bar">
         <div class="vocab-count-info">
-            Hiển thị <b>@FilteredVocab.Count</b> / @Data.Vocab.Count từ vựng
+            Hiển thị <b>@PagedVocab.Count</b> / @FilteredVocab.Count từ vựng
+            @if (TotalPages > 1)
+            {
+                <span class="vocab-page-info">· Trang <b>@_page</b>/@TotalPages</span>
+            }
             @if (_selectedGroup != "all" || _selectedFilter != "all" || _selectedKind != "all" || !string.IsNullOrWhiteSpace(_search))
             {
                 <button type="button" class="vocab-chip-reset" @onclick="ResetFilters">
@@ -83,7 +91,7 @@
     <div class="vocab-grid">
         @if (FilteredVocab.Any())
         {
-            @foreach (var item in FilteredVocab)
+            @foreach (var item in PagedVocab)
             {
                 var isLearned = Learned.Contains(item.En);
                 <div class="vocab-card @(isLearned ? "is-learned" : "")">
@@ -153,6 +161,38 @@
             </div>
         }
     </div>
+
+    <!-- Pagination -->
+    @if (TotalPages > 1)
+    {
+        <nav class="vocab-pager" aria-label="Phân trang kho từ vựng">
+            <button type="button" class="vocab-pager-btn" disabled="@(_page <= 1)"
+                    @onclick="() => GoToPage(_page - 1)" aria-label="Trang trước">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+
+            @foreach (var p in PageWindow)
+            {
+                if (p == 0)
+                {
+                    <span class="vocab-pager-gap" aria-hidden="true">…</span>
+                }
+                else
+                {
+                    <button type="button"
+                            class="vocab-pager-btn @(p == _page ? "active" : "")"
+                            aria-current="@(p == _page ? "page" : null)"
+                            aria-label="Trang @p"
+                            @onclick="() => GoToPage(p)">@p</button>
+                }
+            }
+
+            <button type="button" class="vocab-pager-btn" disabled="@(_page >= TotalPages)"
+                    @onclick="() => GoToPage(_page + 1)" aria-label="Trang sau">
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+        </nav>
+    }
 </div>
 
 @code {
@@ -166,6 +206,10 @@
     private string _selectedGroup = "all";
     private string _selectedFilter = "all";
     private string _selectedKind = "all";
+
+    private const int PageSize = 24;
+    private int _page = 1;
+    private ElementReference _toolbarRef;
 
     private readonly Dictionary<string, string> _groupLabels = new()
     {
@@ -266,5 +310,62 @@
         _selectedGroup = "all";
         _selectedFilter = "all";
         _selectedKind = "all";
+        _page = 1;
+    }
+
+    private void SetGroup(string group)
+    {
+        _selectedGroup = group;
+        _page = 1;
+    }
+
+    private void ResetPage() => _page = 1;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredVocab.Count / (double)PageSize));
+
+    private List<VocabItem> PagedVocab =>
+        FilteredVocab.Skip((_page - 1) * PageSize).Take(PageSize).ToList();
+
+    /// <summary>Dải số trang hiển thị: 1 … 4 5 6 … 22 (0 = dấu lược).</summary>
+    private List<int> PageWindow
+    {
+        get
+        {
+            var total = TotalPages;
+            if (total <= 7)
+            {
+                return Enumerable.Range(1, total).ToList();
+            }
+
+            var window = new List<int> { 1 };
+            var start = Math.Max(2, _page - 1);
+            var end = Math.Min(total - 1, _page + 1);
+
+            if (start > 2) window.Add(0);
+            for (var i = start; i <= end; i++) window.Add(i);
+            if (end < total - 1) window.Add(0);
+
+            window.Add(total);
+            return window;
+        }
+    }
+
+    private async Task GoToPage(int page)
+    {
+        var target = Math.Clamp(page, 1, TotalPages);
+        if (target == _page) return;
+
+        _page = target;
+
+        if (_toolbarRef.Context is null) return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("scrollElementToView", _toolbarRef);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Mạch SignalR đã đóng — bỏ qua việc cuộn.
+        }
     }
 }
