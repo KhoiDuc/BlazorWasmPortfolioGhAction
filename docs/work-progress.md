@@ -83,85 +83,21 @@ Các file đã sửa:
 
 ---
 
-## 2. ❌ CHƯA LÀM — Việc cần tiếp tục
+## 2. Việc còn lại
 
-### 🔴 Blockers (ưu tiên số 1)
+> Cập nhật 2026-12-17: đã xong blocker build, nối UI DevLearning, CSS notes/quiz/mock/progress, async void, warning, resx parity, CI PR, README, test builder, bỏ AutoMapper/Newtonsoft, persist Flashcards.
 
-- [ ] **BUILD ĐANG FAIL — 2 lỗi CS0102** `The type 'X' already contains a definition for 'JS'`
-  - File: `Components/DevLearning/DevArticleNotes.razor` dòng 3 và `Components/DevLearning/DevArticleQuiz.razor` dòng 3
-  - Nguyên nhân: vừa có `@inject IJSRuntime JS` ở đầu file, **vừa** có `[Inject] private IJSRuntime JS` trong `@code { }`
-  - Cách sửa: xoá dòng `@inject IJSRuntime JS` ở đầu **hoặc** xoá `[Inject]` trong `@code` (giữ 1 cái thôi)
-  - Sau khi sửa: `dotnet build BlazorWasmPortfolioGhAction.csproj -c Release` phải về **0 Error**
+### Còn mở
 
-### 🟠 Tính năng đang dở dang
-
-- [ ] **Nối markup DevLearning.razor** — code-behind đã xong nhưng UI chưa hiển thị. Cần chèn 3 chỗ:
-  1. **Trong reader** (`@* Article Navigation Footer *@`, khoảng dòng 334): chèn trước `<footer class="dev-article-footer-nav">`:
-     ```razor
-     <DevArticleNotes ArticleId="@_activeArticle.Id" />
-     <DevArticleQuiz Article="@_activeArticle" />
-     ```
-  2. **Sidebar lesson item** (`dev-lesson-meta-row`, khoảng dòng 148): thêm dấu ✓ đã đọc:
-     ```razor
-     @if (_readArticleIds.Contains(art.Id))
-     {
-         <i class="bi bi-check-circle-fill dev-read-icon ms-auto" title="Đã đọc"></i>
-     }
-     ```
-  3. **Feed toolbar** (sau chip `level-4`, khoảng dòng 496): thêm chip lọc "Đã đọc":
-     ```razor
-     <button type="button" class="dev-level-chip dev-read-chip @(_showReadOnlyFilter ? "active" : "")"
-             @onclick="ToggleReadFilter">
-         <span>✅ @(CultureService.IsEnglish ? "Already Read" : "Đã Đọc")</span>
-         <span class="dev-level-count">@ReadCount</span>
-     </button>
-     ```
-  > Ghi chú: lần thử tự động trước đó **fail vì anchor string không khớp** (file dùng CRLF + emoji) — nên dùng `edit` thủ công với ngữ cảnh ngắn thay vì replace nguyên khối.
-
-- [ ] **Viết CSS cho các component mới** — hiện **chưa có style nào**, UI sẽ trông "trần":
-  - `wwwroot/css/dev-learning.css`: `.dev-notes-box`, `.dev-notes-header`, `.dev-notes-input`, `.dev-notes-status`, `.dev-read-icon`, `.dev-read-chip`
-  - `wwwroot/css/dev-learning.css`: `.dev-quiz-box`, `.dev-quiz-header`, `.dev-quiz-score`, `.dev-quiz-question`, `.dev-quiz-prompt`, `.dev-quiz-options`, `.dev-quiz-option` (+ `.correct`, `.wrong`)
-  - `wwwroot/css/toeic.css`: `.toeic-mock*` (~20 class: `-intro`, `-settings`, `-bar`, `-timer`, `-body`, `-question-card`, `-option`, `-grid`, `-cell`, `-result`, `-score-card`, `-review-item`…) và `.toeic-progress*` (`-grid`, `-card`, `-bar`, `-actions`, `-message`)
-  - **Quan trọng:** dùng CSS variables có sẵn (`--color-bg-surface`, `--color-text-primary`, `--color-border`, `--color-brand-symbol`) để **tự động đúng cả dark mode và light mode**
-
-- [ ] **i18n cho TOEIC/DevLearning mới** — hiện text hardcode tiếng Việt trong component mới.
-  - `Resources/SharedResources.resx` (VI) và `SharedResources.en.resx` (EN) **chưa có key** `Toeic_Mock*`, `Toeic_Progress*`, `Dev_Notes*`, `Dev_Quiz*`
-  - Baseline hiện tại: **VI = 1309 key, EN = 1270 key** → EN đang thiếu 45 key của Trading (xem mục dưới)
-
-### 🟡 Nợ kỹ thuật đã phát hiện nhưng chưa sửa
-
-- [ ] **EN resx thiếu 45 key** so với VI (toàn bộ nhóm `Trading_BrokerSell*`, `Trading_BrokerRealized*`, `Trading_BrokerPerf*`, `Trading_BrokerQuickSell*`, `Trading_BrokerTag*`, `Trading_BrokerAiQuestion*`, `Tool_turnstile_*`)
-- [ ] **EN resx thừa 6 key** không có trong VI: `Common_Loading`, `Common_Saving`, `Common_LoadingAria`, `Common_LoadingData`, `Common_Searching`, `Nav_LoadingPage`
-- [ ] **README sai số liệu:** badge ghi "32 Passed" nhưng thực tế **62 test**; config mẫu ghi `Wiki.RepoOwner` trong khi code dùng `Wiki:GitHubOwner`
-- [ ] **Workflow CI** chỉ trigger `push: [master]`, không có `pull_request` → push thẳng mới biết đỏ
-- [ ] **`async void` còn 6 chỗ** chưa sửa: `Components/Stopwatch/Stopwatch.razor:49`, `Components/TimerControl/TimerControl.razor:50`, `Pages/ToeicTabs/VocabMatchGame.razor:253`, `Pages/BindingEnergyCalculator.razor:277`, `Pages/QRGenerator.razor.cs:106`, `Shared/MainLayout.razor:62`
-- [ ] **`MarkArticleRead` vừa thêm cũng là `async void`** — nên đổi thành `_ = MarkArticleReadAsync(...)` trả `Task`
-- [ ] **CS4014** tại `Pages/Trading/Components/BrokerPositionEditor.razor.cs:267` (`AddTag` gọi thiếu `await`) → có thể race khi lưu vị thế
-- [ ] **31 warning build** chưa dọn: chủ yếu `CS8618` (non-nullable property) ở các `*.razor.cs`, `CS0168` (`ex` không dùng) ở `QRGenerator.razor.cs:119` + `JokeQuotes.razor:138`, `CS0414` ở `DiscordNotifier.razor:137`
-- [ ] **`UpdateDevLearningJsonWith*Series()`** trong 3 Builder test vẫn trỏ `dev-learning.json` đã xoá
-
-### 🟢 Tối ưu chưa làm (đã đo, chưa sửa)
-
-- [ ] **Asset tĩnh ~22 MB** — nặng nhất trong repo:
-  - `wwwroot/images` = **10.7 MB** (`degree2.png` 3.5 MB, `degree3.png` 2.1 MB, `degree1.png` 1.8 MB, `photo2.jpg` 1.2 MB, `transcript1.png` 1.0 MB) → chuyển WebP + resize
-  - `wwwroot/files` = **6.3 MB** (`khoicv.doc.pdf` 3.9 MB) → nén PDF, xoá `khoicv.doc` (235 KB) nếu không dùng
-  - `wwwroot/sample-data` = **4.8 MB** (`toeic.json` 1.2 MB load nguyên khối khi vào `/learning/toeic`) → lazy-load theo tab
-- [ ] **Dependency thừa:**
-  - `AutoMapper` chỉ dùng cho **1 mapping** (`DiagramParametersPanel`) và đang bị `NoWarn NU1903` → bỏ, map tay
-  - `Newtonsoft.Json` chỉ dùng 3 file (`WikiBlock.razor`, `contentHolder.cs`, `RandomFactModel.cs`) → chuyển `System.Text.Json`
-  - `Meziantou.Framework` (meta-package) kéo nhiều subpackage đã reference lẻ → bỏ meta
-  - `Meziantou.GitLabClient` — grep source = **0 chỗ dùng**
-- [ ] **Repo `.git` = 1.1 GiB** (lịch sử ảnh/bootstrap cũ) → cân nhắc BFG/fresh repo
-- [ ] **PWA/offline**: `index.html` chủ động **unregister service worker** (do bug 99% loader) → sau khi fix cache mới bật lại offline cho TOEIC/Speaking
-
-### 🔵 Tính năng lớn chưa động tới
-
-- [ ] **Trading:** backtest đa chiến lược + thống kê winrate tổng hợp, trade journal, đồng bộ TCBS định kỳ
-- [ ] **Wiki CMS:** tìm kiếm full-text trong nội dung, lịch sử phiên bản, preview trước khi lưu. `WikiBlock.RemoveSection()` hiện là **placeholder rỗng**
-- [ ] **Command Flashcards:** `_mastered` **không persist** (mất khi F5), chưa có quiz/ghi chú
-- [ ] **Test coverage:** chưa có test cho `HtmlSanitizerService`, `CustomAuthStateProvider`, `ToeicMockTestBuilder`, `DevArticleQuizBuilder`
-
----
+- [ ] **i18n TOEIC**: toàn bộ khu Pages/ToeicTabs/* hiện chỉ có tiếng Việt (quy ước hiện tại). Muốn song ngữ phải làm đồng loạt, không riêng Mock/Progress.
+- [ ] **CA1416** x4 ở Services/Jwt/JwtCodec.cs (RSA.Create/ECDsa.Create không hỗ trợ trên browser): cần quyết định gỡ tính năng RSA/ECDSA hoặc suppress có chủ đích.
+- [ ] **AngleSharp 1.4.0** (transitive của Stilo.Editor, moderate) vẫn bị NoWarn NU1902.
+- [ ] UpdateDevLearningJsonWith*Series() trong 3 Builder test vẫn trỏ dev-learning.json đã xoá.
+- [ ] **Asset tĩnh ~22 MB**: wwwroot/images 10.7 MB (png -> WebP), wwwroot/files 6.3 MB (nén PDF), 	oeic.json 1.2 MB (lazy-load theo tab).
+- [ ] Meziantou.Framework meta-package kéo thừa subpackage (Meziantou.GitLabClient **đang được dùng** bởi GitLabRetryJobs/GitLabRunPipeline, không bỏ).
+- [ ] Repo .git ~1.1 GiB, cân nhắc BFG.
+- [ ] PWA/offline: index.html đang unregister service worker.
+- [ ] Tính năng lớn: Trading backtest đa chiến lược, Wiki CMS (WikiBlock.RemoveSection() rỗng), test cho HtmlSanitizerService/CustomAuthStateProvider.
 
 ## 3. Lệnh kiểm chứng
 

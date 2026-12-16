@@ -52,12 +52,29 @@ public partial class CommandFlashcards : CultureAwareComponent
         ResetDeck();
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    private const string MasteredKey = "cmd_flashcards_mastered";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender) return;
+        _dotNetRef = DotNetObjectReference.Create(this);
+        try
         {
-            _dotNetRef = DotNetObjectReference.Create(this);
+            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", MasteredKey);
+            var ids = string.IsNullOrEmpty(raw) ? null : JsonSerializer.Deserialize<List<string>>(raw);
+            if (ids is { Count: > 0 })
+            {
+                _mastered = new HashSet<string>(ids);
+                StateHasChanged();
+            }
         }
+        catch { }
+    }
+
+    private async Task SaveMasteredAsync()
+    {
+        try { await JS.InvokeVoidAsync("localStorage.setItem", MasteredKey, JsonSerializer.Serialize(_mastered)); }
+        catch { }
     }
 
     private IEnumerable<Flashcard> AllCards => _data?.Decks.SelectMany(d => d.Cards) ?? Enumerable.Empty<Flashcard>();
@@ -100,6 +117,7 @@ public partial class CommandFlashcards : CultureAwareComponent
             _mastered.Remove(_currentCard.Id);
         else
             _mastered.Add(_currentCard.Id);
+        _ = SaveMasteredAsync();
     }
 
     private async Task Speak(string text, string lang = "en-US")
