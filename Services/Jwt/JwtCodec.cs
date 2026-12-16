@@ -1,3 +1,5 @@
+// ponytail: RSA/ECDsa.Create throw PlatformNotSupportedException on browser; callers catch and return null. Upgrade: server-side verify if PEM keys must work in WASM.
+#pragma warning disable CA1416
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;

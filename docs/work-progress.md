@@ -90,7 +90,7 @@ Các file đã sửa:
 ### Còn mở
 
 - [ ] **i18n TOEIC**: toàn bộ khu Pages/ToeicTabs/* hiện chỉ có tiếng Việt (quy ước hiện tại). Muốn song ngữ phải làm đồng loạt, không riêng Mock/Progress.
-- [ ] **CA1416** x4 ở Services/Jwt/JwtCodec.cs (RSA.Create/ECDsa.Create không hỗ trợ trên browser): cần quyết định gỡ tính năng RSA/ECDSA hoặc suppress có chủ đích.
+- [x] **CA1416** ở `JwtCodec`: suppress có chủ đích (`#pragma` + `ponytail:`), caller đã catch.
 - [ ] **AngleSharp 1.4.0** (transitive của Stilo.Editor, moderate) vẫn bị NoWarn NU1902.
 - [ ] UpdateDevLearningJsonWith*Series() trong 3 Builder test vẫn trỏ dev-learning.json đã xoá.
 - [ ] **Asset tĩnh ~22 MB**: wwwroot/images 10.7 MB (png -> WebP), wwwroot/files 6.3 MB (nén PDF), 	oeic.json 1.2 MB (lazy-load theo tab).

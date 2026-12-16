@@ -852,37 +852,4 @@ app.Run();
             Assert.False(string.IsNullOrWhiteSpace(art.SummaryVi));
         }
     }
-
-    // Helper method to regenerate or update json if needed
-    internal static void UpdateDevLearningJsonWithAuthSeries()
-    {
-        var path = Path.GetFullPath("../../../../../wwwroot/sample-data/dev-learning.json");
-        Assert.True(File.Exists(path), $"File not found at: {path}");
-
-        var json = File.ReadAllText(path);
-        var options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            WriteIndented = true,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-        };
-
-        var data = JsonSerializer.Deserialize<DevBlogData>(json, options);
-        Assert.NotNull(data);
-
-        var newSeries = BuildSeries();
-        var index = data.SeriesList.FindIndex(s => s.Id == newSeries.Id);
-        if (index >= 0)
-        {
-            data.SeriesList[index] = newSeries;
-        }
-        else
-        {
-            // Insert right after the first series (infrastructure) or at index 1
-            data.SeriesList.Insert(1, newSeries);
-        }
-
-        var updatedJson = JsonSerializer.Serialize(data, options);
-        File.WriteAllText(path, updatedJson);
-    }
 }

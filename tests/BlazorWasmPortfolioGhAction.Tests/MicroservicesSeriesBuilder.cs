@@ -1069,36 +1069,4 @@ volumes:
             Assert.False(string.IsNullOrWhiteSpace(art.SummaryVi));
         }
     }
-
-    // Helper method to regenerate or update json if needed
-    internal static void UpdateDevLearningJsonWithModernInfrastructureSeries()
-    {
-        var path = Path.GetFullPath("../../../../../wwwroot/sample-data/dev-learning.json");
-        Assert.True(File.Exists(path), $"File not found at: {path}");
-
-        var json = File.ReadAllText(path);
-        var options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            WriteIndented = true,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-        };
-
-        var data = JsonSerializer.Deserialize<DevBlogData>(json, options);
-        Assert.NotNull(data);
-
-        var newSeries = BuildSeries();
-        var index = data.SeriesList.FindIndex(s => s.Id == newSeries.Id);
-        if (index >= 0)
-        {
-            data.SeriesList[index] = newSeries;
-        }
-        else
-        {
-            data.SeriesList.Insert(0, newSeries);
-        }
-
-        var updatedJson = JsonSerializer.Serialize(data, options);
-        File.WriteAllText(path, updatedJson);
-    }
 }
