@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace BlazorWasmPortfolioGhAction.Services.Toeic;
 
@@ -49,4 +49,15 @@ public static class ToeicScoreCalculator
         if (total >= 400) return "A2";
         return "A1";
     }
+
+    /// <summary>
+    /// Personal TOEIC score milestones taken by the learner (year -> total score).
+    /// </summary>
+    public static IReadOnlyList<ToeicScoreMilestone> PersonalMilestones { get; } = new[]
+    {
+        new ToeicScoreMilestone(2025, 650),
+        new ToeicScoreMilestone(2026, 703),
+    };
 }
+
+public sealed record ToeicScoreMilestone(int Year, int TotalScore);
