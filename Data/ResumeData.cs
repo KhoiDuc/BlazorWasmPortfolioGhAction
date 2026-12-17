@@ -278,6 +278,8 @@ public static class ResumeData
         },
         ToeicScores: new[]
         {
+            new ToeicScore(703, 2026),
+            new ToeicScore(686, 2025),
             new ToeicScore(600, 2024),
             new ToeicScore(686, 2023),
             new ToeicScore(595, 2022)
