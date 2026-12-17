@@ -89,7 +89,7 @@ Các file đã sửa:
 
 ### Còn mở
 
-- [ ] **i18n TOEIC**: toàn bộ khu Pages/ToeicTabs/* hiện chỉ có tiếng Việt (quy ước hiện tại). Muốn song ngữ phải làm đồng loạt, không riêng Mock/Progress.
+- [ ] **i18n TOEIC** (không làm, có chủ đích): ~420 dòng UI + nội dung `toeic.json` đều tiếng Việt cho người học Việt; dịch UI mà nội dung vẫn Việt sẽ lệch. Làm khi có yêu cầu song ngữ thật.
 - [x] **CA1416** ở `JwtCodec`: suppress có chủ đích (`#pragma` + `ponytail:`), caller đã catch.
 - [x] AngleSharp nâng 1.11.1 (direct), bỏ `NoWarn NU1902`.
 - [ ] UpdateDevLearningJsonWith*Series() trong 3 Builder test vẫn trỏ dev-learning.json đã xoá.
@@ -97,7 +97,7 @@ Các file đã sửa:
 - [ ] Meziantou.Framework meta-package kéo thừa subpackage (Meziantou.GitLabClient **đang được dùng** bởi GitLabRetryJobs/GitLabRunPipeline, không bỏ).
 - [ ] Repo .git ~1.1 GiB, cân nhắc BFG.
 - [ ] PWA/offline: index.html đang unregister service worker.
-- [x] `WikiBlock.RemoveSection()` đã làm (commit GitHub + reducer). Test `HtmlSanitizerService` có. Còn mở: Trading backtest đa chiến lược, test `CustomAuthStateProvider`.
+- [x] `WikiBlock.RemoveSection()` đã làm (commit GitHub + reducer). Test `HtmlSanitizerService`, `JwtExpiry`, `ProfitFactor` có. Backtest: nút "So sánh tất cả chiến lược" + profit factor. Fix: `CustomAuthStateProvider` giờ thực sự đăng xuất khi JWT hết hạn.
 
 ## 3. Lệnh kiểm chứng
 
