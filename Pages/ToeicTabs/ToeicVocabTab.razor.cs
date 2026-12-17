@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BlazorWasmPortfolioGhAction.Pages;
+using BlazorWasmPortfolioGhAction.Resources;
 using BlazorWasmPortfolioGhAction.Services.Toeic;
 using BlazorWasmPortfolioGhAction.Services.Trading.Broker;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
 
 namespace BlazorWasmPortfolioGhAction.Pages.ToeicTabs;
@@ -16,6 +18,7 @@ public partial class ToeicVocabTab : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IDailyVocabService DailyVocabService { get; set; } = default!;
     [Inject] private IBrokerAuthService BrokerAuth { get; set; } = default!;
+    [Inject] private IStringLocalizer<SharedResources> L { get; set; } = default!;
 
     [Parameter] public ToeicData Data { get; set; } = default!;
     [Parameter] public EventCallback<string> OnSpeak { get; set; }
@@ -518,14 +521,14 @@ public partial class ToeicVocabTab : IAsyncDisposable
         _audioCurrentIndex = 0;
     }
 
-    private string GetAudioPhaseLabel() => _audioIsPaused ? "Tạm dừng" : _audioPhase switch
+    private string GetAudioPhaseLabel() => _audioIsPaused ? L["ToeicVocab_PhasePaused"].Value : _audioPhase switch
     {
         "transition" => "Next word...",
-        "en" => "Đang đọc từ",
-        "vi" => "Nghĩa tiếng Việt",
-        "example" => "Câu ví dụ",
-        "shadow" => "Nghỉ nhại lại...",
-        _ => "Đang phát"
+        "en" => L["ToeicVocab_PhaseEn"].Value,
+        "vi" => L["ToeicVocab_PhaseVi"].Value,
+        "example" => L["ToeicVocab_PhaseExample"].Value,
+        "shadow" => L["ToeicVocab_PhaseShadow"].Value,
+        _ => L["ToeicVocab_PhasePlaying"].Value
     };
 
     [JSInvokable]

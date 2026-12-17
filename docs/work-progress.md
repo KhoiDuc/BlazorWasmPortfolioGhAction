@@ -89,7 +89,7 @@ Các file đã sửa:
 
 ### Còn mở
 
-- [ ] **i18n TOEIC** (không làm, có chủ đích): ~420 dòng UI + nội dung `toeic.json` đều tiếng Việt cho người học Việt; dịch UI mà nội dung vẫn Việt sẽ lệch. Làm khi có yêu cầu song ngữ thật.
+- [x] **i18n TOEIC**: `toeic.vi.json` + `toeic.en.json` (nội dung dịch EN, UI qua `SharedResources` 442+30 key), tab tự tải lại khi đổi ngôn ngữ. Trường `vi` trong bản EN chứa định nghĩa tiếng Anh.
 - [x] **CA1416** ở `JwtCodec`: suppress có chủ đích (`#pragma` + `ponytail:`), caller đã catch.
 - [x] AngleSharp nâng 1.11.1 (direct), bỏ `NoWarn NU1902`.
 - [ ] UpdateDevLearningJsonWith*Series() trong 3 Builder test vẫn trỏ dev-learning.json đã xoá.

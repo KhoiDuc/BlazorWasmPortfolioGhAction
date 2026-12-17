@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
-const input = path.join(root, "wwwroot", "sample-data", "toeic.json");
+const input = path.join(root, "wwwroot", "sample-data", "toeic.vi.json");
 const output = path.join(root, "reports", "toeic-vocab-audit.md");
 const data = JSON.parse(fs.readFileSync(input, "utf8"));
 const issues = [];

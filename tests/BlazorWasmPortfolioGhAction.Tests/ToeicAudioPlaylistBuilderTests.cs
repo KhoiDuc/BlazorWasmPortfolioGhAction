@@ -9,7 +9,7 @@ public class ToeicAudioPlaylistBuilderTests
 {
     private static ToeicData LoadToeicData()
     {
-        var path = ToeicJsonTest.FindDataPath("toeic.json");
+        var path = ToeicJsonTest.FindDataPath("toeic.vi.json");
         Assert.True(File.Exists(path), $"File not found at: {path}");
         var json = File.ReadAllText(path);
         var data = JsonSerializer.Deserialize<ToeicData>(json, new JsonSerializerOptions

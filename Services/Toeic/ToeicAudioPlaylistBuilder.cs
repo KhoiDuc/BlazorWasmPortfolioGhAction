@@ -32,7 +32,9 @@ public static partial class ToeicAudioPlaylistBuilder
             {
                 Id = ToeicAudioChannelId.Immersion,
                 Title = "English Immersion",
-                Description = "100% tiếng Anh: bài mẫu Speaking/Writing, câu ví dụ công sở và cụm động từ chuẩn luyện tai nghe.",
+                Description = L(data,
+                    "100% tiếng Anh: bài mẫu Speaking/Writing, câu ví dụ công sở và cụm động từ chuẩn luyện tai nghe.",
+                    "100% English: Speaking/Writing sample answers, office example sentences and phrasal verbs for listening practice."),
                 Icon = "bi-headphones",
                 Badge = "100% EN",
                 ItemCount = immersionCount
@@ -40,46 +42,56 @@ public static partial class ToeicAudioPlaylistBuilder
             new()
             {
                 Id = ToeicAudioChannelId.Modules,
-                Title = "28 Chuyên Đề Podcast",
-                Description = "Nghe tóm tắt và thuật ngữ đắt giá của 28 chuyên đề tri thức TOEIC theo từng nhóm kỹ năng.",
+                Title = L(data, "28 Chuyên Đề Podcast", "28 Topics Podcast"),
+                Description = L(data,
+                    "Nghe tóm tắt và thuật ngữ đắt giá của 28 chuyên đề tri thức TOEIC theo từng nhóm kỹ năng.",
+                    "Listen to summaries and key terms of 28 TOEIC knowledge topics, grouped by skill."),
                 Icon = "bi-collection-play-fill",
-                Badge = $"{data.Modules.Count} Chuyên đề",
+                Badge = $"{data.Modules.Count} {L(data, "Chuyên đề", "Topics")}",
                 ItemCount = data.Modules.Count
             },
             new()
             {
                 Id = ToeicAudioChannelId.Traps,
-                Title = "Bẫy Đề Thi & Mẹo 5s",
-                Description = "Nghe phân tích cạm bẫy Part 1–7 kèm câu bẫy, đáp án đúng và mẹo phản xạ nhanh.",
+                Title = L(data, "Bẫy Đề Thi & Mẹo 5s", "Traps & 5s Tips"),
+                Description = L(data,
+                    "Nghe phân tích cạm bẫy Part 1–7 kèm câu bẫy, đáp án đúng và mẹo phản xạ nhanh.",
+                    "Listen to Part 1–7 trap analyses with trap choices, correct answers and quick reflex tips."),
                 Icon = "bi-shield-exclamation",
-                Badge = $"{data.Traps.Count + data.QuickTricks.Count} Mục",
+                Badge = $"{data.Traps.Count + data.QuickTricks.Count} {L(data, "Mục", "Items")}",
                 ItemCount = data.Traps.Count + data.QuickTricks.Count
             },
             new()
             {
                 Id = ToeicAudioChannelId.AdvancedVocab,
-                Title = "Từ Vựng Nâng Cao",
-                Description = "Cặp từ dễ nhầm lẫn, cụm động từ (Phrasal Verbs) và nhóm từ Paraphrase hay gặp nhất.",
+                Title = L(data, "Từ Vựng Nâng Cao", "Advanced Vocab"),
+                Description = L(data,
+                    "Cặp từ dễ nhầm lẫn, cụm động từ (Phrasal Verbs) và nhóm từ Paraphrase hay gặp nhất.",
+                    "Most common confusable word pairs, phrasal verbs and paraphrase groups."),
                 Icon = "bi-lightning-charge-fill",
-                Badge = $"{advVocabCount} Mục",
+                Badge = $"{advVocabCount} {L(data, "Mục", "Items")}",
                 ItemCount = advVocabCount
             },
             new()
             {
                 Id = ToeicAudioChannelId.Grammar,
-                Title = "Ngữ Pháp 12 Trụ Cột",
-                Description = "Hệ thống công thức, quy tắc nhận diện nhanh và mẫu câu ví dụ trọng tâm Part 5–6.",
+                Title = L(data, "Ngữ Pháp 12 Trụ Cột", "12 Grammar Pillars"),
+                Description = L(data,
+                    "Hệ thống công thức, quy tắc nhận diện nhanh và mẫu câu ví dụ trọng tâm Part 5–6.",
+                    "Formulas, quick recognition rules and core example sentences for Part 5–6."),
                 Icon = "bi-diagram-3-fill",
-                Badge = $"{data.GrammarTopics.Count} Trụ cột",
+                Badge = $"{data.GrammarTopics.Count} {L(data, "Trụ cột", "Pillars")}",
                 ItemCount = data.GrammarTopics.Count
             },
             new()
             {
                 Id = ToeicAudioChannelId.VocabTopics,
-                Title = "Từ Vựng 42 Chủ Đề",
-                Description = "Toàn bộ kho từ vựng theo chủ đề, hỗ trợ lọc từ cốt lõi (Must-Know) hoặc phát theo từng bộ.",
+                Title = L(data, "Từ Vựng 42 Chủ Đề", "42 Vocabulary Topics"),
+                Description = L(data,
+                    "Toàn bộ kho từ vựng theo chủ đề, hỗ trợ lọc từ cốt lõi (Must-Know) hoặc phát theo từng bộ.",
+                    "Full vocabulary bank by topic, with filter for core (Must-Know) words or playback by set."),
                 Icon = "bi-journal-bookmark-fill",
-                Badge = $"{totalWords} Từ",
+                Badge = $"{totalWords} {L(data, "Từ", "Words")}",
                 ItemCount = totalWords
             }
         };
@@ -137,6 +149,10 @@ public static partial class ToeicAudioPlaylistBuilder
         cleaned = MultiSpaceRegex().Replace(cleaned, " ").Trim();
         return cleaned;
     }
+
+    private static string L(ToeicData data, string vi, string en) => data.IsEnglish ? en : vi;
+
+    private static string ViLang(ToeicData data) => data.IsEnglish ? "en" : "vi";
 
     private static void AddSegment(List<ToeicAudioSegment> segments, string lang, string? text, string phase, string? display = null)
     {
@@ -257,28 +273,29 @@ public static partial class ToeicAudioPlaylistBuilder
         foreach (var mod in filtered)
         {
             var segs = new List<ToeicAudioSegment>();
-            AddSegment(segs, "vi", $"Chuyên đề {mod.Num}: {mod.TitleVi}", "vi", $"Chuyên đề {mod.Num}: {mod.TitleVi}");
+            var header = L(data, $"Chuyên đề {mod.Num}: {mod.Title}", $"Topic {mod.Num}: {mod.Title}");
+            AddSegment(segs, ViLang(data), header, "vi", header);
             AddSegment(segs, "en", mod.Title, "en", mod.Title);
-            AddSegment(segs, "vi", mod.Summary, "vi", mod.Summary);
+            AddSegment(segs, ViLang(data), mod.Summary, "vi", mod.Summary);
 
             foreach (var cheat in mod.CheatItems)
             {
                 if (viFirst)
                 {
-                    AddSegment(segs, "vi", cheat.Meaning, "vi", cheat.Meaning);
+                    AddSegment(segs, ViLang(data), cheat.Meaning, "vi", cheat.Meaning);
                     AddSegment(segs, "en", cheat.Term, "en", cheat.Term);
                 }
                 else
                 {
                     AddSegment(segs, "en", cheat.Term, "en", cheat.Term);
-                    AddSegment(segs, "vi", cheat.Meaning, "vi", cheat.Meaning);
+                    AddSegment(segs, ViLang(data), cheat.Meaning, "vi", cheat.Meaning);
                 }
                 AddSegment(segs, "en", cheat.FormulaOrExample, "example", cheat.FormulaOrExample);
             }
 
             foreach (var kp in mod.KeyPoints.Take(3))
             {
-                AddSegment(segs, "vi", kp, "tip", kp);
+                AddSegment(segs, ViLang(data), kp, "tip", kp);
             }
 
             if (segs.Count > 0)
@@ -286,9 +303,9 @@ public static partial class ToeicAudioPlaylistBuilder
                 tracks.Add(new ToeicAudioTrack
                 {
                     Id = $"mod-{mod.Id}",
-                    Title = $"[{mod.Num}] {mod.TitleVi}",
-                    Subtitle = $"{mod.Title} · {mod.Skill}",
-                    Category = "28 Chuyên Đề",
+                    Title = $"[{mod.Num}] {mod.Title}",
+                    Subtitle = mod.Skill,
+                    Category = L(data, "28 Chuyên Đề", "28 Topics"),
                     Segments = segs
                 });
             }
@@ -310,16 +327,16 @@ public static partial class ToeicAudioPlaylistBuilder
                 AddSegment(segs, "en", trap.TrapChoice, "en", $"Trap: {trap.TrapChoice}");
                 AddSegment(segs, "en", trap.CorrectChoice, "example", $"Correct: {trap.CorrectChoice}");
             }
-            AddSegment(segs, "vi", $"{trap.Part}: {trap.Name}. {trap.Description}", "vi", $"{trap.Part}: {trap.Name}");
+            AddSegment(segs, ViLang(data), $"{trap.Part}: {trap.Name}. {trap.Description}", "vi", $"{trap.Part}: {trap.Name}");
             if (viFirst)
             {
                 AddSegment(segs, "en", trap.TrapChoice, "en", $"Trap: {trap.TrapChoice}");
                 AddSegment(segs, "en", trap.CorrectChoice, "example", $"Correct: {trap.CorrectChoice}");
             }
-            AddSegment(segs, "vi", $"Giải thích: {trap.Explanation}", "vi", trap.Explanation);
+            AddSegment(segs, ViLang(data), $"{L(data, "Giải thích:", "Explanation:")} {trap.Explanation}", "vi", trap.Explanation);
             if (!string.IsNullOrWhiteSpace(trap.ProTip))
             {
-                AddSegment(segs, "vi", $"Mẹo: {trap.ProTip}", "tip", $"Mẹo: {trap.ProTip}");
+                AddSegment(segs, ViLang(data), $"{L(data, "Mẹo:", "Tip:")} {trap.ProTip}", "tip", $"{L(data, "Mẹo:", "Tip:")} {trap.ProTip}");
             }
 
             if (segs.Count > 0)
@@ -328,8 +345,8 @@ public static partial class ToeicAudioPlaylistBuilder
                 {
                     Id = $"trap-{trap.Id}",
                     Title = $"{trap.Part} · {trap.Name}",
-                    Subtitle = $"Mức độ: {trap.DangerLevel}",
-                    Category = "Bẫy Đề Thi",
+                    Subtitle = $"{L(data, "Mức độ:", "Level:")} {trap.DangerLevel}",
+                    Category = L(data, "Bẫy Đề Thi", "Trap"),
                     Segments = segs
                 });
             }
@@ -338,7 +355,7 @@ public static partial class ToeicAudioPlaylistBuilder
         foreach (var trick in data.QuickTricks)
         {
             var segs = new List<ToeicAudioSegment>();
-            AddSegment(segs, "vi", $"Mẹo 5 giây {trick.Part}: {trick.Title}. {trick.Rule}", "tip", $"{trick.Title}: {trick.Rule}");
+            AddSegment(segs, ViLang(data), $"{L(data, "Mẹo 5 giây", "5s Tip")} {trick.Part}: {trick.Title}. {trick.Rule}", "tip", $"{trick.Title}: {trick.Rule}");
             AddSegment(segs, "en", trick.Example, "example", trick.Example);
 
             if (segs.Count > 0)
@@ -346,9 +363,9 @@ public static partial class ToeicAudioPlaylistBuilder
                 tracks.Add(new ToeicAudioTrack
                 {
                     Id = $"trick-{trick.Id}",
-                    Title = $"Mẹo 5s {trick.Part}: {trick.Title}",
-                    Subtitle = $"Tiết kiệm ~{trick.TimeSaveSeconds}s/câu",
-                    Category = "Mẹo 5s",
+                    Title = $"{L(data, "Mẹo 5s", "5s Tip")} {trick.Part}: {trick.Title}",
+                    Subtitle = L(data, $"Tiết kiệm ~{trick.TimeSaveSeconds}s/câu", $"Saves ~{trick.TimeSaveSeconds}s/question"),
+                    Category = L(data, "Mẹo 5s", "5s Tip"),
                     Segments = segs
                 });
             }
@@ -367,30 +384,30 @@ public static partial class ToeicAudioPlaylistBuilder
             var segs = new List<ToeicAudioSegment>();
             if (viFirst)
             {
-                AddSegment(segs, "vi", pair.Meaning1, "vi", $"{pair.Word1}: {pair.Meaning1}");
+                AddSegment(segs, ViLang(data), pair.Meaning1, "vi", $"{pair.Word1}: {pair.Meaning1}");
                 AddSegment(segs, "en", pair.Word1, "en", pair.Word1);
                 AddSegment(segs, "en", pair.Example1, "example", pair.Example1);
-                AddSegment(segs, "vi", pair.Meaning2, "vi", $"{pair.Word2}: {pair.Meaning2}");
+                AddSegment(segs, ViLang(data), pair.Meaning2, "vi", $"{pair.Word2}: {pair.Meaning2}");
                 AddSegment(segs, "en", pair.Word2, "en", pair.Word2);
                 AddSegment(segs, "en", pair.Example2, "example", pair.Example2);
             }
             else
             {
                 AddSegment(segs, "en", pair.Word1, "en", $"{pair.Word1} ({pair.Pos1})");
-                AddSegment(segs, "vi", pair.Meaning1, "vi", pair.Meaning1);
+                AddSegment(segs, ViLang(data), pair.Meaning1, "vi", pair.Meaning1);
                 AddSegment(segs, "en", pair.Example1, "example", pair.Example1);
                 AddSegment(segs, "en", pair.Word2, "en", $"{pair.Word2} ({pair.Pos2})");
-                AddSegment(segs, "vi", pair.Meaning2, "vi", pair.Meaning2);
+                AddSegment(segs, ViLang(data), pair.Meaning2, "vi", pair.Meaning2);
                 AddSegment(segs, "en", pair.Example2, "example", pair.Example2);
             }
-            AddSegment(segs, "vi", $"Phân biệt: {pair.DistinctionTip}", "tip", pair.DistinctionTip);
+            AddSegment(segs, ViLang(data), $"{L(data, "Phân biệt:", "Distinction:")} {pair.DistinctionTip}", "tip", pair.DistinctionTip);
 
             tracks.Add(new ToeicAudioTrack
             {
                 Id = $"conf-{pair.Word1}-{pair.Word2}",
                 Title = pair.PairTitle,
-                Subtitle = "Cặp từ dễ nhầm lẫn",
-                Category = "Từ Vựng Nâng Cao",
+                Subtitle = L(data, "Cặp từ dễ nhầm lẫn", "Confusable Pairs"),
+                Category = L(data, "Từ Vựng Nâng Cao", "Advanced Vocab"),
                 Segments = segs
             });
         }
@@ -400,13 +417,13 @@ public static partial class ToeicAudioPlaylistBuilder
             var segs = new List<ToeicAudioSegment>();
             if (viFirst)
             {
-                AddSegment(segs, "vi", pv.MeaningVi, "vi", pv.MeaningVi);
+                AddSegment(segs, ViLang(data), pv.MeaningVi, "vi", pv.MeaningVi);
                 AddSegment(segs, "en", pv.Verb, "en", pv.Verb);
             }
             else
             {
                 AddSegment(segs, "en", pv.Verb, "en", pv.Verb);
-                AddSegment(segs, "vi", pv.MeaningVi, "vi", pv.MeaningVi);
+                AddSegment(segs, ViLang(data), pv.MeaningVi, "vi", pv.MeaningVi);
             }
             if (!string.IsNullOrWhiteSpace(pv.Synonym))
             {
@@ -418,7 +435,7 @@ public static partial class ToeicAudioPlaylistBuilder
             {
                 Id = $"pv-{pv.Verb}",
                 Title = pv.Verb,
-                Subtitle = $"Đồng nghĩa: {pv.Synonym}",
+                Subtitle = $"{L(data, "Đồng nghĩa:", "Synonyms:")} {pv.Synonym}",
                 Category = "Phrasal Verbs",
                 Segments = segs
             });
@@ -432,14 +449,14 @@ public static partial class ToeicAudioPlaylistBuilder
                 var paraphraseList = string.Join(", ", item.Paraphrases);
                 if (viFirst)
                 {
-                    AddSegment(segs, "vi", item.Vi, "vi", item.Vi);
+                    AddSegment(segs, ViLang(data), item.Vi, "vi", item.Vi);
                     AddSegment(segs, "en", $"{item.Original}. {paraphraseList}", "en", $"{item.Original} → {paraphraseList}");
                 }
                 else
                 {
                     AddSegment(segs, "en", item.Original, "en", item.Original);
                     AddSegment(segs, "en", paraphraseList, "example", $"Paraphrases: {paraphraseList}");
-                    AddSegment(segs, "vi", item.Vi, "vi", item.Vi);
+                    AddSegment(segs, ViLang(data), item.Vi, "vi", item.Vi);
                 }
 
                 tracks.Add(new ToeicAudioTrack
@@ -463,14 +480,14 @@ public static partial class ToeicAudioPlaylistBuilder
         foreach (var g in data.GrammarTopics)
         {
             var segs = new List<ToeicAudioSegment>();
-            AddSegment(segs, "vi", g.Title, "vi", g.Title);
+            AddSegment(segs, ViLang(data), g.Title, "vi", g.Title);
             foreach (var rule in g.Rules)
             {
-                AddSegment(segs, "vi", rule, "vi", rule);
+                AddSegment(segs, ViLang(data), rule, "vi", rule);
             }
             foreach (var row in g.CheatTable.Take(5))
             {
-                AddSegment(segs, "vi", row.Label, "tip", row.Label);
+                AddSegment(segs, ViLang(data), row.Label, "tip", row.Label);
                 AddSegment(segs, "en", row.Examples, "example", row.Examples);
             }
 
@@ -481,7 +498,7 @@ public static partial class ToeicAudioPlaylistBuilder
                     Id = $"gram-{g.Id}",
                     Title = g.Title,
                     Subtitle = g.Formula,
-                    Category = "12 Trụ Cột Ngữ Pháp",
+                    Category = L(data, "12 Trụ Cột Ngữ Pháp", "12 Grammar Pillars"),
                     Segments = segs
                 });
             }
@@ -510,13 +527,13 @@ public static partial class ToeicAudioPlaylistBuilder
                 var segs = new List<ToeicAudioSegment>();
                 if (viFirst)
                 {
-                    AddSegment(segs, "vi", w.Vi, "vi", w.Vi);
+                    AddSegment(segs, ViLang(data), w.Vi, "vi", w.Vi);
                     AddSegment(segs, "en", w.En, "en", $"{w.En} {w.Ipa} ({w.Pos})");
                 }
                 else
                 {
                     AddSegment(segs, "en", w.En, "en", $"{w.En} {w.Ipa} ({w.Pos})");
-                    AddSegment(segs, "vi", w.Vi, "vi", w.Vi);
+                    AddSegment(segs, ViLang(data), w.Vi, "vi", w.Vi);
                 }
 
                 if (!string.IsNullOrWhiteSpace(w.Collocation))
@@ -529,7 +546,7 @@ public static partial class ToeicAudioPlaylistBuilder
                 {
                     Id = $"voc-{cat.Id}-{w.En}",
                     Title = $"{w.En} ({w.Pos})",
-                    Subtitle = $"{cat.NameVi} · {w.Vi}",
+                    Subtitle = cat.Name,
                     Category = cat.Name,
                     Segments = segs
                 });

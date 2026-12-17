@@ -1,4 +1,5 @@
 @using BlazorWasmPortfolioGhAction.Pages
+@inject IStringLocalizer<SharedResources> L
 
 <div class="toeic-overview-tab">
     <!-- Filter & Search Bar -->
@@ -7,22 +8,22 @@
             <button type="button"
                     class="toeic-filter-chip @(_selectedCategory == "All" ? "active" : "")"
                     @onclick='() => SetCategory("All")'>
-                Tất cả (28 Chuyên đề)
+                @L["ToeicOverview_FilterAll"]
             </button>
             <button type="button"
                     class="toeic-filter-chip @(_selectedCategory == "Traps" ? "active" : "")"
                     @onclick='() => SetCategory("Traps")'>
-                <i class="bi bi-shield-exclamation me-1"></i> Bẫy Đề Thi (Part 1–7)
+                <i class="bi bi-shield-exclamation me-1"></i> @L["ToeicOverview_FilterTraps"]
             </button>
             <button type="button"
                     class="toeic-filter-chip @(_selectedCategory == "Vocab" ? "active" : "")"
                     @onclick='() => SetCategory("Vocab")'>
-                <i class="bi bi-journal-text me-1"></i> Từ Vựng & Paraphrase
+                <i class="bi bi-journal-text me-1"></i> @L["ToeicOverview_FilterVocab"]
             </button>
             <button type="button"
                     class="toeic-filter-chip @(_selectedCategory == "Grammar" ? "active" : "")"
                     @onclick='() => SetCategory("Grammar")'>
-                <i class="bi bi-diagram-3 me-1"></i> Ngữ Pháp Trọng Tâm
+                <i class="bi bi-diagram-3 me-1"></i> @L["ToeicOverview_FilterGrammar"]
             </button>
             <button type="button"
                     class="toeic-filter-chip @(_selectedCategory == "Speaking" ? "active" : "")"
@@ -40,7 +41,7 @@
             <i class="bi bi-search" aria-hidden="true"></i>
             <input type="text"
                    class="toeic-search-input"
-                   placeholder="Tìm mẹo, từ vựng, công thức..."
+                   placeholder="@L["ToeicOverview_SearchPlaceholder"]"
                    @bind="_searchTerm"
                    @bind:event="oninput" />
         </div>
@@ -51,8 +52,8 @@
     {
         <div style="text-align: center; padding: 4rem 1rem; color: var(--color-text-muted);">
             <i class="bi bi-search" style="font-size: 2.5rem; display: block; margin-bottom: 1rem; opacity: 0.5;"></i>
-            <h4>Không tìm thấy chuyên đề phù hợp</h4>
-            <p>Vui lòng thử đổi từ khóa tìm kiếm hoặc chọn danh mục khác.</p>
+            <h4>@L["ToeicOverview_NoResultsTitle"]</h4>
+            <p>@L["ToeicOverview_NoResultsHint"]</p>
         </div>
     }
     else
@@ -69,11 +70,10 @@
                         </div>
                         <div class="toeic-mod-meta">
                             <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: space-between;">
-                                <span class="toeic-mod-num">Chuyên đề #@mod.Num</span>
+                                <span class="toeic-mod-num">@L["ToeicOverview_TopicNumber", mod.Num]</span>
                                 <span class="toeic-mod-skill-badge">@mod.Skill</span>
                             </div>
                             <h3 class="toeic-mod-title">@mod.Title</h3>
-                            <div class="toeic-mod-title-vi">@mod.TitleVi</div>
                         </div>
                     </div>
 
@@ -83,7 +83,7 @@
                     <!-- Key Highlights -->
                     <div class="toeic-mod-section">
                         <h5 class="toeic-mod-section-title">
-                            <i class="bi bi-star-fill text-warning me-1"></i> Điểm Nhấn Trọng Tâm
+                            <i class="bi bi-star-fill text-warning me-1"></i> @L["ToeicOverview_KeyHighlights"]
                         </h5>
                         <ul class="toeic-mod-list">
                             @foreach (var hl in mod.Highlights)
@@ -115,7 +115,7 @@
                                     class="toeic-cheat-toggle-btn"
                                     @onclick="() => ToggleCheat(mod.Id)">
                                 <i class="bi @(isExpanded ? "bi-chevron-up" : "bi-chevron-down")"></i>
-                                @(isExpanded ? "Thu gọn bảng công thức" : $"Xem bảng tóm tắt nhanh ({mod.CheatItems.Count} mục)")
+                                @(isExpanded ? L["ToeicOverview_CollapseTable"] : L["ToeicOverview_ViewQuickTable", mod.CheatItems.Count])
                             </button>
                         </div>
 
@@ -125,9 +125,9 @@
                                 <table class="toeic-cheat-table">
                                     <thead>
                                         <tr>
-                                            <th>Khái niệm / Thuật ngữ</th>
-                                            <th>Ý nghĩa</th>
-                                            <th>Công thức / Ví dụ</th>
+                                            <th>@L["ToeicOverview_ColConcept"]</th>
+                                            <th>@L["ToeicOverview_ColMeaning"]</th>
+                                            <th>@L["ToeicOverview_ColFormula"]</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -191,7 +191,6 @@
                 var term = _searchTerm.Trim().ToLowerInvariant();
                 list = list.Where(x =>
                     x.Title.ToLowerInvariant().Contains(term) ||
-                    x.TitleVi.ToLowerInvariant().Contains(term) ||
                     x.Summary.ToLowerInvariant().Contains(term) ||
                     x.Tags.Any(t => t.ToLowerInvariant().Contains(term)) ||
                     x.CheatItems.Any(c => c.Term.ToLowerInvariant().Contains(term) || c.Meaning.ToLowerInvariant().Contains(term))

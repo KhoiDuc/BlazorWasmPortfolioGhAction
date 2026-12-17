@@ -4,6 +4,7 @@ namespace BlazorWasmPortfolioGhAction.Pages;
 
 public class ToeicData
 {
+    [JsonIgnore] public bool IsEnglish { get; set; }
     [JsonPropertyName("examParts")] public List<ToeicExamPart> ExamParts { get; set; } = new();
     [JsonPropertyName("timeTimeline")] public List<ToeicTimeBlock> TimeTimeline { get; set; } = new();
     [JsonPropertyName("scoreTiers")] public List<ToeicScoreTier> ScoreTiers { get; set; } = new();
@@ -67,7 +68,6 @@ public class ToeicTopicModule
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("num")] public string Num { get; set; } = "";
     [JsonPropertyName("title")] public string Title { get; set; } = "";
-    [JsonPropertyName("titleVi")] public string TitleVi { get; set; } = "";
     [JsonPropertyName("category")] public string Category { get; set; } = ""; // Traps, Vocab, Grammar, Speaking, Writing, Skills
     [JsonPropertyName("skill")] public string Skill { get; set; } = ""; // Listening, Reading, Speaking, Writing, General
     [JsonPropertyName("icon")] public string Icon { get; set; } = "bi-journal-code";
@@ -115,7 +115,6 @@ public class ToeicVocabCategory
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("name")] public string Name { get; set; } = "";
-    [JsonPropertyName("nameVi")] public string NameVi { get; set; } = "";
     [JsonPropertyName("icon")] public string Icon { get; set; } = "bi-folder2";
     [JsonPropertyName("items")] public List<ToeicWordItem> Items { get; set; } = new();
 }

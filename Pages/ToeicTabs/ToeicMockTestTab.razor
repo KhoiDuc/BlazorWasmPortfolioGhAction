@@ -2,6 +2,7 @@
 @using BlazorWasmPortfolioGhAction.Services.Trading.Broker
 @using System.Text.Json
 @implements IDisposable
+@inject IStringLocalizer<SharedResources> L
 
 <div class="toeic-mock">
     @if (_phase == "intro")
@@ -9,37 +10,35 @@
         <div class="toeic-mock-intro">
             <h2 class="toeic-section-title"><i class="bi bi-stopwatch-fill text-warning"></i> Reading Mock Test (Part 5 Style)</h2>
             <p class="toeic-section-desc">
-                Làm bài thi thử gồm câu ngữ pháp và câu điền dạng từ (Word Form) sinh từ kho 2.300 từ.
-                Có đồng hồ đếm ngược, đánh dấu câu, bảng điều hướng và chấm điểm theo công thức quy đổi ETS.
-                Bài thi được lưu cục bộ để xem lại lịch sử.
+                @L["ToeicMock_IntroDesc"]
             </p>
 
             <div class="toeic-mock-settings">
                 <label>
-                    <span>Số câu</span>
+                    <span>@L["ToeicMock_QuestionCount"]</span>
                     <select class="toeic-search-input" style="width:auto;padding:.4rem 1rem;" @bind="_questionCount">
-                        <option value="25">25 câu (nhanh)</option>
-                        <option value="50">50 câu</option>
-                        <option value="100">100 câu (Reading)</option>
+                        <option value="25">@L["ToeicMock_Count25"]</option>
+                        <option value="50">@L["ToeicMock_Count50"]</option>
+                        <option value="100">@L["ToeicMock_Count100"]</option>
                     </select>
                 </label>
                 <label>
-                    <span>Thời gian (phút)</span>
+                    <span>@L["ToeicMock_Duration"]</span>
                     <select class="toeic-search-input" style="width:auto;padding:.4rem 1rem;" @bind="_durationMinutes">
                         <option value="20">20</option>
                         <option value="40">40</option>
-                        <option value="75">75 (chuẩn Reading)</option>
+                        <option value="75">@L["ToeicMock_Duration75"]</option>
                     </select>
                 </label>
             </div>
 
             <div class="toeic-mock-intro-actions">
                 <button type="button" class="toeic-timer-btn primary" @onclick="Start">
-                    <i class="bi bi-play-fill me-1"></i> Bắt đầu thi
+                    <i class="bi bi-play-fill me-1"></i> @L["ToeicMock_Start"]
                 </button>
                 @if (_history.Count > 0)
                 {
-                    <span class="toeic-mock-best">Lần tốt nhất: <b>@_history.Max(h => h.ReadingScore)</b>/495 · @_history.Count lần đã làm</span>
+                    <span class="toeic-mock-best">@L["ToeicMock_BestLabel"]: <b>@_history.Max(h => h.ReadingScore)</b>/495 · @L["ToeicMock_TimesTaken", _history.Count]</span>
                 }
             </div>
         </div>
@@ -52,10 +51,10 @@
                 <i class="bi bi-clock-history"></i> @FormatTime(_timeLeft)
             </div>
             <div class="toeic-mock-progress-text">
-                Câu <b>@(_index + 1)</b> / @_questions.Count · Đã trả lời <b>@_answers.Count</b>
+                @L["ToeicMock_Question"] <b>@(_index + 1)</b> / @_questions.Count · @L["ToeicMock_Answered"] <b>@_answers.Count</b>
             </div>
             <button type="button" class="toeic-timer-btn primary" @onclick="Submit">
-                <i class="bi bi-send-check me-1"></i> Nộp bài
+                <i class="bi bi-send-check me-1"></i> @L["ToeicMock_Submit"]
             </button>
         </div>
 
@@ -66,9 +65,9 @@
                     <button type="button"
                             class="toeic-mock-flag @(_flagged.Contains(_index) ? "active" : "")"
                             @onclick="() => ToggleFlag(_index)"
-                            title="Đánh dấu xem lại">
+                            title="@L["ToeicMock_FlagTitle"]">
                         <i class="bi @(_flagged.Contains(_index) ? "bi-flag-fill" : "bi-flag")"></i>
-                        @(_flagged.Contains(_index) ? "Đã đánh dấu" : "Đánh dấu")
+                        @(_flagged.Contains(_index) ? L["ToeicMock_Flagged"] : L["ToeicMock_Flag"])
                     </button>
                 </div>
 
@@ -90,19 +89,19 @@
 
                 <div class="toeic-mock-nav">
                     <button type="button" class="toeic-timer-btn secondary" @onclick="Prev" disabled="@(_index == 0)">
-                        <i class="bi bi-arrow-left me-1"></i> Câu trước
+                        <i class="bi bi-arrow-left me-1"></i> @L["ToeicMock_Prev"]
                     </button>
                     @if (_answers.ContainsKey(_index))
                     {
-                        <button type="button" class="toeic-tool-btn" @onclick="() => ClearAnswer(_index)">Xóa chọn</button>
+                        <button type="button" class="toeic-tool-btn" @onclick="() => ClearAnswer(_index)">@L["ToeicMock_ClearAnswer"]</button>
                     }
                     <button type="button" class="toeic-timer-btn primary" @onclick="Next" disabled="@(_index >= _questions.Count - 1)">
-                        Câu tiếp <i class="bi bi-arrow-right ms-1"></i>
+                        @L["ToeicMock_Next"] <i class="bi bi-arrow-right ms-1"></i>
                     </button>
                 </div>
             </div>
 
-            <aside class="toeic-mock-grid" aria-label="Bảng điều hướng câu hỏi">
+            <aside class="toeic-mock-grid" aria-label="@L["ToeicMock_NavAria"]">
                 @for (var i = 0; i < _questions.Count; i++)
                 {
                     var n = i;
@@ -116,22 +115,22 @@
     {
         var r = _result;
         <div class="toeic-mock-result">
-            <h2 class="toeic-section-title"><i class="bi bi-award-fill text-warning"></i> Kết quả bài thi</h2>
+            <h2 class="toeic-section-title"><i class="bi bi-award-fill text-warning"></i> @L["ToeicMock_ResultTitle"]</h2>
             <div class="toeic-mock-score-row">
                 <div class="toeic-mock-score-card">
-                    <span class="lbl">Reading (quy đổi)</span>
+                    <span class="lbl">@L["ToeicMock_ReadingScaled"]</span>
                     <span class="val">@r.ReadingScore<small>/495</small></span>
                 </div>
                 <div class="toeic-mock-score-card">
-                    <span class="lbl">Số câu đúng</span>
+                    <span class="lbl">@L["ToeicMock_CorrectCount"]</span>
                     <span class="val">@r.Correct<small>/@r.Total</small></span>
                 </div>
                 <div class="toeic-mock-score-card">
-                    <span class="lbl">CEFR ước tính</span>
+                    <span class="lbl">@L["ToeicMock_EstCefr"]</span>
                     <span class="val">@ToeicScoreCalculator.Cefr(r.ReadingScore * 2)</span>
                 </div>
                 <div class="toeic-mock-score-card">
-                    <span class="lbl">Thời gian làm</span>
+                    <span class="lbl">@L["ToeicMock_TimeTaken"]</span>
                     <span class="val" style="font-size:1.2rem;">@FormatTime(r.TimeSpentSeconds)</span>
                 </div>
             </div>
@@ -139,14 +138,14 @@
             <div class="toeic-mock-breakdown">
                 <span>Word Form: <b>@r.WordFormCorrect/@r.WordFormTotal</b></span>
                 <span>Grammar: <b>@r.GrammarCorrect/@r.GrammarTotal</b></span>
-                <span>Bỏ trống: <b>@(r.Total - r.Answered)</b></span>
+                <span>@L["ToeicMock_Unanswered"]: <b>@(r.Total - r.Answered)</b></span>
             </div>
 
             <div class="toeic-mock-result-actions">
-                <button type="button" class="toeic-timer-btn primary" @onclick="Start"><i class="bi bi-arrow-repeat me-1"></i> Làm lại</button>
-                <button type="button" class="toeic-timer-btn secondary" @onclick="BackToIntro">Về màn hình chính</button>
+                <button type="button" class="toeic-timer-btn primary" @onclick="Start"><i class="bi bi-arrow-repeat me-1"></i> @L["ToeicMock_Retry"]</button>
+                <button type="button" class="toeic-timer-btn secondary" @onclick="BackToIntro">@L["ToeicMock_BackToIntro"]</button>
                 <button type="button" class="toeic-tool-btn" @onclick="() => _showReview = !_showReview">
-                    @(_showReview ? "Ẩn" : "Xem") chi tiết @(_result.Wrong.Count) câu sai
+                    @(_showReview ? L["ToeicMock_Hide"] : L["ToeicMock_View"]) @L["ToeicMock_WrongDetails", _result.Wrong.Count]
                 </button>
             </div>
 
@@ -157,15 +156,15 @@
                     var q = item.Question;
                     <div class="toeic-mock-review-item">
                         <div class="toeic-mock-review-head">
-                            <b>Câu @(item.Index + 1)</b>
+                            <b>@L["ToeicMock_Question"] @(item.Index + 1)</b>
                             <span class="toeic-tag">@(q.Kind == MockQuestionKind.Grammar ? "Grammar" : "Word Form")</span>
                         </div>
                         <p class="toeic-mock-prompt-sm">@q.Prompt</p>
                         <div class="toeic-mock-review-answer wrong">
-                            Bạn chọn: @(item.Picked >= 0 ? $"{((char)('A' + item.Picked))}. {q.Options[item.Picked]}" : "(bỏ trống)")
+                            @L["ToeicMock_YourChoice"]: @(item.Picked >= 0 ? $"{((char)('A' + item.Picked))}. {q.Options[item.Picked]}" : L["ToeicMock_NoAnswer"])
                         </div>
                         <div class="toeic-mock-review-answer right">
-                            Đáp án: @(((char)('A' + q.CorrectIndex))). @q.Options[q.CorrectIndex]
+                            @L["ToeicMock_Answer"]: @(((char)('A' + q.CorrectIndex))). @q.Options[q.CorrectIndex]
                         </div>
                         @if (!string.IsNullOrWhiteSpace(q.Explanation))
                         {

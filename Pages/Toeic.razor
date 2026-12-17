@@ -1,10 +1,11 @@
-﻿@page "/toeic"
+@page "/toeic"
 @page "/{lang:regex(^(en|vn)$)}/toeic"
 @page "/learning/toeic"
 @page "/{lang:regex(^(en|vn)$)}/learning/toeic"
 @inherits CultureAwareComponent
 @inject HttpClient Http
 @inject IJSRuntime JS
+@inject IStringLocalizer<SharedResources> L
 @using System.Text.Json
 @using BlazorWasmPortfolioGhAction.Pages.ToeicTabs
 
@@ -24,9 +25,9 @@
                 </span>
             </div>
 
-            <h1 class="toeic-title">Cẩm Nang Ôn Thi TOEIC Toàn Diện & Thực Chiến</h1>
+            <h1 class="toeic-title">@L["ToeicHub_Title"]</h1>
             <p class="toeic-subtitle">
-                Hệ thống ôn luyện chuẩn hóa cho <b>Khôi</b> · Cấu trúc đề 7 Part & quản trị 120 phút, công cụ tính quy đổi điểm ETS, cẩm nang phòng thi IIG, 28 chuyên đề tri thức, bóc tách cạm bẫy Part 1–7, ngữ pháp 12 trụ cột cốt lõi, cặp từ dễ nhầm lẫn, Flashcard 3D và phòng luyện Speaking/Writing.
+                @L["ToeicHub_SubtitlePrefix"] <b>Khôi</b> · @L["ToeicHub_SubtitleBody"]
             </p>
 
             @if (_data != null)
@@ -34,27 +35,27 @@
                 <div class="toeic-stats-ticker">
                     <div class="toeic-ticker-item">
                         <span class="toeic-ticker-val">@_data.ExamParts.Count Parts</span>
-                        <span class="toeic-ticker-lbl">Cấu Trúc Đề</span>
+                        <span class="toeic-ticker-lbl">@L["ToeicHub_LblExamStructure"]</span>
                     </div>
                     <div class="toeic-ticker-sep"></div>
                     <div class="toeic-ticker-item">
                         <span class="toeic-ticker-val">@_data.Modules.Count</span>
-                        <span class="toeic-ticker-lbl">Chuyên Đề Tri Thức</span>
+                        <span class="toeic-ticker-lbl">@L["ToeicHub_LblTopics"]</span>
                     </div>
                     <div class="toeic-ticker-sep"></div>
                     <div class="toeic-ticker-item">
-                        <span class="toeic-ticker-val">@_data.GrammarTopics.Count Trụ Cột</span>
-                        <span class="toeic-ticker-lbl">Ngữ Pháp Part 5</span>
+                        <span class="toeic-ticker-val">@L["ToeicHub_Pillars", _data.GrammarTopics.Count]</span>
+                        <span class="toeic-ticker-lbl">@L["ToeicHub_LblGrammar"]</span>
                     </div>
                     <div class="toeic-ticker-sep"></div>
                     <div class="toeic-ticker-item">
                         <span class="toeic-ticker-val">@_data.Traps.Count</span>
-                        <span class="toeic-ticker-lbl">Bẫy Đề Thi</span>
+                        <span class="toeic-ticker-lbl">@L["ToeicHub_LblTraps"]</span>
                     </div>
                     <div class="toeic-ticker-sep"></div>
                     <div class="toeic-ticker-item highlight">
                         <span class="toeic-ticker-val">@_masteredTraps.Count</span>
-                        <span class="toeic-ticker-lbl">Bẫy Đã Thành Thạo</span>
+                        <span class="toeic-ticker-lbl">@L["ToeicHub_LblMastered"]</span>
                     </div>
                 </div>
             }
@@ -64,22 +65,22 @@
         {
             <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 12px; padding: 2rem; text-align: center; color: #ef4444;">
                 <i class="bi bi-exclamation-triangle-fill" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
-                <h4 style="margin: 0 0 0.5rem;">Không tải được dữ liệu TOEIC</h4>
-                <p style="margin: 0; color: var(--color-text-secondary);">Vui lòng kiểm tra lại đường truyền hoặc thử tải lại trang (Ctrl + F5).</p>
+                <h4 style="margin: 0 0 0.5rem;">@L["ToeicHub_LoadErrorTitle"]</h4>
+                <p style="margin: 0; color: var(--color-text-secondary);">@L["ToeicHub_LoadErrorBody"]</p>
             </div>
         }
         else if (_data == null)
         {
             <div style="text-align: center; padding: 4rem 1rem; color: var(--color-text-muted);">
                 <div class="spinner-border text-warning" role="status" style="width: 3rem; height: 3rem; margin-bottom: 1rem;"></div>
-                <p>Đang tải tài liệu TOEIC 4-Skills...</p>
+                <p>@L["ToeicHub_Loading"]</p>
             </div>
         }
         else
         {
             <!-- Tab Navigation Bar -->
             <div class="xscroll-shell xscroll-fade">
-                <nav class="toeic-tab-bar xscroll" role="tablist" aria-label="Các chuyên đề TOEIC">
+                <nav class="toeic-tab-bar xscroll" role="tablist" aria-label="@(L["ToeicHub_TabsAria"])">
                     @foreach (var tab in _tabs)
                     {
                         var isActive = _activeTab == tab.Key;
@@ -89,10 +90,10 @@
                                 class="toeic-nav-btn @(isActive ? "active" : "")"
                                 @onclick="() => SwitchTab(tab.Key)">
                             <i class="bi @tab.Icon" aria-hidden="true"></i>
-                            <span>@tab.Label</span>
+                            <span>@L[tab.Label]</span>
                             @if (!string.IsNullOrEmpty(tab.Badge))
                             {
-                                <span class="toeic-nav-btn-badge">@tab.Badge</span>
+                                <span class="toeic-nav-btn-badge">@L[tab.Badge]</span>
                             }
                         </button>
                     }
@@ -152,15 +153,15 @@
 
     private readonly List<(string Key, string Label, string Icon, string Badge)> _tabs = new()
     {
-        ("format", "Cấu Trúc Đề & Tính Điểm ETS", "bi-compass-fill", "Chuẩn ETS"),
-        ("overview", "28 Chuyên Đề Tương Tác", "bi-grid-fill", "28"),
-        ("traps", "Bẫy Đề Thi & Mẹo 5s", "bi-shield-exclamation", "Part 1-7"),
-        ("vocab", "Từ Vựng, Cặp Từ & Thẻ Nhớ 3D", "bi-card-heading", "Flashcards"),
-        ("grammar", "Ngữ Pháp 12 Trụ Cột & Quiz", "bi-diagram-3-fill", "12 Trụ Cột"),
-        ("speaking", "Luyện Nói (Speaking)", "bi-mic-fill", "Timer"),
-        ("writing", "Luyện Viết (Writing)", "bi-pen-fill", "Blueprint"),
-        ("mock", "Thi Thử Reading (Mock Test)", "bi-stopwatch-fill", "Timer"),
-        ("progress", "Tiến Độ Học Tập", "bi-graph-up-arrow", "Stats"),
+        ("format", "ToeicTab_Format", "bi-compass-fill", "ToeicBadge_Standard"),
+        ("overview", "ToeicTab_Overview", "bi-grid-fill", "ToeicBadge_Topics"),
+        ("traps", "ToeicTab_Traps", "bi-shield-exclamation", "ToeicBadge_Traps"),
+        ("vocab", "ToeicTab_Vocab", "bi-card-heading", "ToeicBadge_Flashcards"),
+        ("grammar", "ToeicTab_Grammar", "bi-diagram-3-fill", "ToeicBadge_Pillars"),
+        ("speaking", "ToeicTab_Speaking", "bi-mic-fill", "ToeicBadge_Timer"),
+        ("writing", "ToeicTab_Writing", "bi-pen-fill", "ToeicBadge_Blueprint"),
+        ("mock", "ToeicTab_Mock", "bi-stopwatch-fill", "ToeicBadge_Timer"),
+        ("progress", "ToeicTab_Progress", "bi-graph-up-arrow", "ToeicBadge_Stats"),
     };
 
     private static readonly JsonSerializerOptions _jsonOpts = new()
@@ -172,10 +173,41 @@
     protected override async Task OnInitializedAsync()
     {
         try { await JS.InvokeVoidAsync("toeicProgress.markToday"); } catch { }
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        CultureService.CultureChanged += OnLanguageChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_data is null || _data.IsEnglish != CultureService.IsEnglish)
+            await LoadDataAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadDataAsync();
+        StateHasChanged();
+    });
+
+    public override void Dispose()
+    {
+        CultureService.CultureChanged -= OnLanguageChanged;
+        base.Dispose();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _loadError = false;
         try
         {
-            _data = await Http.GetFromJsonAsync<ToeicData>("sample-data/toeic.json", _jsonOpts);
+            var file = CultureService.IsEnglish ? "toeic.en.json" : "toeic.vi.json";
+            _data = await Http.GetFromJsonAsync<ToeicData>($"sample-data/{file}?v={DateTime.UtcNow.Ticks}", _jsonOpts);
             if (_data is null) _loadError = true;
+            else _data.IsEnglish = CultureService.IsEnglish;
         }
         catch
         {

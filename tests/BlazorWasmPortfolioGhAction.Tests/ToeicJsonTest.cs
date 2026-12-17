@@ -32,7 +32,7 @@ public class ToeicJsonTest
 
     private static ToeicData LoadToeicData()
     {
-        var path = FindDataPath("toeic.json");
+        var path = FindDataPath("toeic.vi.json");
         Assert.True(File.Exists(path), $"File not found at: {path}");
         var json = File.ReadAllText(path);
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
@@ -41,6 +41,38 @@ public class ToeicJsonTest
         return data;
     }
 
+    [Fact]
+    public void EnglishAndVietnameseDataShareSameStructure()
+    {
+        var vi = LoadToeicData();
+        var en = JsonSerializer.Deserialize<ToeicData>(
+            File.ReadAllText(FindDataPath("toeic.en.json")),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(en);
+
+        Assert.Equal(vi.VocabCategories.Count, en.VocabCategories.Count);
+        Assert.Equal(vi.Modules.Count, en.Modules.Count);
+        Assert.Equal(vi.Traps.Count, en.Traps.Count);
+        for (int c = 0; c < vi.VocabCategories.Count; c++)
+        {
+            Assert.Equal(vi.VocabCategories[c].Id, en.VocabCategories[c].Id);
+            Assert.Equal(vi.VocabCategories[c].Items.Count, en.VocabCategories[c].Items.Count);
+            for (int i = 0; i < vi.VocabCategories[c].Items.Count; i++)
+                Assert.Equal(vi.VocabCategories[c].Items[i].En, en.VocabCategories[c].Items[i].En);
+        }
+    }
+
+    [Fact]
+    public void EnglishDataHasNoVietnameseText()
+    {
+        var raw = File.ReadAllText(FindDataPath("toeic.en.json"));
+        var viChars = new Regex("[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]", RegexOptions.IgnoreCase);
+        var leaks = Regex.Matches(raw, "\"((?:[^\"\\\\]|\\\\.)*)\"")
+            .Select(m => m.Groups[1].Value)
+            .Where(s => viChars.IsMatch(s))
+            .ToList();
+        Assert.True(leaks.Count == 0, $"Vietnamese text left in English data: {string.Join(" | ", leaks.Take(5))}");
+    }
     [Fact]
     public void TestToeicJsonDeserialization()
     {
@@ -61,7 +93,6 @@ public class ToeicJsonTest
         {
             Assert.False(string.IsNullOrWhiteSpace(category.Id), "Category ID must not be empty");
             Assert.False(string.IsNullOrWhiteSpace(category.Name), $"Category {category.Id} Name must not be empty");
-            Assert.False(string.IsNullOrWhiteSpace(category.NameVi), $"Category {category.Id} NameVi must not be empty");
             // Merged categories have 100 items; standard categories have 50
             Assert.True(category.Items.Count == 50 || category.Items.Count == 100,
                 $"Category {category.Id} has {category.Items.Count} items, expected 50 or 100");

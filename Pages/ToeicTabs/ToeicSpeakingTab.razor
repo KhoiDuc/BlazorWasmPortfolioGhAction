@@ -1,5 +1,6 @@
 @using BlazorWasmPortfolioGhAction.Pages
 @inject IJSRuntime JS
+@inject IStringLocalizer<SharedResources> L
 @implements IDisposable
 
 <div class="toeic-speaking-tab">
@@ -7,10 +8,10 @@
     <div class="toeic-section-header">
         <h2 class="toeic-section-title">
             <i class="bi bi-mic-fill text-warning"></i>
-            Phòng Luyện Nói TOEIC Speaking (Part 2, 3, 5)
+            @L["ToeicSpeaking_Title"]
         </h2>
         <p class="toeic-section-desc">
-            Luyện tập phản xạ với đồng hồ đếm ngược chuẩn phòng thi ETS, công thức khung sườn (Blueprint) và bài mẫu điểm tối đa có âm thanh phát âm.
+            @L["ToeicSpeaking_Desc"]
         </p>
     </div>
 
@@ -20,10 +21,10 @@
             <div class="toeic-timer-clock">@FormatTime(_secondsRemaining)</div>
             <div style="display: flex; flex-direction: column; gap: 0.2rem;">
                 <span class="toeic-timer-mode-pill">
-                    @(_isPrepPhase ? "Thời gian chuẩn bị (Prep)" : "Thời gian trả lời (Speak)")
+                    @(_isPrepPhase ? L["ToeicSpeaking_PrepPhase"] : L["ToeicSpeaking_SpeakPhase"])
                 </span>
                 <span style="font-size: 0.78rem; color: var(--color-text-muted);">
-                    @(_timerRunning ? (_isPrepPhase ? "Hãy suy nghĩ dàn ý..." : "Bắt đầu nói to rõ ràng!") : "Nhấn Bắt đầu khi sẵn sàng")
+                    @(_timerRunning ? (_isPrepPhase ? L["ToeicSpeaking_ThinkOutline"] : L["ToeicSpeaking_SpeakLoud"]) : L["ToeicSpeaking_PressStartWhenReady"])
                 </span>
             </div>
         </div>
@@ -32,17 +33,17 @@
             @if (!_timerRunning)
             {
                 <button type="button" class="toeic-timer-btn primary" @onclick="StartTimer">
-                    <i class="bi bi-play-fill"></i> Bắt đầu làm bài
+                    <i class="bi bi-play-fill"></i> @L["ToeicSpeaking_Start"]
                 </button>
             }
             else
             {
                 <button type="button" class="toeic-timer-btn secondary" @onclick="PauseTimer">
-                    <i class="bi bi-pause-fill"></i> Tạm dừng
+                    <i class="bi bi-pause-fill"></i> @L["ToeicSpeaking_Pause"]
                 </button>
             }
             <button type="button" class="toeic-timer-btn secondary" @onclick="ResetTimer">
-                <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
+                <i class="bi bi-arrow-counterclockwise"></i> @L["ToeicSpeaking_Reset"]
             </button>
         </div>
     </div>
@@ -62,7 +63,7 @@
                 <button type="button"
                         class="toeic-filter-chip"
                         @onclick="() => LoadPromptTimer(prompt)">
-                    <i class="bi bi-stopwatch me-1"></i> Nạp thời gian thi: @(prompt.TimePrepSeconds)s Prep / @(prompt.TimeResponseSeconds)s Speak
+                    <i class="bi bi-stopwatch me-1"></i> @L["ToeicSpeaking_LoadTiming", prompt.TimePrepSeconds, prompt.TimeResponseSeconds]
                 </button>
             </div>
 
@@ -74,7 +75,7 @@
 
             <!-- Blueprint -->
             <h4 style="font-size: 0.95rem; font-weight: 800; color: var(--color-text-primary); margin: 0 0 0.75rem;">
-                <i class="bi bi-signpost-split me-1 text-primary"></i> Khung Sườn Trả Lời (Blueprint):
+                <i class="bi bi-signpost-split me-1 text-primary"></i> @L["ToeicSpeaking_Blueprint"]
             </h4>
             <div class="toeic-blueprint-flow">
                 @foreach (var step in prompt.Blueprint)
@@ -88,7 +89,7 @@
             <!-- High Scoring Phrases -->
             <div style="margin-bottom: 1rem;">
                 <h5 style="font-size: 0.85rem; font-weight: 700; color: var(--color-brand-symbol, #ca8a04); margin: 0 0 0.4rem;">
-                    Cụm từ ghi điểm cao:
+                    @L["ToeicSpeaking_HighScorePhrases"]
                 </h5>
                 <div class="toeic-connectors-row">
                     @foreach (var phrase in prompt.HighScorePhrases)
@@ -102,12 +103,12 @@
             <div class="toeic-sample-answer-box">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
                     <span style="font-size: 0.88rem; font-weight: 800; color: #22c55e;">
-                        <i class="bi bi-patch-check-fill me-1"></i> Bài Mẫu Điểm Tuyệt Đối
+                        <i class="bi bi-patch-check-fill me-1"></i> @L["ToeicSpeaking_SampleAnswer"]
                     </span>
                     <button type="button"
                             class="toeic-tool-btn"
                             @onclick="() => PlayAudio(prompt.SampleAnswer)">
-                        <i class="bi bi-volume-up-fill text-warning me-1"></i> Nghe phát âm bài mẫu
+                        <i class="bi bi-volume-up-fill text-warning me-1"></i> @L["ToeicSpeaking_ListenSample"]
                     </button>
                 </div>
                 <div class="toeic-sample-answer-text">
@@ -122,7 +123,7 @@
                     {
                         <span class="toeic-rec-pulse"></span>
                         <span style="font-size: 0.88rem; font-weight: 700; color: #ef4444;">
-                            Đang ghi âm câu trả lời của bạn...
+                            @L["ToeicSpeaking_RecordingNow"]
                         </span>
                     }
                     else
@@ -130,10 +131,10 @@
                         <i class="bi bi-mic text-warning" style="font-size: 1.25rem;"></i>
                         <div>
                             <span style="font-size: 0.88rem; font-weight: 700; color: var(--color-text-primary); display: block;">
-                                Ghi âm bài nói thực tế
+                                @L["ToeicSpeaking_RecordTitle"]
                             </span>
                             <span style="font-size: 0.75rem; color: var(--color-text-muted);">
-                                Thu âm để tự nghe lại và đối chiếu phát âm với bài mẫu
+                                @L["ToeicSpeaking_RecordHint"]
                             </span>
                         </div>
                     }
@@ -148,13 +149,13 @@
                     @if (_recordingPromptPart == prompt.Part)
                     {
                         <button type="button" class="toeic-timer-btn primary" style="background: #ef4444; border-color: #ef4444;" @onclick="() => StopRecording(prompt.Part)">
-                            <i class="bi bi-stop-circle-fill me-1"></i> Dừng ghi âm
+                            <i class="bi bi-stop-circle-fill me-1"></i> @L["ToeicSpeaking_StopRecord"]
                         </button>
                     }
                     else
                     {
                         <button type="button" class="toeic-timer-btn secondary" @onclick="() => StartRecording(prompt.Part)">
-                            <i class="bi bi-record-circle text-danger me-1"></i> @(audioUrl != null ? "Ghi âm lại" : "Bắt đầu thu âm")
+                            <i class="bi bi-record-circle text-danger me-1"></i> @(audioUrl != null ? L["ToeicSpeaking_RecordAgain"] : L["ToeicSpeaking_StartRecord"])
                         </button>
                     }
                 </div>
@@ -162,7 +163,7 @@
 
             <!-- Tip -->
             <div style="font-size: 0.82rem; color: var(--color-text-muted); font-style: italic; margin-top: 0.85rem;">
-                <i class="bi bi-lightbulb-fill text-warning me-1"></i> Lời khuyên: @prompt.Tips
+                <i class="bi bi-lightbulb-fill text-warning me-1"></i> @L["ToeicSpeaking_Tip"] @prompt.Tips
             </div>
         </div>
     }

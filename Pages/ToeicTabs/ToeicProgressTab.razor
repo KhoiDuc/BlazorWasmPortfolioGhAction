@@ -1,14 +1,14 @@
 ﻿@using BlazorWasmPortfolioGhAction.Services.Toeic
 @using System.Text.Json
 @implements IDisposable
+@inject IStringLocalizer<SharedResources> L
 
 @* Note: JSON of complex result (with Question objects) is stored; use plain progress export separately. *@
 <div class="toeic-progress">
     <div class="toeic-section-header">
-        <h2 class="toeic-section-title"><i class="bi bi-graph-up-arrow text-success"></i> Tiến độ học tập TOEIC</h2>
+        <h2 class="toeic-section-title"><i class="bi bi-graph-up-arrow text-success"></i> @L["ToeicProgress_Title"]</h2>
         <p class="toeic-section-desc">
-            Tổng hợp tiến độ lưu trên trình duyệt: từ đã học, thẻ SRS, mini quiz ngữ pháp, bài thi thử và hoạt động theo ngày.
-            Có thể xuất/nhập JSON để sao lưu hoặc chuyển máy, và đồng bộ khi đăng nhập Broker.
+            @L["ToeicProgress_Desc"]
         </p>
     </div>
 
@@ -20,32 +20,32 @@
     {
         <div class="toeic-progress-grid">
             <div class="toeic-progress-card">
-                <span class="label">Từ đã đánh dấu thuộc</span>
+                <span class="label">@L["ToeicProgress_LearnedWords"]</span>
                 <span class="value">@_learned.Count<small>/@_totalWords</small></span>
                 <div class="bar"><span style="width:@Pct(_learned.Count, _totalWords)%"></span></div>
             </div>
             <div class="toeic-progress-card">
-                <span class="label">Thẻ SRS đã học</span>
+                <span class="label">@L["ToeicProgress_SrsCards"]</span>
                 <span class="value">@_srs.Count<small>/@_totalWords</small></span>
                 <div class="bar"><span style="width:@Pct(_srs.Count, _totalWords)%"></span></div>
             </div>
             <div class="toeic-progress-card">
-                <span class="label">Đến hạn ôn hôm nay</span>
+                <span class="label">@L["ToeicProgress_DueToday"]</span>
                 <span class="value">@_dueCount</span>
-                <span class="hint">Trong @_srs.Count thẻ đã học</span>
+                <span class="hint">@L["ToeicProgress_InSrsCards", _srs.Count]</span>
             </div>
             <div class="toeic-progress-card">
-                <span class="label">Mini Quiz ngữ pháp đã làm</span>
+                <span class="label">@L["ToeicProgress_GrammarQuizDone"]</span>
                 <span class="value">@_grammarAnswered<small>/@_grammarTotal</small></span>
                 <div class="bar"><span style="width:@Pct(_grammarAnswered, _grammarTotal)%"></span></div>
             </div>
             <div class="toeic-progress-card">
-                <span class="label">Bài thi thử đã làm</span>
+                <span class="label">@L["ToeicProgress_MockDone"]</span>
                 <span class="value">@_mockCount</span>
-                <span class="hint">@(_mockBest > 0 ? $"Cao nhất: {_mockBest}/495" : "Chưa có bài nào")</span>
+                <span class="hint">@(_mockBest > 0 ? L["ToeicProgress_BestScore", _mockBest] : L["ToeicProgress_NoMock"])</span>
             </div>
             <div class="toeic-progress-card">
-                <span class="label">Chuỗi ngày học</span>
+                <span class="label">@L["ToeicProgress_Streak"]</span>
                 <span class="value">@_streak</span>
                 <span class="hint">@string.Join(", ", _activityDays.Take(7).Select(d => d))</span>
             </div>
@@ -53,14 +53,14 @@
 
         <div class="toeic-progress-actions">
             <button type="button" class="toeic-timer-btn primary" @onclick="ExportAsync" disabled="@_busy">
-                <i class="bi bi-download me-1"></i> Xuất JSON
+                <i class="bi bi-download me-1"></i> @L["ToeicProgress_Export"]
             </button>
             <label class="toeic-timer-btn secondary" style="cursor:pointer;">
-                <i class="bi bi-upload me-1"></i> Nhập JSON
+                <i class="bi bi-upload me-1"></i> @L["ToeicProgress_Import"]
                 <InputFile OnChange="ImportAsync" accept=".json" style="display:none" />
             </label>
             <button type="button" class="toeic-timer-btn secondary" @onclick="SyncAsync" disabled="@(_busy || _syncing)">
-                <i class="bi bi-cloud-arrow-up me-1"></i> @(_syncing ? "Đang đồng bộ..." : "Đồng bộ lên Broker API")
+                <i class="bi bi-cloud-arrow-up me-1"></i> @(_syncing ? L["ToeicProgress_Syncing"] : L["ToeicProgress_SyncBroker"])
             </button>
         </div>
 
@@ -70,18 +70,18 @@
         }
 
         <h3 class="toeic-section-title" style="font-size:1.1rem;margin-top:2rem;">
-            <i class="bi bi-clock-history"></i> Lịch sử bài thi thử
+            <i class="bi bi-clock-history"></i> @L["ToeicProgress_MockHistory"]
         </h3>
         @if (_mockHistory.Count == 0)
         {
-            <p class="toeic-section-desc">Chưa có bài thi thử nào. Hãy làm một bài trong tab Mock Test.</p>
+            <p class="toeic-section-desc">@L["ToeicProgress_NoMockHistory"]</p>
         }
         else
         {
             <div class="toeic-table-responsive">
                 <table class="toeic-cheat-table">
                     <thead>
-                        <tr><th>Ngày</th><th>Số câu</th><th>Đúng</th><th>Reading</th><th>Thời gian</th></tr>
+                        <tr><th>@L["ToeicProgress_ColDate"]</th><th>@L["ToeicProgress_ColQuestions"]</th><th>@L["ToeicProgress_ColCorrect"]</th><th>Reading</th><th>@L["ToeicProgress_ColTime"]</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var h in _mockHistory.Take(15))
@@ -211,11 +211,11 @@
             };
             var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
             await JS.InvokeVoidAsync("toeicProgress.download", $"toeic-progress-{DateTime.UtcNow:yyyyMMdd}.json", json);
-            _message = "Đã xuất file JSON tiến độ TOEIC.";
+            _message = L["ToeicProgress_Exported"];
         }
         catch (Exception ex)
         {
-            _message = $"Xuất thất bại: {ex.Message}";
+            _message = L["ToeicProgress_ExportFailed", ex.Message];
         }
         finally
         {
@@ -254,12 +254,12 @@
                     imported++;
                 }
             }
-            _message = imported > 0 ? $"Đã nhập {imported} nhóm dữ liệu tiến độ." : "File JSON không chứa dữ liệu TOEIC hợp lệ.";
+            _message = imported > 0 ? L["ToeicProgress_Imported", imported] : L["ToeicProgress_ImportInvalid"];
             await LoadAsync();
         }
         catch (Exception ex)
         {
-            _message = $"Nhập thất bại: {ex.Message}";
+            _message = L["ToeicProgress_ImportFailed", ex.Message];
         }
         finally
         {
