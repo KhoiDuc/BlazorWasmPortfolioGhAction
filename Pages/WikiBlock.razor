@@ -2,6 +2,7 @@
 @using BlazorWasmPortfolioGhAction.Services
 @inject IState<ContentState> contentState
 @inject IDispatcher Dispatcher
+@inject Microsoft.JSInterop.IJSRuntime JS
 @using Markdig
 @using ReverseMarkdown
 @using System.Text.Json
@@ -326,6 +327,23 @@
 
     private async Task RemoveSection(int sectionNo, string username)
     {
-        // ponytail: placeholder — logic removed previously, re-enable when needed.
+        var contents = contentState.Value.Contents;
+        if (sectionNo < 0 || sectionNo >= contents.Count) return;
+        if (!await JS.InvokeAsync<bool>("confirm", "Delete this section? This commits to GitHub and cannot be undone here.")) return;
+
+        var target = contents[sectionNo];
+        var page = target.page ?? "";
+        var section = target.section ?? "";
+        var fileKey = $"{page}{section}";
+        var remaining = contents.Where(c => c != target && c.page == target.page && c.section == target.section).ToList();
+        var message = $"Section removed by: {username}";
+
+        if (remaining.Count > 0)
+            Dispatcher.Dispatch(new UpdateGitHubContentAction(remaining, message, page, section, contentState.Value.ShaDictionary));
+        else if (contentState.Value.ShaDictionary.TryGetValue(fileKey, out var sha))
+            Dispatcher.Dispatch(new DeleteFileOnGithubAction(message, fileKey, sha));
+
+        Dispatcher.Dispatch(new ResetIsEditingAction());
+        Dispatcher.Dispatch(new RemoveContentAction(sectionNo));
     }
 }

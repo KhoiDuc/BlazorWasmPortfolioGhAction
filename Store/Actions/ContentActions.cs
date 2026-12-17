@@ -1,4 +1,4 @@
-﻿using BlazorWasmPortfolioGhAction.Shared.Model;
+using BlazorWasmPortfolioGhAction.Shared.Model;
 
 namespace BlazorWasmPortfolioGhAction.Store.Actions
 {
@@ -38,6 +38,7 @@ namespace BlazorWasmPortfolioGhAction.Store.Actions
 	//public record UpdateTempContentAction(int Id, string UpdatedContent, bool IsEditing);
 	public record UpdateIsEditingAction(int Index, bool IsEditing);
 	public record ResetIsEditingAction();
+	public record RemoveContentAction(int Index);
 	public class SaveContentAction
 	{
 		public SaveContentAction(string username, int index, ContentHolder tempContent)

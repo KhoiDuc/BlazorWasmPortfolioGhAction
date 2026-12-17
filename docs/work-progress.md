@@ -91,13 +91,13 @@ Các file đã sửa:
 
 - [ ] **i18n TOEIC**: toàn bộ khu Pages/ToeicTabs/* hiện chỉ có tiếng Việt (quy ước hiện tại). Muốn song ngữ phải làm đồng loạt, không riêng Mock/Progress.
 - [x] **CA1416** ở `JwtCodec`: suppress có chủ đích (`#pragma` + `ponytail:`), caller đã catch.
-- [ ] **AngleSharp 1.4.0** (transitive của Stilo.Editor, moderate) vẫn bị NoWarn NU1902.
+- [x] AngleSharp nâng 1.11.1 (direct), bỏ `NoWarn NU1902`.
 - [ ] UpdateDevLearningJsonWith*Series() trong 3 Builder test vẫn trỏ dev-learning.json đã xoá.
-- [ ] **Asset tĩnh ~22 MB**: wwwroot/images 10.7 MB (png -> WebP), wwwroot/files 6.3 MB (nén PDF), 	oeic.json 1.2 MB (lazy-load theo tab).
+- [x] Ảnh PNG/JPG lớn -> WebP (-9.5 MB). Còn: PDF `khoicv.doc.pdf` 3.8 MB (đã là PDF ảnh, không nén thêm được lossless), `toeic.json` 1.2 MB (cần tách theo tab).
 - [ ] Meziantou.Framework meta-package kéo thừa subpackage (Meziantou.GitLabClient **đang được dùng** bởi GitLabRetryJobs/GitLabRunPipeline, không bỏ).
 - [ ] Repo .git ~1.1 GiB, cân nhắc BFG.
 - [ ] PWA/offline: index.html đang unregister service worker.
-- [ ] Tính năng lớn: Trading backtest đa chiến lược, Wiki CMS (WikiBlock.RemoveSection() rỗng), test cho HtmlSanitizerService/CustomAuthStateProvider.
+- [x] `WikiBlock.RemoveSection()` đã làm (commit GitHub + reducer). Test `HtmlSanitizerService` có. Còn mở: Trading backtest đa chiến lược, test `CustomAuthStateProvider`.
 
 ## 3. Lệnh kiểm chứng
 

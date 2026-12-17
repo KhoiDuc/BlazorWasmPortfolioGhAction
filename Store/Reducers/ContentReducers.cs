@@ -54,6 +54,20 @@ namespace BlazorWasmPortfolioGhAction.Store.Reducers
         }
 
         [ReducerMethod]
+        public static ContentState ReduceRemoveContentAction(ContentState state, RemoveContentAction action)
+        {
+            if (action.Index < 0 || action.Index >= state.Contents.Count) return state;
+
+            var updatedContents = new List<ContentHolder>(state.Contents);
+            var updatedIsEditing = new List<bool>(state.IsEditing);
+            updatedContents.RemoveAt(action.Index);
+            if (action.Index < updatedIsEditing.Count) updatedIsEditing.RemoveAt(action.Index);
+            for (int i = 0; i < updatedContents.Count; i++) updatedContents[i].Id = i;
+
+            return state with { Contents = updatedContents, IsEditing = updatedIsEditing, FileCount = state.FileCount, LoadedFilesCount = state.LoadedFilesCount };
+        }
+
+        [ReducerMethod]
         public static ContentState ReduceSaveContentAction(ContentState state, SaveContentAction action)
         {
             var updatedContents = new List<ContentHolder>(state.Contents);
