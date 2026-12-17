@@ -29,4 +29,12 @@ public static class BacktestCosts
         var pct = buyNotional == 0 ? 0 : (double)(net / buyNotional * 100m);
         return (decimal.Round(net, 0), pct, shares);
     }
+    /// <summary>Gross profit / gross loss. 0 when no trades; PositiveInfinity capped to 99 when no losses.</summary>
+    public static double ProfitFactor(IEnumerable<decimal> netPnls)
+    {
+        decimal gain = 0, loss = 0;
+        foreach (var p in netPnls) { if (p > 0) gain += p; else loss -= p; }
+        if (gain == 0) return 0;
+        return loss == 0 ? 99 : Math.Round((double)(gain / loss), 2);
+    }
 }

@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using Blazored.LocalStorage;
 using BlazorWasmPortfolioGhAction.Services.Trading.Broker;
@@ -34,6 +34,12 @@ public sealed class CustomAuthStateProvider : AuthenticationStateProvider
         var brokerToken = await _localStorage.GetItemAsync<string?>(BrokerAuthService.TokenKey);
         if (string.IsNullOrWhiteSpace(brokerToken))
             return Anonymous();
+
+        if (JwtExpiry.IsExpired(brokerToken))
+        {
+            await LogoutAsync();
+            return Anonymous();
+        }
 
         var brokerUsername = await _localStorage.GetItemAsync<string?>(BrokerAuthService.UsernameKey);
         var name = string.IsNullOrWhiteSpace(brokerUsername) ? "broker" : brokerUsername;
@@ -93,33 +99,6 @@ public sealed class CustomAuthStateProvider : AuthenticationStateProvider
 
     public void NotifyAuthStateChanged() =>
         NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
-
-    /// <summary>
-    /// Treat a JWT whose "exp" claim is in the past (or malformed) as signed out so the
-    /// admin/wiki UI does not stay open after the token expires.
-    /// </summary>
-    private static bool IsExpired(string token)
-    {
-        try
-        {
-            var parts = token.Split('.');
-            if (parts.Length < 2) return true;
-            var payload = parts[1].Replace('-', '+').Replace('_', '/');
-            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
-            var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload));
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("exp", out var exp)) return false;
-            var expSeconds = exp.ValueKind == System.Text.Json.JsonValueKind.Number
-                ? exp.GetInt64()
-                : long.TryParse(exp.GetString(), out var parsed) ? parsed : 0;
-            if (expSeconds <= 0) return true;
-            return DateTimeOffset.FromUnixTimeSeconds(expSeconds) <= DateTimeOffset.UtcNow;
-        }
-        catch
-        {
-            return true;
-        }
-    }
 
     private static AuthenticationState Anonymous() =>
         new(new ClaimsPrincipal(new ClaimsIdentity()));

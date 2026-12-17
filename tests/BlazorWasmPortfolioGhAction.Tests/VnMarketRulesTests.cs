@@ -65,4 +65,13 @@ public class VnMarketRulesTests
         Assert.Equal(5000, shares);
         Assert.Equal(9_575_000m, net);
     }
+
+    [Fact]
+    public void ProfitFactor_handles_edges()
+    {
+        Assert.Equal(0, BacktestCosts.ProfitFactor([]));
+        Assert.Equal(0, BacktestCosts.ProfitFactor([-5m]));
+        Assert.Equal(99, BacktestCosts.ProfitFactor([5m]));
+        Assert.Equal(2.5, BacktestCosts.ProfitFactor([10m, -4m]));
+    }
 }

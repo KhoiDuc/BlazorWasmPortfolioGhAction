@@ -18,10 +18,19 @@ public sealed class BacktestService
         _indicators = indicators;
     }
 
-    /// <summary>Run backtest for a single symbol + indicator.</summary>
+    public static readonly string[] Indicators = ["SuperTrend", "T3", "VCP", "PinBar", "OrderBlock", "Elliott"];
+
+    /// <summary>Run backtest for the symbols + one indicator.</summary>
     public async Task<BacktestResult> BacktestAsync(BacktestRequest req, CancellationToken ct = default)
+        => (await RunAsync(req, [req.Indicator], ct))[0];
+
+    /// <summary>Run every indicator over the same history (fetched once per symbol) for side-by-side comparison.</summary>
+    public Task<List<BacktestResult>> CompareAllAsync(BacktestRequest req, CancellationToken ct = default)
+        => RunAsync(req, Indicators, ct);
+
+    private async Task<List<BacktestResult>> RunAsync(BacktestRequest req, IReadOnlyList<string> indicators, CancellationToken ct)
     {
-        var trades = new List<BacktestTrade>();
+        var trades = indicators.ToDictionary(i => i, _ => new List<BacktestTrade>());
 
         foreach (var sym in req.Symbols)
         {
@@ -31,13 +40,12 @@ public sealed class BacktestService
             var ordered = hist.OrderBy(d => d.Date).Where(d => d.Date >= req.From && d.Date <= req.To).ToList();
             if (ordered.Count < 50) continue;
 
-            var tradesForSym = RunIndicator(req.Indicator, sym, ordered, req.TakeProfitPct, req.StopLossPct);
-            trades.AddRange(tradesForSym);
+            foreach (var ind in indicators)
+                trades[ind].AddRange(RunIndicator(ind, sym, ordered, req.TakeProfitPct, req.StopLossPct));
         }
 
-        return Aggregate(req, trades);
+        return indicators.Select(i => Aggregate(req with { Indicator = i }, trades[i])).ToList();
     }
-
     /// <summary>Rank symbols by win-rate for a given indicator.</summary>
     public async Task<List<(string Symbol, double WinRate)>> RankByIndicatorAsync(string indicator, IReadOnlyList<string> symbols, CancellationToken ct = default)
     {
@@ -282,6 +290,6 @@ public sealed class BacktestService
         var avgHold = priced.Count > 0 ? priced.Average(t => t.HoldDays) : 0;
         var totalPnl = priced.Sum(t => t.Pnl);
         var totalNet = priced.Sum(t => t.NetPnl);
-        return new BacktestResult(req.Indicator, priced.Count, wins, losses, winRate, avgTp, avgHold, totalPnl, priced, totalNet);
+        return new BacktestResult(req.Indicator, priced.Count, wins, losses, winRate, avgTp, avgHold, totalPnl, priced, totalNet, BacktestCosts.ProfitFactor(priced.Select(t => t.NetPnl)));
     }
 }

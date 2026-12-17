@@ -62,11 +62,37 @@
         </div>
         <div>
             <button type="button" class="vd-btn vd-btn-primary" @onclick="RunBacktest" disabled="@_busy">@L["Trading_Backtest_RunBtn"]</button>
+            <button type="button" class="vd-btn" @onclick="CompareAll" disabled="@_busy">So sánh tất cả chiến lược</button>
             @if (_busy) { <span class="vd-spinner"></span> }
         </div>
     </div>
     @if (!string.IsNullOrEmpty(_error)) { <div class="vd-alert vd-alert-error mt-2">@_error</div> }
 </div>
+
+@if (_compare is not null)
+{
+    <div class="vd-panel">
+        <h2 class="vd-section-title">So sánh chiến lược</h2>
+        <div class="vd-grid-wrap">
+            <table class="vd-grid">
+                <thead><tr><th>Chiến lược</th><th class="vd-num">Lệnh</th><th class="vd-num">Win%</th><th class="vd-num">PnL%/lệnh</th><th class="vd-num">Profit factor</th><th class="vd-num">PnL ròng (VND)</th></tr></thead>
+                <tbody>
+                    @foreach (var r in _compare.OrderByDescending(r => r.TotalNetPnl))
+                    {
+                        <tr>
+                            <td><strong>@r.Indicator</strong></td>
+                            <td class="vd-num">@r.TotalTrades</td>
+                            <td class="vd-num @(r.WinRate >= 50 ? "vd-pos" : "vd-neg")">@r.WinRate.ToString("F1")%</td>
+                            <td class="vd-num @(r.AvgTakeProfitPct >= 0 ? "vd-pos" : "vd-neg")">@r.AvgTakeProfitPct.ToString("F2")%</td>
+                            <td class="vd-num">@r.ProfitFactor.ToString("F2")</td>
+                            <td class="vd-num @(r.TotalNetPnl >= 0 ? "vd-pos" : "vd-neg")">@r.TotalNetPnl.ToString("N0")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
 
 @if (_result is not null)
 {
@@ -92,6 +118,10 @@
             <div class="vd-metric-card">
                 <div class="vd-metric-label">@L["Trading_Backtest_TotalPnl"]</div>
                 <div class="vd-metric-value @(_result.TotalPnl >= 0 ? "vd-pos" : "vd-neg")">@(_result.TotalPnl > 0 ? "+" : "")@_result.TotalPnl.ToString("N2")</div>
+            </div>
+            <div class="vd-metric-card">
+                <div class="vd-metric-label">Profit factor</div>
+                <div class="vd-metric-value">@_result.ProfitFactor.ToString("F2")</div>
             </div>
             <div class="vd-metric-card">
                 <div class="vd-metric-label">PnL ròng (VND)</div>
@@ -140,6 +170,7 @@
     private decimal _slipBps;
     private decimal _capital = 100_000_000m;
     private BacktestResult? _result;
+    private List<BacktestResult>? _compare;
     private string? _error;
     private bool _busy;
 
@@ -149,11 +180,38 @@
             _symbols = InitialSymbol.Trim().ToUpperInvariant();
     }
 
+    private BacktestRequest BuildRequest(List<string> symbols) => new(_indicator, symbols,
+        DateTime.Today.AddYears(-2), DateTime.Today, _tpPct, _slPct,
+        _feePct / 100m, _taxPct / 100m, _slipBps, _capital);
+
+    private async Task CompareAll()
+    {
+        _busy = true;
+        _error = null;
+        _result = null;
+        _compare = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var symbols = _symbols.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => s.ToUpperInvariant()).Where(s => s.Length >= 3).ToList();
+            if (symbols.Count == 0) { _error = L["Trading_Backtest_NeedSymbol"]; return; }
+            _compare = await BacktestSvc.CompareAllAsync(BuildRequest(symbols));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Backtest compare failed");
+            _error = ex.Message;
+        }
+        finally { _busy = false; await InvokeAsync(StateHasChanged); }
+    }
+
     private async Task RunBacktest()
     {
         _busy = true;
         _error = null;
         _result = null;
+        _compare = null;
         await InvokeAsync(StateHasChanged);
         try
         {
