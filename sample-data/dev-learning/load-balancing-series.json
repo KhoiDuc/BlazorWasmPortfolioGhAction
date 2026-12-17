@@ -1,0 +1,887 @@
+{
+  "id": "load-balancing-series",
+  "category": "devops",
+  "title": "Load Balancing & API Gateway: YARP, Ocelot, Monolith & Microservices",
+  "titleVi": "Chuyên Đề Load Balancing & API Gateway: YARP, Ocelot, Monolith & Microservices",
+  "icon": "bi-shuffle",
+  "color": "#0ea5e9",
+  "badge": "8 Bài Viết",
+  "description": "Lộ trình chuyên sâu từ nguyên lý cân bằng tải L4/L7, so sánh Monolith vs Microservices, cài đặt YARP & Ocelot, Health Checks, Session Affinity, đến bảo mật Gateway và mô hình HA Production.",
+  "descriptionVi": "Lộ trình chuyên sâu từ nguyên lý cân bằng tải L4/L7, so sánh Monolith vs Microservices, cài đặt YARP & Ocelot, Health Checks, Session Affinity, đến bảo mật Gateway và mô hình HA Production.",
+  "articles": [
+    {
+      "id": "lb-bai-1-nguyen-ly-l4-l7",
+      "seriesId": "load-balancing-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "Nguyên lý Load Balancing: Phân biệt L4 vs L7, Thuật Toán Phân Phối Tải và Kiến Trúc Monolith vs Microservices",
+      "titleVi": "Nguyên lý Load Balancing: Phân biệt L4 vs L7, Thuật Toán Phân Phối Tải và Kiến Trúc Monolith vs Microservices",
+      "readingTime": "9 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Khám phá bản chất cân bằng tải ở tầng Transport (L4) và Application (L7). Nắm vững 5 thuật toán kinh điển và chiến lược scale ngang cho Monolith so với API Gateway trong Microservices.",
+      "summaryVi": "Khám phá bản chất cân bằng tải ở tầng Transport (L4) và Application (L7). Nắm vững 5 thuật toán kinh điển và chiến lược scale ngang cho Monolith so với API Gateway trong Microservices.",
+      "tags": [
+        "load-balancing",
+        "l4-l7",
+        "reverse-proxy",
+        "monolith",
+        "microservices"
+      ],
+      "sections": [
+        {
+          "heading": "1. Khác biệt Cốt Lõi giữa L4 (Layer 4) và L7 (Layer 7) Load Balancing",
+          "headingVi": "1. Khác biệt Cốt Lõi giữa L4 (Layer 4) và L7 (Layer 7) Load Balancing",
+          "paragraphs": [
+            "Cân bằng tải L4 hoạt động ở tầng Transport (TCP/UDP) trong mô hình OSI. L4 không đọc nội dung gói tin HTTP; nó chỉ quan sát địa chỉ IP nguồn, IP đích, cổng kết nối và thực hiện kỹ thuật NAT (Network Address Translation). Nhờ không phải giải mã SSL hay parse HTTP payload, L4 có tốc độ cực nhanh, throughput hàng triệu gói tin/giây với CPU tối thiểu (tiêu biểu như AWS NLB, Linux IPVS, HAProxy ở chế độ TCP).",
+            "Cân bằng tải L7 hoạt động ở tầng Application (HTTP/HTTPS, gRPC, WebSocket). L7 giải mã SSL (SSL Termination), đọc toàn bộ HTTP Request Line, Headers, Cookies và JSON Body. Nhờ đó, L7 có khả năng định tuyến thông minh (Content-based Routing): ví dụ gửi URL bắt đầu bằng '/api/orders' sang cụm Order Service, header 'User-Agent: Mobile' sang cụm Mobile BFF, hoặc chuyển hướng theo Cookie/JWT Claim."
+          ],
+          "paragraphsVi": [
+            "Cân bằng tải L4 hoạt động ở tầng Transport (TCP/UDP) trong mô hình OSI. L4 không đọc nội dung gói tin HTTP; nó chỉ quan sát địa chỉ IP nguồn, IP đích, cổng kết nối và thực hiện kỹ thuật NAT (Network Address Translation). Nhờ không phải giải mã SSL hay parse HTTP payload, L4 có tốc độ cực nhanh, throughput hàng triệu gói tin/giây với CPU tối thiểu (tiêu biểu như AWS NLB, Linux IPVS, HAProxy ở chế độ TCP).",
+            "Cân bằng tải L7 hoạt động ở tầng Application (HTTP/HTTPS, gRPC, WebSocket). L7 giải mã SSL (SSL Termination), đọc toàn bộ HTTP Request Line, Headers, Cookies và JSON Body. Nhờ đó, L7 có khả năng định tuyến thông minh (Content-based Routing): ví dụ gửi URL bắt đầu bằng '/api/orders' sang cụm Order Service, header 'User-Agent: Mobile' sang cụm Mobile BFF, hoặc chuyển hướng theo Cookie/JWT Claim."
+          ],
+          "codeTitle": "So sánh L4 vs L7 qua mô hình luồng dữ liệu",
+          "codeLanguage": "text",
+          "codeContent": "[Client] \n   │\n   ▼ (TCP SYN / Handshake)\n[L4 Load Balancer: NLB / IPVS]\n   ├── (TCP Stream không đọc HTTP) ──► [Worker Node 1]\n   └── (TCP Stream không đọc HTTP) ──► [Worker Node 2]\n\n[Client] \n   │\n   ▼ (HTTPS Request: GET /api/v1/orders/123, Header: Authorization Bearer ...)\n[L7 Reverse Proxy: YARP / Nginx / ALB]\n   ├── (Path: /api/orders) ──────► [Orders Microservice: Port 5001]\n   ├── (Path: /api/auth) ────────► [Identity Microservice: Port 5002]\n   └── (Path: /static/*) ────────► [S3 / MinIO Object Storage]",
+          "calloutType": "tip",
+          "calloutTitle": "Quy tắc vàng trong thiết kế",
+          "calloutTitleVi": "Quy tắc vàng trong thiết kế",
+          "calloutText": "Trong kiến trúc thực tế chịu tải lớn, người ta thường kết hợp cả hai: Sử dụng L4 (AWS NLB hoặc Cloudflare) ở vòng ngoài cùng để gánh hàng triệu kết nối TCP và chống DDoS SYN Flood, sau đó trỏ vào một cụm L7 Reverse Proxy (YARP / Envoy) ở bên trong để định tuyến logic nghiệp vụ.",
+          "calloutTextVi": "Trong kiến trúc thực tế chịu tải lớn, người ta thường kết hợp cả hai: Sử dụng L4 (AWS NLB hoặc Cloudflare) ở vòng ngoài cùng để gánh hàng triệu kết nối TCP và chống DDoS SYN Flood, sau đó trỏ vào một cụm L7 Reverse Proxy (YARP / Envoy) ở bên trong để định tuyến logic nghiệp vụ."
+        },
+        {
+          "heading": "2. Năm Thuật Toán Cân Bằng Tải Kinh Điển Cần Nắm Rõ",
+          "headingVi": "2. Năm Thuật Toán Cân Bằng Tải Kinh Điển Cần Nắm Rõ",
+          "paragraphs": [
+            "1. Round Robin: Chia đều lần lượt các request cho từng server (Node 1 -> Node 2 -> Node 3 -> Node 1...). Phù hợp khi tất cả server có cấu hình phần cứng tương đương và các tác vụ xử lý có thời gian bằng nhau.",
+            "2. Weighted Round Robin: Gán trọng số cho từng server theo năng lực phần cứng (ví dụ Node A có trọng số 3, Node B có trọng số 1 thì Node A sẽ nhận 3 request trước khi Node B nhận 1 request).",
+            "3. Least Connections (Least Requests): Chuyển request đến server hiện đang có ít kết nối đang xử lý nhất. Rất hiệu quả khi các tác vụ có thời gian thực thi chênh lệch lớn (ví dụ có request tốn 10ms, nhưng có request export Excel tốn 5 giây).",
+            "4. IP Hash / Client Affinity: Dùng thuật toán băm (Hash) địa chỉ IP của Client để luôn ánh xạ client đó về đúng 1 server backend cụ thể. Thuật toán này giúp tận dụng cache cục bộ hoặc giữ session.",
+            "5. Power of Two Random Choices (P2C): Thay vì tìm kiếm toàn bộ danh sách server (gây tốn lock và overhead khi cụm có hàng trăm node), thuật toán bốc ngẫu nhiên 2 server và chọn server có tải thấp hơn trong 2 server đó. P2C đã được chứng minh toán học là giảm tải đỉnh (Peak Load) tới 90% so với Random thuần túy."
+          ],
+          "paragraphsVi": [
+            "1. Round Robin: Chia đều lần lượt các request cho từng server (Node 1 -> Node 2 -> Node 3 -> Node 1...). Phù hợp khi tất cả server có cấu hình phần cứng tương đương và các tác vụ xử lý có thời gian bằng nhau.",
+            "2. Weighted Round Robin: Gán trọng số cho từng server theo năng lực phần cứng (ví dụ Node A có trọng số 3, Node B có trọng số 1 thì Node A sẽ nhận 3 request trước khi Node B nhận 1 request).",
+            "3. Least Connections (Least Requests): Chuyển request đến server hiện đang có ít kết nối đang xử lý nhất. Rất hiệu quả khi các tác vụ có thời gian thực thi chênh lệch lớn (ví dụ có request tốn 10ms, nhưng có request export Excel tốn 5 giây).",
+            "4. IP Hash / Client Affinity: Dùng thuật toán băm (Hash) địa chỉ IP của Client để luôn ánh xạ client đó về đúng 1 server backend cụ thể. Thuật toán này giúp tận dụng cache cục bộ hoặc giữ session.",
+            "5. Power of Two Random Choices (P2C): Thay vì tìm kiếm toàn bộ danh sách server (gây tốn lock và overhead khi cụm có hàng trăm node), thuật toán bốc ngẫu nhiên 2 server và chọn server có tải thấp hơn trong 2 server đó. P2C đã được chứng minh toán học là giảm tải đỉnh (Peak Load) tới 90% so với Random thuần túy."
+          ],
+          "codeTitle": "Mô phỏng thuật toán Power of Two Random Choices trong C#",
+          "codeLanguage": "csharp",
+          "codeContent": "public class PowerOfTwoChoicesLoadBalancer\n{\n    private readonly List<ServerNode> _nodes;\n    private readonly Random _rand = new();\n\n    public PowerOfTwoChoicesLoadBalancer(List<ServerNode> nodes)\n    {\n        _nodes = nodes;\n    }\n\n    public ServerNode PickNextNode()\n    {\n        if (_nodes.Count == 0) throw new InvalidOperationException(\"Không có node khả dụng\");\n        if (_nodes.Count == 1) return _nodes[0];\n\n        // Bốc ngẫu nhiên 2 node bất kỳ\n        int idx1 = _rand.Next(_nodes.Count);\n        int idx2 = _rand.Next(_nodes.Count - 1);\n        if (idx2 >= idx1) idx2++; // Đảm bảo idx2 khác idx1\n\n        var nodeA = _nodes[idx1];\n        var nodeB = _nodes[idx2];\n\n        // Chọn node có số lượng request đang hoạt động (ActiveRequests) ít hơn\n        return nodeA.ActiveRequests <= nodeB.ActiveRequests ? nodeA : nodeB;\n    }\n}",
+          "calloutType": "info",
+          "calloutTitle": "Lý do P2C được YARP tích hợp sẵn",
+          "calloutTitleVi": "Lý do P2C được YARP tích hợp sẵn",
+          "calloutText": "Trong YARP, chính sách 'PowerOfTwoChoices' là lựa chọn hoàn hảo khi bạn có cụm backend lớn từ 10 đến 50 container, giúp triệt tiêu hiện tượng 'herd behavior' (tất cả request đồng loạt ập vào một server vừa rảnh).",
+          "calloutTextVi": "Trong YARP, chính sách 'PowerOfTwoChoices' là lựa chọn hoàn hảo khi bạn có cụm backend lớn từ 10 đến 50 container, giúp triệt tiêu hiện tượng 'herd behavior' (tất cả request đồng loạt ập vào một server vừa rảnh)."
+        },
+        {
+          "heading": "3. Cân Bằng Tải: Monolith Scale-Out vs Microservices API Gateway",
+          "headingVi": "3. Cân Bằng Tải: Monolith Scale-Out vs Microservices API Gateway",
+          "paragraphs": [
+            "Khi scale ngang một ứng dụng Monolith (chạy 3-5 bản sao của cùng một source code .NET):",
+            "- Rào cản lớn nhất là Session State: Nếu bạn lưu session trong bộ nhớ RAM máy chủ (`HttpContext.Session`), request 1 đăng nhập ở Node 1, request 2 gửi tới Node 2 sẽ bị mất session. Giải pháp: Cấu hình Sticky Session (Session Affinity) tại Load Balancer hoặc chuyển Session State ra Redis phân tán (`IDistributedCache`).",
+            "- Database Pool: Càng nhiều bản sao monolith, số lượng kết nối Connection Pool trỏ vào cơ sở dữ liệu càng tăng theo cấp số nhân, đòi hỏi phải dùng PgBouncer hoặc SQL Connection Pooling tối ưu.",
+            "Trong mô hình Microservices, Load Balancer tiến hóa thành API Gateway (hoặc Backend For Frontend - BFF):",
+            "- Single Entry Point: Giấu kín cấu trúc mạng nội bộ, Client bên ngoài chỉ giao tiếp qua 1 domain duy nhất (ví dụ `api.company.com`).",
+            "- Cross-Cutting Concerns: Tập trung hóa SSL Offloading, Authentication/JWT Offloading, Distributed Rate Limiting, CORS và Logging tập trung trước khi phân phối request tới từng service chuyên biệt."
+          ],
+          "paragraphsVi": [
+            "Khi scale ngang một ứng dụng Monolith (chạy 3-5 bản sao của cùng một source code .NET):",
+            "- Rào cản lớn nhất là Session State: Nếu bạn lưu session trong bộ nhớ RAM máy chủ (`HttpContext.Session`), request 1 đăng nhập ở Node 1, request 2 gửi tới Node 2 sẽ bị mất session. Giải pháp: Cấu hình Sticky Session (Session Affinity) tại Load Balancer hoặc chuyển Session State ra Redis phân tán (`IDistributedCache`).",
+            "- Database Pool: Càng nhiều bản sao monolith, số lượng kết nối Connection Pool trỏ vào cơ sở dữ liệu càng tăng theo cấp số nhân, đòi hỏi phải dùng PgBouncer hoặc SQL Connection Pooling tối ưu.",
+            "Trong mô hình Microservices, Load Balancer tiến hóa thành API Gateway (hoặc Backend For Frontend - BFF):",
+            "- Single Entry Point: Giấu kín cấu trúc mạng nội bộ, Client bên ngoài chỉ giao tiếp qua 1 domain duy nhất (ví dụ `api.company.com`).",
+            "- Cross-Cutting Concerns: Tập trung hóa SSL Offloading, Authentication/JWT Offloading, Distributed Rate Limiting, CORS và Logging tập trung trước khi phân phối request tới từng service chuyên biệt."
+          ],
+          "codeTitle": "So sánh bảng tính năng kiến trúc",
+          "codeLanguage": "text",
+          "codeContent": "┌────────────────────────┬─────────────────────────────┬─────────────────────────────┐\n│ Tiêu Chí               │ Monolith Scale-Out          │ Microservices API Gateway   │\n├────────────────────────┼─────────────────────────────┼─────────────────────────────┤\n│ Vai trò Reverse Proxy  │ Đơn thuần chia tải (L4/L7)  │ Điều hướng Path, BFF, Auth  │\n│ Quản lý Session        │ Cần Sticky Session / Redis  │ Stateless hoàn toàn (JWT)   │\n│ Quản lý Phiên Bản      │ Update toàn bộ ứng dụng     │ Canary/Blue-Green từng API  │\n│ Giao tiếp nội bộ       │ Gọi Method trong In-process │ HTTP/2, gRPC, RabbitMQ/Kafka│\n│ Điểm nghẽn chính       │ Connection Pool Cơ sở dữ liệu│ Độ trễ mạng (Network Hops) │\n└────────────────────────┴─────────────────────────────┴─────────────────────────────┘",
+          "calloutType": "warning",
+          "calloutTitle": "Lưu ý then chốt",
+          "calloutTitleVi": "Lưu ý then chốt",
+          "calloutText": "Đừng vội đẻ ra Microservices chỉ để có API Gateway! Một ứng dụng Modular Monolith chạy 3 instance đằng sau một Reverse Proxy YARP với Redis Session có thể phục vụ 50.000 người dùng đồng thời một cách nhẹ nhàng và chi phí vận hành rẻ hơn gấp nhiều lần.",
+          "calloutTextVi": "Đừng vội đẻ ra Microservices chỉ để có API Gateway! Một ứng dụng Modular Monolith chạy 3 instance đằng sau một Reverse Proxy YARP với Redis Session có thể phục vụ 50.000 người dùng đồng thời một cách nhẹ nhàng và chi phí vận hành rẻ hơn gấp nhiều lần."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "lb-bai-2-yarp-co-ban",
+      "seriesId": "load-balancing-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "YARP (Yet Another Reverse Proxy): Cài đặt, Cấu hình Routes, Clusters & Destinations trong .NET 9/10",
+      "titleVi": "YARP (Yet Another Reverse Proxy): Cài đặt, Cấu hình Routes, Clusters & Destinations trong .NET 9/10",
+      "readingTime": "11 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Tìm hiểu lý do Microsoft phát triển YARP trên nền Kestrel. Cấu hình định tuyến Route, cụm Cluster, cơ chế LoadBalancingPolicy và triển khai proxy streaming hiệu năng cao 100k+ RPS.",
+      "summaryVi": "Tìm hiểu lý do Microsoft phát triển YARP trên nền Kestrel. Cấu hình định tuyến Route, cụm Cluster, cơ chế LoadBalancingPolicy và triển khai proxy streaming hiệu năng cao 100k+ RPS.",
+      "tags": [
+        "yarp",
+        "dotnet",
+        "reverse-proxy",
+        "kestrel",
+        "csharp"
+      ],
+      "sections": [
+        {
+          "heading": "1. Tại sao Microsoft tạo ra YARP và Nó nhanh đến mức nào?",
+          "headingVi": "1. Tại sao Microsoft tạo ra YARP và Nó nhanh đến mức nào?",
+          "paragraphs": [
+            "Trước đây, các lập trình viên .NET khi muốn làm API Gateway hay Reverse Proxy thường phải dùng Nginx, Envoy hoặc thư viện Ocelot. Tuy nhiên, Nginx viết bằng C nên khó tùy biến nghiệp vụ sâu bằng C#, còn Ocelot bị giới hạn về thông lượng do kiến trúc pipeline cũ.",
+            "Microsoft đã hợp tác cùng các nhóm dịch vụ Azure và Bing để xây dựng YARP (Yet Another Reverse Proxy). YARP được thiết kế trên nền Kestrel Server và System.Net.Http (SocketsHttpHandler) tối tân nhất của .NET. Nó tận dụng triệt để PipeReader, Span<T>, Memory<T> và zero-allocation buffer pooling.",
+            "Trong các bài kiểm thử thực tế, một instance YARP chạy trên .NET 9/10 có thể dễ dàng chuyển tiếp hơn 100.000 request/giây (RPS) với độ trễ (latency) cộng thêm chỉ dưới 0.5 mili-giây. Hơn thế nữa, YARP hỗ trợ native giao thức HTTP/1.1, HTTP/2, HTTP/3, gRPC full-duplex streaming và WebSockets mà không cần cài thêm bất kỳ plugin nào."
+          ],
+          "paragraphsVi": [
+            "Trước đây, các lập trình viên .NET khi muốn làm API Gateway hay Reverse Proxy thường phải dùng Nginx, Envoy hoặc thư viện Ocelot. Tuy nhiên, Nginx viết bằng C nên khó tùy biến nghiệp vụ sâu bằng C#, còn Ocelot bị giới hạn về thông lượng do kiến trúc pipeline cũ.",
+            "Microsoft đã hợp tác cùng các nhóm dịch vụ Azure và Bing để xây dựng YARP (Yet Another Reverse Proxy). YARP được thiết kế trên nền Kestrel Server và System.Net.Http (SocketsHttpHandler) tối tân nhất của .NET. Nó tận dụng triệt để PipeReader, Span<T>, Memory<T> và zero-allocation buffer pooling.",
+            "Trong các bài kiểm thử thực tế, một instance YARP chạy trên .NET 9/10 có thể dễ dàng chuyển tiếp hơn 100.000 request/giây (RPS) với độ trễ (latency) cộng thêm chỉ dưới 0.5 mili-giây. Hơn thế nữa, YARP hỗ trợ native giao thức HTTP/1.1, HTTP/2, HTTP/3, gRPC full-duplex streaming và WebSockets mà không cần cài thêm bất kỳ plugin nào."
+          ],
+          "codeTitle": "Cài đặt gói NuGet YARP Reverse Proxy",
+          "codeLanguage": "bash",
+          "codeContent": "# Cài đặt gói chính thức từ Microsoft\ndotnet add package Yarp.ReverseProxy",
+          "calloutType": "info",
+          "calloutTitle": "Cơ chế Zero-Copy Streaming",
+          "calloutTitleVi": "Cơ chế Zero-Copy Streaming",
+          "calloutText": "Khi một client upload file 500MB hoặc stream video qua YARP, dữ liệu được truyền thẳng từ Socket client sang Socket backend server thông qua System.IO.Pipelines mà không hề lưu trữ toàn bộ payload vào RAM máy chủ proxy.",
+          "calloutTextVi": "Khi một client upload file 500MB hoặc stream video qua YARP, dữ liệu được truyền thẳng từ Socket client sang Socket backend server thông qua System.IO.Pipelines mà không hề lưu trữ toàn bộ payload vào RAM máy chủ proxy."
+        },
+        {
+          "heading": "2. Cấu Trúc Hai Trụ Cột: Routes và Clusters trong appsettings.json",
+          "headingVi": "2. Cấu Trúc Hai Trụ Cột: Routes và Clusters trong appsettings.json",
+          "paragraphs": [
+            "Kiến trúc của YARP được tách biệt thành 2 thành phần độc lập:",
+            "1. Routes (Luật khớp request): Xác định request gửi đến từ client có khớp với Route này hay không (dựa trên URL Path, HTTP Method, Request Headers, hoặc Hostname). Mỗi Route sẽ trỏ về một `ClusterId` tương ứng.",
+            "2. Clusters (Cụm máy chủ đích): Đại diện cho một nhóm các Destination (Backend Servers). Cluster định nghĩa chính sách cân bằng tải (`LoadBalancingPolicy`), cấu hình kiểm tra sức khỏe (`HealthCheck`), và danh sách địa chỉ IP/Port của các backend."
+          ],
+          "paragraphsVi": [
+            "Kiến trúc của YARP được tách biệt thành 2 thành phần độc lập:",
+            "1. Routes (Luật khớp request): Xác định request gửi đến từ client có khớp với Route này hay không (dựa trên URL Path, HTTP Method, Request Headers, hoặc Hostname). Mỗi Route sẽ trỏ về một `ClusterId` tương ứng.",
+            "2. Clusters (Cụm máy chủ đích): Đại diện cho một nhóm các Destination (Backend Servers). Cluster định nghĩa chính sách cân bằng tải (`LoadBalancingPolicy`), cấu hình kiểm tra sức khỏe (`HealthCheck`), và danh sách địa chỉ IP/Port của các backend."
+          ],
+          "codeTitle": "File appsettings.json chuẩn cấu hình định tuyến và cân bằng tải",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"ReverseProxy\": {\n    \"Routes\": {\n      \"orders-route\": {\n        \"ClusterId\": \"orders-cluster\",\n        \"Match\": {\n          \"Path\": \"/api/orders/{**catch-all}\",\n          \"Methods\": [ \"GET\", \"POST\", \"PUT\", \"DELETE\" ]\n        },\n        \"Transforms\": [\n          { \"PathPattern\": \"{**catch-all}\" },\n          { \"RequestHeader\": \"X-Forwarded-Gateway\", \"Set\": \"Yarp-Proxy-01\" }\n        ]\n      }\n    },\n    \"Clusters\": {\n      \"orders-cluster\": {\n        \"LoadBalancingPolicy\": \"RoundRobin\",\n        \"Destinations\": {\n          \"node-1\": {\n            \"Address\": \"http://orders-service-01:8080/\"\n          },\n          \"node-2\": {\n            \"Address\": \"http://orders-service-02:8080/\"\n          },\n          \"node-3\": {\n            \"Address\": \"http://orders-service-03:8080/\"\n          }\n        }\n      }\n    }\n  }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Các giá trị LoadBalancingPolicy có sẵn trong YARP",
+          "calloutTitleVi": "Các giá trị LoadBalancingPolicy có sẵn trong YARP",
+          "calloutText": "- 'RoundRobin': Phân phối tuần tự xoay vòng.\n- 'LeastRequests': Chọn node có ít request đang xử lý nhất.\n- 'PowerOfTwoChoices': Bốc ngẫu nhiên 2 node và chọn node nhẹ hơn.\n- 'Random': Chọn ngẫu nhiên hoàn toàn.\n- 'FirstAlphabetical': Luôn ưu tiên node đầu tiên (phù hợp kịch bản Primary/Failover).",
+          "calloutTextVi": "- 'RoundRobin': Phân phối tuần tự xoay vòng.\n- 'LeastRequests': Chọn node có ít request đang xử lý nhất.\n- 'PowerOfTwoChoices': Bốc ngẫu nhiên 2 node và chọn node nhẹ hơn.\n- 'Random': Chọn ngẫu nhiên hoàn toàn.\n- 'FirstAlphabetical': Luôn ưu tiên node đầu tiên (phù hợp kịch bản Primary/Failover)."
+        },
+        {
+          "heading": "3. Khởi Chạy YARP trong Program.cs & Middleware Pipeline",
+          "headingVi": "3. Khởi Chạy YARP trong Program.cs & Middleware Pipeline",
+          "paragraphs": [
+            "Chỉ cần vài dòng code trong `Program.cs`, bạn đã biến một ứng dụng ASP.NET Core thành một Reverse Proxy chuẩn công nghiệp có khả năng chịu tải hàng chục ngàn kết nối.",
+            "Điểm mạnh tuyệt đối của YARP so với Nginx là bạn có thể chèn bất kỳ ASP.NET Core Middleware tùy chỉnh nào vào trước hoặc ngay giữa pipeline proxy, ví dụ: Authentication, Rate Limiter, hoặc Custom Logging."
+          ],
+          "paragraphsVi": [
+            "Chỉ cần vài dòng code trong `Program.cs`, bạn đã biến một ứng dụng ASP.NET Core thành một Reverse Proxy chuẩn công nghiệp có khả năng chịu tải hàng chục ngàn kết nối.",
+            "Điểm mạnh tuyệt đối của YARP so với Nginx là bạn có thể chèn bất kỳ ASP.NET Core Middleware tùy chỉnh nào vào trước hoặc ngay giữa pipeline proxy, ví dụ: Authentication, Rate Limiter, hoặc Custom Logging."
+          ],
+          "codeTitle": "Cấu hình Program.cs hoàn chỉnh trong .NET 9/10",
+          "codeLanguage": "csharp",
+          "codeContent": "var builder = WebApplication.CreateBuilder(args);\n\n// Đăng ký dịch vụ YARP và đọc cấu hình từ appsettings.json\nbuilder.Services.AddReverseProxy()\n    .LoadFromConfig(builder.Configuration.GetSection(\"ReverseProxy\"));\n\nvar app = builder.Build();\n\n// Middleware kiểm tra sức khỏe của chính Gateway\napp.MapGet(\"/gateway-health\", () => Results.Ok(new { Status = \"Healthy\", Gateway = \"YARP\", Time = DateTime.UtcNow }));\n\n// Kích hoạt pipeline của Reverse Proxy\napp.MapReverseProxy(proxyPipeline =>\n{\n    // Có thể chèn middleware kiểm tra logic nghiệp vụ tại đây\n    proxyPipeline.Use((context, next) =>\n    {\n        // Đo thời gian chuyển tiếp\n        var start = Stopwatch.GetTimestamp();\n        return next().ContinueWith(t =>\n        {\n            var elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;\n            context.Response.Headers.Append(\"X-Proxy-Latency-Ms\", elapsedMs.ToString(\"F2\"));\n            return t;\n        }, TaskScheduler.Default).Unwrap();\n    });\n});\n\napp.Run();",
+          "calloutType": "tip",
+          "calloutTitle": "Cập nhật cấu hình không cần khởi động lại (Hot Reload)",
+          "calloutTitleVi": "Cập nhật cấu hình không cần khởi động lại (Hot Reload)",
+          "calloutText": "Hàm `.LoadFromConfig()` mặc định theo dõi sự thay đổi của file `appsettings.json`. Khi bạn thêm một destination hoặc sửa rule route, YARP sẽ tự động reload danh sách định tuyến trong bộ nhớ mà không hề làm đứt quãng các kết nối đang hoạt động (Zero-downtime reconfiguration).",
+          "calloutTextVi": "Hàm `.LoadFromConfig()` mặc định theo dõi sự thay đổi của file `appsettings.json`. Khi bạn thêm một destination hoặc sửa rule route, YARP sẽ tự động reload danh sách định tuyến trong bộ nhớ mà không hề làm đứt quãng các kết nối đang hoạt động (Zero-downtime reconfiguration)."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "lb-bai-3-ocelot-vs-yarp",
+      "seriesId": "load-balancing-series",
+      "lessonNumber": "Bài 3",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "So sánh Ocelot vs YARP: Request Aggregation, Service Discovery (Consul) và Lựa Chọn Thực Tế",
+      "titleVi": "So sánh Ocelot vs YARP: Request Aggregation, Service Discovery (Consul) và Lựa Chọn Thực Tế",
+      "readingTime": "13 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Phân tích ưu nhược điểm giữa Ocelot và YARP. Hướng dẫn tính năng gộp nhiều API (Request Aggregation) thành 1 response và tích hợp tự động phát hiện dịch vụ với HashiCorp Consul.",
+      "summaryVi": "Phân tích ưu nhược điểm giữa Ocelot và YARP. Hướng dẫn tính năng gộp nhiều API (Request Aggregation) thành 1 response và tích hợp tự động phát hiện dịch vụ với HashiCorp Consul.",
+      "tags": [
+        "ocelot",
+        "yarp",
+        "api-gateway",
+        "aggregation",
+        "consul"
+      ],
+      "sections": [
+        {
+          "heading": "1. Bảng So Sánh Kỹ Thuật Trực Diện: Ocelot vs YARP",
+          "headingVi": "1. Bảng So Sánh Kỹ Thuật Trực Diện: Ocelot vs YARP",
+          "paragraphs": [
+            "Ocelot đã từng là thư viện API Gateway thống trị thế giới .NET suốt nhiều năm nhờ tính năng phong phú 'mì ăn liền': Aggregation, RateLimiter tích hợp sẵn, hỗ trợ Eureka/Consul tự động.",
+            "Tuy nhiên, khi tải hệ thống tăng lên hàng vạn kết nối, Ocelot bộc lộ nhược điểm: xử lý object allocation khá nhiều, không tối ưu tốt cho luồng streaming dữ liệu lớn, và việc cập nhật hỗ trợ HTTP/3 hay gRPC diễn ra chậm chạp.",
+            "YARP ra đời với triết lý tối giản: tập trung làm một Reverse Proxy cực nhanh, cực chuẩn RFC HTTP, hỗ trợ gRPC/WebSocket hoàn hảo, và cung cấp các extension point linh hoạt để lập trình viên tự gắn module theo nhu cầu."
+          ],
+          "paragraphsVi": [
+            "Ocelot đã từng là thư viện API Gateway thống trị thế giới .NET suốt nhiều năm nhờ tính năng phong phú 'mì ăn liền': Aggregation, RateLimiter tích hợp sẵn, hỗ trợ Eureka/Consul tự động.",
+            "Tuy nhiên, khi tải hệ thống tăng lên hàng vạn kết nối, Ocelot bộc lộ nhược điểm: xử lý object allocation khá nhiều, không tối ưu tốt cho luồng streaming dữ liệu lớn, và việc cập nhật hỗ trợ HTTP/3 hay gRPC diễn ra chậm chạp.",
+            "YARP ra đời với triết lý tối giản: tập trung làm một Reverse Proxy cực nhanh, cực chuẩn RFC HTTP, hỗ trợ gRPC/WebSocket hoàn hảo, và cung cấp các extension point linh hoạt để lập trình viên tự gắn module theo nhu cầu."
+          ],
+          "codeTitle": "Bảng so sánh chi tiết tính năng Ocelot và YARP",
+          "codeLanguage": "text",
+          "codeContent": "┌────────────────────────────────┬──────────────────────────┬──────────────────────────┐\n│ Tính Năng                      │ Ocelot                   │ Microsoft YARP           │\n├────────────────────────────────┼──────────────────────────┼──────────────────────────┤\n│ Nhà phát triển                 │ Cộng đồng Open-Source    │ Đội ngũ Microsoft Core   │\n│ Thông lượng (RPS)              │ Trung bình (~15k - 30k)  │ Cực cao (>100k+ RPS)     │\n│ gRPC & WebSockets              │ Hạn chế, cần cấu hình phụ │ Native, First-class      │\n│ HTTP/3 (QUIC)                  │ Chưa tối ưu              │ Sẵn sàng trên .NET 8/9/10│\n│ Request Aggregation (Gộp API)  │ Có sẵn qua cấu hình JSON │ Cần viết Custom Endpoint │\n│ Service Discovery (Consul)     │ Tích hợp sẵn Provider    │ Qua IProxyConfigProvider │\n│ Bộ nhớ & Phân bổ RAM           │ Khá tốn GC Heap          │ Zero-allocation Pipes    │\n│ Khuyên dùng cho                │ Dự án cần Aggregation sẵn│ High Throughput, gRPC, HA│\n└────────────────────────────────┴──────────────────────────┴──────────────────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "Khi nào nên chọn cái nào?",
+          "calloutTitleVi": "Khi nào nên chọn cái nào?",
+          "calloutText": "Nếu hệ thống của bạn là Microservices hiện đại, có giao tiếp gRPC, streaming hoặc cần chịu tải lớn: hãy chọn YARP. Nếu hệ thống của bạn chủ yếu làm Mobile BFF cần gộp 3-4 API REST thành 1 response duy nhất một cách nhanh chóng: Ocelot vẫn là lựa chọn tiện dụng.",
+          "calloutTextVi": "Nếu hệ thống của bạn là Microservices hiện đại, có giao tiếp gRPC, streaming hoặc cần chịu tải lớn: hãy chọn YARP. Nếu hệ thống của bạn chủ yếu làm Mobile BFF cần gộp 3-4 API REST thành 1 response duy nhất một cách nhanh chóng: Ocelot vẫn là lựa chọn tiện dụng."
+        },
+        {
+          "heading": "2. Tính Năng Request Aggregation (Gộp API) trong Ocelot",
+          "headingVi": "2. Tính Năng Request Aggregation (Gộp API) trong Ocelot",
+          "paragraphs": [
+            "Trên ứng dụng di động (Mobile App), mạng 4G/5G có độ trễ kết nối cao. Nếu màn hình trang chủ cần dữ liệu từ 2 service khác nhau (`/api/users/me` và `/api/orders/recent`), ứng dụng di động sẽ phải tạo 2 kết nối mạng riêng biệt.",
+            "Ocelot hỗ trợ tính năng Request Aggregation: Client chỉ cần gửi 1 request duy nhất đến Gateway `/api/dashboard`, Gateway sẽ đồng thời bắn 2 request ngầm tới User Service và Order Service, sau đó gom kết quả JSON thành một payload tổng hợp trả về cho client."
+          ],
+          "paragraphsVi": [
+            "Trên ứng dụng di động (Mobile App), mạng 4G/5G có độ trễ kết nối cao. Nếu màn hình trang chủ cần dữ liệu từ 2 service khác nhau (`/api/users/me` và `/api/orders/recent`), ứng dụng di động sẽ phải tạo 2 kết nối mạng riêng biệt.",
+            "Ocelot hỗ trợ tính năng Request Aggregation: Client chỉ cần gửi 1 request duy nhất đến Gateway `/api/dashboard`, Gateway sẽ đồng thời bắn 2 request ngầm tới User Service và Order Service, sau đó gom kết quả JSON thành một payload tổng hợp trả về cho client."
+          ],
+          "codeTitle": "Cấu hình ocelot.json thực hiện Aggregation gộp 2 microservices",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"Routes\": [\n    {\n      \"DownstreamPathTemplate\": \"/users/{userId}\",\n      \"DownstreamScheme\": \"http\",\n      \"DownstreamHostAndPorts\": [{ \"Host\": \"user-service\", \"Port\": 8081 }],\n      \"UpstreamPathTemplate\": \"/agg-user/{userId}\",\n      \"UpstreamHttpMethod\": [ \"Get\" ],\n      \"Key\": \"UserData\"\n    },\n    {\n      \"DownstreamPathTemplate\": \"/orders/user/{userId}\",\n      \"DownstreamScheme\": \"http\",\n      \"DownstreamHostAndPorts\": [{ \"Host\": \"order-service\", \"Port\": 8082 }],\n      \"UpstreamPathTemplate\": \"/agg-orders/{userId}\",\n      \"UpstreamHttpMethod\": [ \"Get\" ],\n      \"Key\": \"OrderData\"\n    }\n  ],\n  \"Aggregates\": [\n    {\n      \"RouteKeys\": [ \"UserData\", \"OrderData\" ],\n      \"UpstreamPathTemplate\": \"/api/mobile-dashboard/{userId}\",\n      \"Aggregator\": \"UserDashboardAggregator\"\n    }\n  ]\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Custom Aggregator trong C#",
+          "calloutTitleVi": "Custom Aggregator trong C#",
+          "calloutText": "Trong C#, bạn kế thừa `IDefinedAggregator` để can thiệp vào quá trình ghép dữ liệu, lọc bỏ các trường nhạy cảm hoặc tính toán lại định dạng JSON trước khi gửi cho điện thoại.",
+          "calloutTextVi": "Trong C#, bạn kế thừa `IDefinedAggregator` để can thiệp vào quá trình ghép dữ liệu, lọc bỏ các trường nhạy cảm hoặc tính toán lại định dạng JSON trước khi gửi cho điện thoại."
+        },
+        {
+          "heading": "3. Tự Động Tìm Kiếm Dịch Vụ (Service Discovery) với HashiCorp Consul",
+          "headingVi": "3. Tự Động Tìm Kiếm Dịch Vụ (Service Discovery) với HashiCorp Consul",
+          "paragraphs": [
+            "Trong môi trường container động (Auto-scaling), các container microservice tự sinh ra và tự chết đi liên tục, địa chỉ IP thay đổi ngẫu nhiên. Cấu hình IP tĩnh trong file `appsettings.json` sẽ lập tức bị lỗi thời.",
+            "Giải pháp là sử dụng Service Registry (như HashiCorp Consul hoặc Kubernetes DNS). Mỗi microservice khi khởi động sẽ tự đăng ký IP:Port của mình vào Consul kèm theo nhịp tim Health Check. Gateway sẽ hỏi Consul định kỳ để lấy danh bạ các server đang khỏe mạnh."
+          ],
+          "paragraphsVi": [
+            "Trong môi trường container động (Auto-scaling), các container microservice tự sinh ra và tự chết đi liên tục, địa chỉ IP thay đổi ngẫu nhiên. Cấu hình IP tĩnh trong file `appsettings.json` sẽ lập tức bị lỗi thời.",
+            "Giải pháp là sử dụng Service Registry (như HashiCorp Consul hoặc Kubernetes DNS). Mỗi microservice khi khởi động sẽ tự đăng ký IP:Port của mình vào Consul kèm theo nhịp tim Health Check. Gateway sẽ hỏi Consul định kỳ để lấy danh bạ các server đang khỏe mạnh."
+          ],
+          "codeTitle": "Cấu hình Service Discovery với Consul trong Ocelot",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"GlobalConfiguration\": {\n    \"ServiceDiscoveryProvider\": {\n      \"Scheme\": \"http\",\n      \"Host\": \"consul-server\",\n      \"Port\": 8500,\n      \"Type\": \"Consul\",\n      \"PollingInterval\": 5000\n    }\n  },\n  \"Routes\": [\n    {\n      \"ServiceName\": \"catalog-service\",\n      \"DownstreamPathTemplate\": \"/api/{everything}\",\n      \"DownstreamScheme\": \"http\",\n      \"UpstreamPathTemplate\": \"/products/{everything}\",\n      \"UpstreamHttpMethod\": [ \"Get\", \"Post\" ],\n      \"LoadBalancerOptions\": {\n        \"Type\": \"LeastConnection\"\n      }\n    }\n  ]\n}",
+          "calloutType": "warning",
+          "calloutTitle": "Lưu ý khi chạy trên Kubernetes",
+          "calloutTitleVi": "Lưu ý khi chạy trên Kubernetes",
+          "calloutText": "Nếu bạn đã triển khai ứng dụng trên Kubernetes (K8s), K8s CoreDNS và K8s ClusterIP Service đã đảm nhiệm sẵn việc cân bằng tải và Service Discovery. Khi đó, YARP chỉ cần trỏ vào địa chỉ DNS nội bộ `http://catalog-service.default.svc.cluster.local` mà không cần cài thêm Consul.",
+          "calloutTextVi": "Nếu bạn đã triển khai ứng dụng trên Kubernetes (K8s), K8s CoreDNS và K8s ClusterIP Service đã đảm nhiệm sẵn việc cân bằng tải và Service Discovery. Khi đó, YARP chỉ cần trỏ vào địa chỉ DNS nội bộ `http://catalog-service.default.svc.cluster.local` mà không cần cài thêm Consul."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "lb-bai-4-health-checks-failover",
+      "seriesId": "load-balancing-series",
+      "lessonNumber": "Bài 4",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Health Checks, Session Affinity (Sticky Sessions) & Zero-Downtime Blue/Green Deployment với YARP",
+      "titleVi": "Health Checks, Session Affinity (Sticky Sessions) & Zero-Downtime Blue/Green Deployment với YARP",
+      "readingTime": "12 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Thiết lập Active & Passive Health Checks tự động cách ly node lỗi, cấu hình Session Affinity cho SignalR / In-memory state, và chiến lược Canary traffic shifting (A/B testing) 90/10.",
+      "summaryVi": "Thiết lập Active & Passive Health Checks tự động cách ly node lỗi, cấu hình Session Affinity cho SignalR / In-memory state, và chiến lược Canary traffic shifting (A/B testing) 90/10.",
+      "tags": [
+        "health-checks",
+        "sticky-session",
+        "blue-green",
+        "canary",
+        "yarp"
+      ],
+      "sections": [
+        {
+          "heading": "1. Active Health Checks vs Passive Health Checks trong YARP",
+          "headingVi": "1. Active Health Checks vs Passive Health Checks trong YARP",
+          "paragraphs": [
+            "Một Load Balancer thông minh bắt buộc phải biết node nào đang sống, node nào đang chết để ngừng chuyển tiếp traffic, tránh trả về lỗi 502/504 cho người dùng.",
+            "1. Active Health Checks (Chủ động): YARP tự tạo một tiến trình chạy ngầm, cứ mỗi khoảng thời gian định kỳ (ví dụ 10 giây) lại gửi một HTTP GET request tới endpoint `/health` của từng destination. Nếu một server không phản hồi hoặc trả về mã HTTP khác 2xx ba lần liên tiếp, YARP sẽ đánh dấu node đó là 'Unhealthy' và loại bỏ khỏi vòng xoay cân bằng tải.",
+            "2. Passive Health Checks (Thụ động): YARP không tự gửi request kiểm tra mà quan sát trực tiếp các request thực tế từ người dùng chuyển tiếp qua. Nếu một destination liên tục trả về mã lỗi 5xx hoặc bị timeout, YARP lập tức 'treo' node đó trong khoảng thời gian phạt (ví dụ 30 giây). Cơ chế này phát hiện lỗi nhanh hơn nhiều so với việc chờ chu kỳ Active ping."
+          ],
+          "paragraphsVi": [
+            "Một Load Balancer thông minh bắt buộc phải biết node nào đang sống, node nào đang chết để ngừng chuyển tiếp traffic, tránh trả về lỗi 502/504 cho người dùng.",
+            "1. Active Health Checks (Chủ động): YARP tự tạo một tiến trình chạy ngầm, cứ mỗi khoảng thời gian định kỳ (ví dụ 10 giây) lại gửi một HTTP GET request tới endpoint `/health` của từng destination. Nếu một server không phản hồi hoặc trả về mã HTTP khác 2xx ba lần liên tiếp, YARP sẽ đánh dấu node đó là 'Unhealthy' và loại bỏ khỏi vòng xoay cân bằng tải.",
+            "2. Passive Health Checks (Thụ động): YARP không tự gửi request kiểm tra mà quan sát trực tiếp các request thực tế từ người dùng chuyển tiếp qua. Nếu một destination liên tục trả về mã lỗi 5xx hoặc bị timeout, YARP lập tức 'treo' node đó trong khoảng thời gian phạt (ví dụ 30 giây). Cơ chế này phát hiện lỗi nhanh hơn nhiều so với việc chờ chu kỳ Active ping."
+          ],
+          "codeTitle": "Cấu hình Active & Passive Health Checks cho Cluster trong appsettings.json",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"ReverseProxy\": {\n    \"Clusters\": {\n      \"payment-cluster\": {\n        \"LoadBalancingPolicy\": \"LeastRequests\",\n        \"HealthCheck\": {\n          \"Active\": {\n            \"Enabled\": true,\n            \"Interval\": \"00:00:10\",\n            \"Timeout\": \"00:00:03\",\n            \"Policy\": \"ConsecutiveFailures\",\n            \"Path\": \"/healthz\"\n          },\n          \"Passive\": {\n            \"Enabled\": true,\n            \"Policy\": \"TransportFailureRate\",\n            \"ReactivationPeriod\": \"00:00:30\"\n          }\n        },\n        \"Destinations\": {\n          \"node-1\": { \"Address\": \"http://pay-srv-1:8080/\" },\n          \"node-2\": { \"Address\": \"http://pay-srv-2:8080/\" }\n        }\n      }\n    }\n  }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Cơ chế Tự Hồi Phục",
+          "calloutTitleVi": "Cơ chế Tự Hồi Phục",
+          "calloutText": "Khi một server bị crash và được khởi động lại thành công, endpoint `/healthz` trả về HTTP 200 OK, YARP Active Health Check sẽ tự động đưa node đó trở lại danh sách phục vụ mà không cần khởi động lại Gateway.",
+          "calloutTextVi": "Khi một server bị crash và được khởi động lại thành công, endpoint `/healthz` trả về HTTP 200 OK, YARP Active Health Check sẽ tự động đưa node đó trở lại danh sách phục vụ mà không cần khởi động lại Gateway."
+        },
+        {
+          "heading": "2. Session Affinity (Sticky Sessions): Khi nào cần và Cách cấu hình",
+          "headingVi": "2. Session Affinity (Sticky Sessions): Khi nào cần và Cách cấu hình",
+          "paragraphs": [
+            "Mặc dù kiến trúc hiện đại luôn hướng tới Stateless, trong thực tế vẫn có nhiều tình huống bắt buộc request của một user phải gắn chặt vào đúng 1 node server duy nhất:",
+            "- Ứng dụng Real-time SignalR khi chưa kết nối Redis Backplane.",
+            "- Ứng dụng Monolith lưu cache dữ liệu nặng trong RAM cục bộ (Local MemoryCache).",
+            "- Quá trình upload file nhiều phần (Chunked File Upload) lưu tạm vào thư mục đĩa cứng của server.",
+            "YARP hỗ trợ Session Affinity thông qua Cookie hoặc Custom Header. Khi client gửi request đầu tiên, YARP tạo một chuỗi mã hóa đại diện cho destination đã chọn và set cookie vào trình duyệt. Các request tiếp theo có kèm cookie này sẽ luôn được YARP chuyển thẳng về đúng server đó."
+          ],
+          "paragraphsVi": [
+            "Mặc dù kiến trúc hiện đại luôn hướng tới Stateless, trong thực tế vẫn có nhiều tình huống bắt buộc request của một user phải gắn chặt vào đúng 1 node server duy nhất:",
+            "- Ứng dụng Real-time SignalR khi chưa kết nối Redis Backplane.",
+            "- Ứng dụng Monolith lưu cache dữ liệu nặng trong RAM cục bộ (Local MemoryCache).",
+            "- Quá trình upload file nhiều phần (Chunked File Upload) lưu tạm vào thư mục đĩa cứng của server.",
+            "YARP hỗ trợ Session Affinity thông qua Cookie hoặc Custom Header. Khi client gửi request đầu tiên, YARP tạo một chuỗi mã hóa đại diện cho destination đã chọn và set cookie vào trình duyệt. Các request tiếp theo có kèm cookie này sẽ luôn được YARP chuyển thẳng về đúng server đó."
+          ],
+          "codeTitle": "Cấu hình Cookie Session Affinity trong YARP",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"ReverseProxy\": {\n    \"Clusters\": {\n      \"signalr-cluster\": {\n        \"SessionAffinity\": {\n          \"Enabled\": true,\n          \"Policy\": \"Cookie\",\n          \"FailurePolicy\": \"Redistribute\",\n          \"AffinityKeyName\": \".Yarp.SessionAffinity\",\n          \"Cookie\": {\n            \"HttpOnly\": true,\n            \"SecurePolicy\": \"Always\",\n            \"SameSite\": \"Lax\"\n          }\n        },\n        \"Destinations\": {\n          \"server-a\": { \"Address\": \"http://app-srv-a:5000/\" },\n          \"server-b\": { \"Address\": \"http://app-srv-b:5000/\" }\n        }\n      }\n    }\n  }\n}",
+          "calloutType": "info",
+          "calloutTitle": "Chính sách FailurePolicy: Redistribute",
+          "calloutTitleVi": "Chính sách FailurePolicy: Redistribute",
+          "calloutText": "Nếu server chỉ định cho session của user bị chết đột ngột, tùy chọn `Redistribute` sẽ thông minh chuyển client sang một server còn sống khác thay vì trả lỗi 503.",
+          "calloutTextVi": "Nếu server chỉ định cho session của user bị chết đột ngột, tùy chọn `Redistribute` sẽ thông minh chuyển client sang một server còn sống khác thay vì trả lỗi 503."
+        },
+        {
+          "heading": "3. Triển Khai Blue/Green & Canary Traffic Shifting với YARP",
+          "headingVi": "3. Triển Khai Blue/Green & Canary Traffic Shifting với YARP",
+          "paragraphs": [
+            "Canary Release là kỹ thuật phát hành phiên bản mới an toàn bậc nhất: Thay vì triển khai 100% người dùng lên v2 cùng lúc, chúng ta cho 90% người dùng tiếp tục dùng v1 (ổn định) và điều hướng 10% traffic (hoặc những user có header `X-Beta-Tester: true`) vào v2 (Canary).",
+            "Chúng ta có thể thực hiện Canary Deployment trên YARP bằng 2 cách: dùng Weighted Destinations hoặc cấu hình Route Header Match."
+          ],
+          "paragraphsVi": [
+            "Canary Release là kỹ thuật phát hành phiên bản mới an toàn bậc nhất: Thay vì triển khai 100% người dùng lên v2 cùng lúc, chúng ta cho 90% người dùng tiếp tục dùng v1 (ổn định) và điều hướng 10% traffic (hoặc những user có header `X-Beta-Tester: true`) vào v2 (Canary).",
+            "Chúng ta có thể thực hiện Canary Deployment trên YARP bằng 2 cách: dùng Weighted Destinations hoặc cấu hình Route Header Match."
+          ],
+          "codeTitle": "Cấu hình Route ưu tiên cho phiên bản Canary Beta",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"ReverseProxy\": {\n    \"Routes\": {\n      \"canary-beta-route\": {\n        \"ClusterId\": \"canary-v2-cluster\",\n        \"Order\": 1,\n        \"Match\": {\n          \"Path\": \"/api/{**catch-all}\",\n          \"Headers\": [\n            {\n              \"Name\": \"X-Feature-Canary\",\n              \"Values\": [ \"true\" ],\n              \"Mode\": \"ExactHeader\"\n            }\n          ]\n        }\n      },\n      \"production-default-route\": {\n        \"ClusterId\": \"stable-v1-cluster\",\n        \"Order\": 2,\n        \"Match\": {\n          \"Path\": \"/api/{**catch-all}\"\n        }\n      }\n    }\n  }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Order định tuyến",
+          "calloutTitleVi": "Order định tuyến",
+          "calloutText": "Trường `Order: 1` đảm bảo YARP sẽ kiểm tra route Canary trước. Nếu request có header beta, nó bay vào cụm v2. Các request thông thường không có header sẽ rơi xuống `Order: 2` (cụm v1 ổn định).",
+          "calloutTextVi": "Trường `Order: 1` đảm bảo YARP sẽ kiểm tra route Canary trước. Nếu request có header beta, nó bay vào cụm v2. Các request thông thường không có header sẽ rơi xuống `Order: 2` (cụm v1 ổn định)."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "lb-bai-5-gateway-security-ratelimit",
+      "seriesId": "load-balancing-series",
+      "lessonNumber": "Bài 5",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Bảo mật Gateway: Rate Limiting Phân Tán với Redis, JWT Offloading & Tracing W3C Distributed",
+      "titleVi": "Bảo mật Gateway: Rate Limiting Phân Tán với Redis, JWT Offloading & Tracing W3C Distributed",
+      "readingTime": "14 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Triển khai các Cross-Cutting Concerns tại Gateway: Chặn DDoS với Redis Token Bucket, giải mã JWT tại cửa ngõ và chuyển tiếp Claims, cùng chuẩn W3C TraceContext xuyên suốt microservices.",
+      "summaryVi": "Triển khai các Cross-Cutting Concerns tại Gateway: Chặn DDoS với Redis Token Bucket, giải mã JWT tại cửa ngõ và chuyển tiếp Claims, cùng chuẩn W3C TraceContext xuyên suốt microservices.",
+      "tags": [
+        "security",
+        "rate-limiting",
+        "jwt-offloading",
+        "distributed-tracing",
+        "redis"
+      ],
+      "sections": [
+        {
+          "heading": "1. JWT Offloading: Tối Ưu Hiệu Năng và Đơn Giản Hóa Microservices",
+          "headingVi": "1. JWT Offloading: Tối Ưu Hiệu Năng và Đơn Giản Hóa Microservices",
+          "paragraphs": [
+            "Nếu mỗi microservice nội bộ đều phải tự cài đặt Authentication Middleware, tự giải mã chữ ký JWT và tự query kiểm tra xem token có bị thu hồi hay không, chi phí CPU sẽ bị lãng phí rất lớn trên toàn hệ thống.",
+            "Mô hình JWT Offloading (Gateway Authentication):",
+            "- Gateway là chốt chặn duy nhất đứng ra xác thực Token của client bên ngoài, kiểm tra tính hợp lệ và thời hạn chữ ký RSA/ECDSA.",
+            "- Sau khi xác thực thành công, Gateway bóc tách các thông tin cần thiết (như `UserId`, `TenantId`, `Roles`) và inject vào các HTTP Header nội bộ: `X-User-Id`, `X-User-Roles` trước khi proxy xuống microservice con.",
+            "- Các microservice con nằm trong mạng nội bộ riêng (Private VPC) chỉ cần đọc thông tin từ Header, không cần phải chạy lại thuật toán giải mã JWT nặng nề."
+          ],
+          "paragraphsVi": [
+            "Nếu mỗi microservice nội bộ đều phải tự cài đặt Authentication Middleware, tự giải mã chữ ký JWT và tự query kiểm tra xem token có bị thu hồi hay không, chi phí CPU sẽ bị lãng phí rất lớn trên toàn hệ thống.",
+            "Mô hình JWT Offloading (Gateway Authentication):",
+            "- Gateway là chốt chặn duy nhất đứng ra xác thực Token của client bên ngoài, kiểm tra tính hợp lệ và thời hạn chữ ký RSA/ECDSA.",
+            "- Sau khi xác thực thành công, Gateway bóc tách các thông tin cần thiết (như `UserId`, `TenantId`, `Roles`) và inject vào các HTTP Header nội bộ: `X-User-Id`, `X-User-Roles` trước khi proxy xuống microservice con.",
+            "- Các microservice con nằm trong mạng nội bộ riêng (Private VPC) chỉ cần đọc thông tin từ Header, không cần phải chạy lại thuật toán giải mã JWT nặng nề."
+          ],
+          "codeTitle": "C# Custom Transform trong YARP để inject User Claims vào Header downstream",
+          "codeLanguage": "csharp",
+          "codeContent": "builder.Services.AddReverseProxy()\n    .LoadFromConfig(builder.Configuration.GetSection(\"ReverseProxy\"))\n    .AddTransforms(builderContext =>\n    {\n        builderContext.AddRequestTransform(async transformContext =>\n        {\n            var httpContext = transformContext.HttpContext;\n            if (httpContext.User.Identity?.IsAuthenticated == true)\n            {\n                var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;\n                var userRole = httpContext.User.FindFirst(ClaimTypes.Role)?.Value;\n\n                if (!string.IsNullOrEmpty(userId))\n                {\n                    transformContext.ProxyRequest.Headers.Add(\"X-Internal-User-Id\", userId);\n                }\n                if (!string.IsNullOrEmpty(userRole))\n                {\n                    transformContext.ProxyRequest.Headers.Add(\"X-Internal-User-Role\", userRole);\n                }\n            }\n            await ValueTask.CompletedTask;\n        });\n    });",
+          "calloutType": "warning",
+          "calloutTitle": "Cảnh báo bảo mật",
+          "calloutTitleVi": "Cảnh báo bảo mật",
+          "calloutText": "Hãy đảm bảo mạng giữa Gateway và Microservices là Private Network (không công khai ra Internet), và cấu hình Gateway luôn xóa đè header `X-Internal-User-Id` nếu có kẻ xấu bên ngoài cố tình gửi giả mạo.",
+          "calloutTextVi": "Hãy đảm bảo mạng giữa Gateway và Microservices là Private Network (không công khai ra Internet), và cấu hình Gateway luôn xóa đè header `X-Internal-User-Id` nếu có kẻ xấu bên ngoài cố tình gửi giả mạo."
+        },
+        {
+          "heading": "2. Chặn Cào Dữ Liệu & DDoS bằng Distributed Rate Limiting với Redis",
+          "headingVi": "2. Chặn Cào Dữ Liệu & DDoS bằng Distributed Rate Limiting với Redis",
+          "paragraphs": [
+            "Khi Gateway chạy ở mô hình nhiều instance (ví dụ 3 pod YARP), Rate Limiting trong RAM cục bộ sẽ không hiệu quả vì một hacker có thể gửi 300 req/phút chia đều cho 3 pod (mỗi pod chỉ thấy 100 req).",
+            "Chúng ta cần Rate Limiting phân tán dùng Redis làm kho lưu trữ Token Bucket tập trung.",
+            "Trong .NET 9/10, bạn có thể tích hợp `System.Threading.RateLimiting` cùng Redis script để áp dụng chính sách theo từng Client IP hoặc API Key."
+          ],
+          "paragraphsVi": [
+            "Khi Gateway chạy ở mô hình nhiều instance (ví dụ 3 pod YARP), Rate Limiting trong RAM cục bộ sẽ không hiệu quả vì một hacker có thể gửi 300 req/phút chia đều cho 3 pod (mỗi pod chỉ thấy 100 req).",
+            "Chúng ta cần Rate Limiting phân tán dùng Redis làm kho lưu trữ Token Bucket tập trung.",
+            "Trong .NET 9/10, bạn có thể tích hợp `System.Threading.RateLimiting` cùng Redis script để áp dụng chính sách theo từng Client IP hoặc API Key."
+          ],
+          "codeTitle": "Cấu hình RateLimiter Middleware áp dụng lên Route YARP",
+          "codeLanguage": "csharp",
+          "codeContent": "builder.Services.AddRateLimiter(options =>\n{\n    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;\n    \n    // Cấu hình Fixed Window Limiter: 100 request / phút cho mỗi IP\n    options.AddPolicy(\"IpRateLimitPolicy\", httpContext =>\n    {\n        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? \"unknown-ip\";\n        return RateLimitPartition.GetFixedWindowLimiter(clientIp, _ => new FixedWindowRateLimiterOptions\n        {\n            PermitLimit = 100,\n            Window = TimeSpan.FromMinutes(1),\n            QueueLimit = 0\n        });\n    });\n});\n\n// Trong appsettings.json, chỉ cần gắn thuộc tính 'RateLimiterPolicy': 'IpRateLimitPolicy' vào Route tương ứng",
+          "calloutType": "tip",
+          "calloutTitle": "Header HTTP 429 chuẩn",
+          "calloutTitleVi": "Header HTTP 429 chuẩn",
+          "calloutText": "Khi từ chối request, luôn bổ sung header 'Retry-After: 60' để client biết chính xác bao nhiêu giây nữa họ mới được phép gửi lại request.",
+          "calloutTextVi": "Khi từ chối request, luôn bổ sung header 'Retry-After: 60' để client biết chính xác bao nhiêu giây nữa họ mới được phép gửi lại request."
+        },
+        {
+          "heading": "3. Distributed Tracing: Chuẩn W3C TraceContext xuyên suốt chuỗi dịch vụ",
+          "headingVi": "3. Distributed Tracing: Chuẩn W3C TraceContext xuyên suốt chuỗi dịch vụ",
+          "paragraphs": [
+            "Trong kiến trúc Microservices, một request của người dùng có thể kích hoạt chuỗi 5 lời gọi API nội bộ qua lại. Nếu xảy ra lỗi ở service cuối cùng, làm sao biết được lỗi đó bắt nguồn từ request nào ở Gateway?",
+            "YARP tự động tích hợp chuẩn W3C TraceContext. Khi request đi vào Gateway, YARP tự động sinh ra header `traceparent` (hoặc tái sử dụng nếu client gửi lên) và tự động propagate header này tới tất cả microservice phía sau.",
+            "Toàn bộ log tại Gateway, Order Service và Payment Service sẽ có chung một `TraceId`, giúp việc debug trên Jaeger, Grafana Tempo hoặc Seq trở nên dễ dàng chỉ với 1 cú click chuột."
+          ],
+          "paragraphsVi": [
+            "Trong kiến trúc Microservices, một request của người dùng có thể kích hoạt chuỗi 5 lời gọi API nội bộ qua lại. Nếu xảy ra lỗi ở service cuối cùng, làm sao biết được lỗi đó bắt nguồn từ request nào ở Gateway?",
+            "YARP tự động tích hợp chuẩn W3C TraceContext. Khi request đi vào Gateway, YARP tự động sinh ra header `traceparent` (hoặc tái sử dụng nếu client gửi lên) và tự động propagate header này tới tất cả microservice phía sau.",
+            "Toàn bộ log tại Gateway, Order Service và Payment Service sẽ có chung một `TraceId`, giúp việc debug trên Jaeger, Grafana Tempo hoặc Seq trở nên dễ dàng chỉ với 1 cú click chuột."
+          ],
+          "codeTitle": "Định dạng chuẩn W3C traceparent header được YARP tự động gắn",
+          "codeLanguage": "http",
+          "codeContent": "traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\n│            │  │                                │                └─ TraceFlags (01 = sampled)\n│            │  │                                └─ Parent Span ID (8 bytes)\n│            │  └─ Trace ID (16 bytes duy nhất toàn cầu)\n│            └─ Version (00)\n\n# Microservices con chỉ cần đọc: Activity.Current?.TraceId.ToString()",
+          "calloutType": "info",
+          "calloutTitle": "Tích hợp OpenTelemetry",
+          "calloutTitleVi": "Tích hợp OpenTelemetry",
+          "calloutText": "YARP cung cấp ActivitySource mang tên `Yarp.ReverseProxy`. Khi bạn kích hoạt OpenTelemetry trong .NET, toàn bộ biểu đồ luồng dữ liệu (Service Graph) và thời gian trễ của từng chặng proxy sẽ tự động hiển thị trực quan.",
+          "calloutTextVi": "YARP cung cấp ActivitySource mang tên `Yarp.ReverseProxy`. Khi bạn kích hoạt OpenTelemetry trong .NET, toàn bộ biểu đồ luồng dữ liệu (Service Graph) và thời gian trễ của từng chặng proxy sẽ tự động hiển thị trực quan."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "lb-bai-6-production-ha-docker",
+      "seriesId": "load-balancing-series",
+      "lessonNumber": "Bài 6",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Kiến Trúc HA Chịu Tải Cao: Cloudflare -> YARP Gateway Replicas -> Microservices với Docker Compose & Benchmark",
+      "titleVi": "Kiến Trúc HA Chịu Tải Cao: Cloudflare -> YARP Gateway Replicas -> Microservices với Docker Compose & Benchmark",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Xây dựng toàn bộ hệ thống High Availability hoàn chỉnh bằng Docker Compose: Cụm YARP Gateway kép, 3 microservices backend, Redis cluster, tối ưu Kestrel Linux và đo đạc benchmark với wrk/k6.",
+      "summaryVi": "Xây dựng toàn bộ hệ thống High Availability hoàn chỉnh bằng Docker Compose: Cụm YARP Gateway kép, 3 microservices backend, Redis cluster, tối ưu Kestrel Linux và đo đạc benchmark với wrk/k6.",
+      "tags": [
+        "production",
+        "high-availability",
+        "docker-compose",
+        "kestrel-tuning",
+        "benchmark"
+      ],
+      "sections": [
+        {
+          "heading": "1. Sơ Đồ Kiến Trúc HA Đa Tầng (Multi-Tier High Availability)",
+          "headingVi": "1. Sơ Đồ Kiến Trúc HA Đa Tầng (Multi-Tier High Availability)",
+          "paragraphs": [
+            "Để đạt được độ sẵn sàng 99.99% (Four Nines Availability), không bao giờ được phép để tồn tại bất kỳ điểm lỗi đơn độc nào (Single Point of Failure - SPOF).",
+            "Mô hình kiến trúc triển khai tiêu chuẩn gồm 3 lớp bảo vệ:",
+            "1. Lớp Ngoại Vi (Edge Layer): Cloudflare hoặc AWS CloudFront đảm nhiệm DNS Anycast, SSL Termination, chặn tấn công DDoS L3/L4/L7 và caching tài nguyên tĩnh.",
+            "2. Lớp Gateway (Ingress Layer): 2 hoặc nhiều instance YARP Gateway chạy song song. Các gateway này không lưu state, chia tải ngẫu nhiên qua DNS Round-Robin hoặc L4 Load Balancer (Keepalived / AWS NLB).",
+            "3. Lớp Dịch Vụ Nội Bộ (Backend Mesh): Các microservices (Catalog, Order, Payment) chạy trên mạng Docker Network cô lập, được YARP tự động phân tải và giám sát sức khỏe bằng Health Checks."
+          ],
+          "paragraphsVi": [
+            "Để đạt được độ sẵn sàng 99.99% (Four Nines Availability), không bao giờ được phép để tồn tại bất kỳ điểm lỗi đơn độc nào (Single Point of Failure - SPOF).",
+            "Mô hình kiến trúc triển khai tiêu chuẩn gồm 3 lớp bảo vệ:",
+            "1. Lớp Ngoại Vi (Edge Layer): Cloudflare hoặc AWS CloudFront đảm nhiệm DNS Anycast, SSL Termination, chặn tấn công DDoS L3/L4/L7 và caching tài nguyên tĩnh.",
+            "2. Lớp Gateway (Ingress Layer): 2 hoặc nhiều instance YARP Gateway chạy song song. Các gateway này không lưu state, chia tải ngẫu nhiên qua DNS Round-Robin hoặc L4 Load Balancer (Keepalived / AWS NLB).",
+            "3. Lớp Dịch Vụ Nội Bộ (Backend Mesh): Các microservices (Catalog, Order, Payment) chạy trên mạng Docker Network cô lập, được YARP tự động phân tải và giám sát sức khỏe bằng Health Checks."
+          ],
+          "codeTitle": "Sơ đồ luồng lưu lượng mạng chịu lỗi cao",
+          "codeLanguage": "text",
+          "codeContent": "             [ Người Dùng Trình Duyệt / Điện Thoại ]\n                                │\n                                ▼\n             [ Cloudflare CDN & Anti-DDoS Edge ]\n                                │\n            ┌───────────────────┴───────────────────┐\n            ▼                                       ▼\n  [YARP Gateway Pod 01]                   [YARP Gateway Pod 02]\n  (Port 8000 / Reverse Proxy)             (Port 8001 / Reverse Proxy)\n            │                                       │\n            └───────────────────┬───────────────────┘\n                                │ (Internal Docker Overlay Network)\n        ┌───────────────────────┼───────────────────────┐\n        ▼                       ▼                       ▼\n[Order Svc 1] [Order Svc 2] [User Svc 1] [User Svc 2] [Redis Cluster]\n(Port 5001)   (Port 5002)   (Port 5003)   (Port 5004)  (Port 6379)",
+          "calloutType": "tip",
+          "calloutTitle": "Không có điểm chết đơn độc",
+          "calloutTitleVi": "Không có điểm chết đơn độc",
+          "calloutText": "Nếu YARP Gateway Pod 01 bị sập do lỗi phần cứng máy chủ, Cloudflare / L4 Load Balancer sẽ lập tức chuyển 100% traffic sang Gateway Pod 02 trong chưa đầy 1 giây mà người dùng không hề nhận thấy sự gián đoạn.",
+          "calloutTextVi": "Nếu YARP Gateway Pod 01 bị sập do lỗi phần cứng máy chủ, Cloudflare / L4 Load Balancer sẽ lập tức chuyển 100% traffic sang Gateway Pod 02 trong chưa đầy 1 giây mà người dùng không hề nhận thấy sự gián đoạn."
+        },
+        {
+          "heading": "2. File docker-compose.yml Hoàn Chỉnh cho Cụm HA Microservices",
+          "headingVi": "2. File docker-compose.yml Hoàn Chỉnh cho Cụm HA Microservices",
+          "paragraphs": [
+            "Dưới đây là file `docker-compose.yml` production-ready mẫu khởi chạy toàn bộ hệ thống gồm: 2 container YARP Gateway, 2 container Order Service, 2 container User Service và cụm Redis phân tán.",
+            "Tất cả container được cấu hình giới hạn tài nguyên CPU/Memory (deploy.resources) và chính sách tự khởi động lại (`restart: unless-stopped`)."
+          ],
+          "paragraphsVi": [
+            "Dưới đây là file `docker-compose.yml` production-ready mẫu khởi chạy toàn bộ hệ thống gồm: 2 container YARP Gateway, 2 container Order Service, 2 container User Service và cụm Redis phân tán.",
+            "Tất cả container được cấu hình giới hạn tài nguyên CPU/Memory (deploy.resources) và chính sách tự khởi động lại (`restart: unless-stopped`)."
+          ],
+          "codeTitle": "docker-compose.yml hoàn chỉnh cho cụm YARP HA",
+          "codeLanguage": "yaml",
+          "codeContent": "services:\n  # ── CỤM YARP API GATEWAY KÉP ──────────────────\n  yarp-gateway-1:\n    image: mycompany/yarp-gateway:latest\n    container_name: yarp-gateway-1\n    restart: unless-stopped\n    ports:\n      - \"8000:8080\"\n    environment:\n      - ASPNETCORE_ENVIRONMENT=Production\n      - ConnectionStrings__Redis=redis-cache:6379\n    networks:\n      - internal-mesh\n\n  yarp-gateway-2:\n    image: mycompany/yarp-gateway:latest\n    container_name: yarp-gateway-2\n    restart: unless-stopped\n    ports:\n      - \"8001:8080\"\n    environment:\n      - ASPNETCORE_ENVIRONMENT=Production\n      - ConnectionStrings__Redis=redis-cache:6379\n    networks:\n      - internal-mesh\n\n  # ── ORDER MICROSERVICES (2 REPLICAS) ──────────\n  order-service-a:\n    image: mycompany/order-service:latest\n    restart: unless-stopped\n    networks:\n      - internal-mesh\n\n  order-service-b:\n    image: mycompany/order-service:latest\n    restart: unless-stopped\n    networks:\n      - internal-mesh\n\n  # ── REDIS DISTRIBUTED CACHE & RATE LIMIT ──────\n  redis-cache:\n    image: redis:7-alpine\n    container_name: redis-mesh\n    restart: unless-stopped\n    command: [\"redis-server\", \"--save\", \"60\", \"1\", \"--loglevel\", \"warning\"]\n    networks:\n      - internal-mesh\n\nnetworks:\n  internal-mesh:\n    driver: bridge",
+          "calloutType": "info",
+          "calloutTitle": "Kiến trúc mạng an toàn",
+          "calloutTitleVi": "Kiến trúc mạng an toàn",
+          "calloutText": "Để ý rằng các container `order-service-a` và `order-service-b` không hề mở bất kỳ cổng nào ra máy chủ chủ (không dùng `ports:`). Chúng chỉ có thể được truy cập thông qua mạng nội bộ `internal-mesh` từ YARP Gateway.",
+          "calloutTextVi": "Để ý rằng các container `order-service-a` và `order-service-b` không hề mở bất kỳ cổng nào ra máy chủ chủ (không dùng `ports:`). Chúng chỉ có thể được truy cập thông qua mạng nội bộ `internal-mesh` từ YARP Gateway."
+        },
+        {
+          "heading": "3. Tinh Chỉnh Kestrel Linux và Đo Đạc Tải Thực Tế với k6",
+          "headingVi": "3. Tinh Chỉnh Kestrel Linux và Đo Đạc Tải Thực Tế với k6",
+          "paragraphs": [
+            "Để YARP đạt được hiệu năng tối đa trên máy chủ Linux VPS, chúng ta cần tinh chỉnh một số thông số socket và cấu hình Kestrel trong `Program.cs`:",
+            "- `Limits.MaxConcurrentConnections`: Tăng giới hạn số lượng kết nối đồng thời (mặc định không giới hạn, nhưng nên đặt mức an toàn 50.000).",
+            "- `Limits.KeepAliveTimeout`: Giữ kết nối HTTP Keep-Alive trong 2 phút để tái sử dụng socket TCP, tránh việc bắt tay 3 bước (3-way handshake) lặp đi lặp lại.",
+            "- Kiểm thử tải với k6: Viết kịch bản mô phỏng 1.000 người dùng ảo (VUs) liên tục gửi request qua YARP Gateway và quan sát tỉ lệ phân phối tải giữa các node."
+          ],
+          "paragraphsVi": [
+            "Để YARP đạt được hiệu năng tối đa trên máy chủ Linux VPS, chúng ta cần tinh chỉnh một số thông số socket và cấu hình Kestrel trong `Program.cs`:",
+            "- `Limits.MaxConcurrentConnections`: Tăng giới hạn số lượng kết nối đồng thời (mặc định không giới hạn, nhưng nên đặt mức an toàn 50.000).",
+            "- `Limits.KeepAliveTimeout`: Giữ kết nối HTTP Keep-Alive trong 2 phút để tái sử dụng socket TCP, tránh việc bắt tay 3 bước (3-way handshake) lặp đi lặp lại.",
+            "- Kiểm thử tải với k6: Viết kịch bản mô phỏng 1.000 người dùng ảo (VUs) liên tục gửi request qua YARP Gateway và quan sát tỉ lệ phân phối tải giữa các node."
+          ],
+          "codeTitle": "Kịch bản k6 Load Testing đo hiệu năng và độ trễ phân vị p95/p99",
+          "codeLanguage": "javascript",
+          "codeContent": "import http from 'k6/http';\nimport { check, sleep } from 'k6';\n\nexport const options = {\n  stages: [\n    { duration: '30s', target: 500 },  // Tăng dần lên 500 VUs\n    { duration: '1m', target: 1000 },  // Duy trì 1000 VUs tải nặng\n    { duration: '30s', target: 0 },    // Hạ nhiệt\n  ],\n  thresholds: {\n    http_req_duration: ['p(95)<15', 'p(99)<30'], // 95% request phải hoàn tất dưới 15ms\n    http_req_failed: ['rate<0.001'],             // Tỉ lệ lỗi phải dưới 0.1%\n  },\n};\n\nexport default function () {\n  const res = http.get('http://localhost:8000/api/orders/health-check');\n  check(res, {\n    'status is 200': (r) => r.status === 200,\n    'has proxy header': (r) => r.headers['X-Forwarded-Gateway'] !== undefined,\n  });\n  sleep(0.05);\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Kết quả Benchmark mong đợi",
+          "calloutTitleVi": "Kết quả Benchmark mong đợi",
+          "calloutText": "Trên máy chủ 4 vCPU và 8GB RAM, YARP Gateway duy trì đều đặn 45.000 - 60.000 RPS với độ trễ p95 dưới 8ms, CPU chỉ dao động quanh mức 40-50% mà không hề xảy ra hiện tượng tràn bộ nhớ hay nghẽn Socket.",
+          "calloutTextVi": "Trên máy chủ 4 vCPU và 8GB RAM, YARP Gateway duy trì đều đặn 45.000 - 60.000 RPS với độ trễ p95 dưới 8ms, CPU chỉ dao động quanh mức 40-50% mà không hề xảy ra hiện tượng tràn bộ nhớ hay nghẽn Socket."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "lb-bai-7-signalr-websocket-load-balancing",
+      "seriesId": "load-balancing-series",
+      "lessonNumber": "Bài 7",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Cân Bằng Tải Cho Real-time App: Thách Thức Sticky Session Với WebSocket, SignalR Negotiate & Redis Backplane",
+      "titleVi": "Cân Bằng Tải Cho Real-time App: Thách Thức Sticky Session Với WebSocket, SignalR Negotiate & Redis Backplane",
+      "readingTime": "14 phút đọc",
+      "publishedDate": "15/10/2026",
+      "summary": "Giải mã các lỗi kinh điển khi load balancing ứng dụng thời gian thực: Lỗi 404 Handshake Negotiation, cơ chế Sticky Session (Cookie Affinity) trong YARP/Nginx, và kiến trúc Redis Pub/Sub Backplane đồng bộ tin nhắn đa cụm server.",
+      "summaryVi": "Giải mã các lỗi kinh điển khi load balancing ứng dụng thời gian thực: Lỗi 404 Handshake Negotiation, cơ chế Sticky Session (Cookie Affinity) trong YARP/Nginx, và kiến trúc Redis Pub/Sub Backplane đồng bộ tin nhắn đa cụm server.",
+      "tags": [
+        "signalr",
+        "websocket",
+        "load-balancing",
+        "redis-backplane",
+        "sticky-session",
+        "yarp"
+      ],
+      "sections": [
+        {
+          "heading": "1. Bản Chất WebSocket vs HTTP Stateless & Bi Kịch Handshake Negotiation 404",
+          "headingVi": "1. Bản Chất WebSocket vs HTTP Stateless & Bi Kịch Handshake Negotiation 404",
+          "paragraphs": [
+            "Mô hình HTTP REST truyền thống là phi trạng thái (Stateless): Client gửi 1 request, Server xử lý, trả về response rồi đóng kết nối TCP (hoặc trả socket về pool). Với mô hình này, Load Balancer có thể thoải mái phân phối request tiếp theo sang bất kỳ server nào trong cụm bằng thuật toán Round Robin.",
+            "Ngược lại, WebSocket và ASP.NET Core SignalR là kết nối hai chiều (Full-Duplex) kéo dài liên tục (Persistent TCP Connection). Một khi kết nối được thiết lập, socket sẽ giữ nguyên trạng thái mở trong hàng giờ để server chủ động đẩy dữ liệu (Push notification) về cho client mà không cần client phải thăm dò (polling).",
+            "Bi kịch xảy ra trong quy trình bắt tay 2 bước của SignalR:",
+            "1. Bước 1 (Negotiate): Client gửi HTTP POST tới `/chatHub/negotiate`. Server backend sinh ra một `connectionId` và lưu tạm vào bộ nhớ RAM cục bộ, sau đó trả về cho client.",
+            "2. Bước 2 (Upgrade): Client gửi tiếp HTTP GET tới `/chatHub?id={connectionId}` kèm header `Connection: Upgrade` và `Upgrade: websocket` để chính thức mở kênh socket.",
+            "NẾU KHÔNG CÓ STICKY SESSION: Load Balancer (chạy Round Robin thuần) sẽ chuyển Bước 1 vào Server A, nhưng chuyển Bước 2 vào Server B. Vì Server B hoàn toàn không có `connectionId` này trong bộ nhớ, nó lập tức ném ra lỗi HTTP 404 Not Found hoặc HTTP 400 Bad Request! Kết nối thời gian thực bị gãy ngay lập tức."
+          ],
+          "paragraphsVi": [
+            "Mô hình HTTP REST truyền thống là phi trạng thái (Stateless): Client gửi 1 request, Server xử lý, trả về response rồi đóng kết nối TCP (hoặc trả socket về pool). Với mô hình này, Load Balancer có thể thoải mái phân phối request tiếp theo sang bất kỳ server nào trong cụm bằng thuật toán Round Robin.",
+            "Ngược lại, WebSocket và ASP.NET Core SignalR là kết nối hai chiều (Full-Duplex) kéo dài liên tục (Persistent TCP Connection). Một khi kết nối được thiết lập, socket sẽ giữ nguyên trạng thái mở trong hàng giờ để server chủ động đẩy dữ liệu (Push notification) về cho client mà không cần client phải thăm dò (polling).",
+            "Bi kịch xảy ra trong quy trình bắt tay 2 bước của SignalR:",
+            "1. Bước 1 (Negotiate): Client gửi HTTP POST tới `/chatHub/negotiate`. Server backend sinh ra một `connectionId` và lưu tạm vào bộ nhớ RAM cục bộ, sau đó trả về cho client.",
+            "2. Bước 2 (Upgrade): Client gửi tiếp HTTP GET tới `/chatHub?id={connectionId}` kèm header `Connection: Upgrade` và `Upgrade: websocket` để chính thức mở kênh socket.",
+            "NẾU KHÔNG CÓ STICKY SESSION: Load Balancer (chạy Round Robin thuần) sẽ chuyển Bước 1 vào Server A, nhưng chuyển Bước 2 vào Server B. Vì Server B hoàn toàn không có `connectionId` này trong bộ nhớ, nó lập tức ném ra lỗi HTTP 404 Not Found hoặc HTTP 400 Bad Request! Kết nối thời gian thực bị gãy ngay lập tức."
+          ],
+          "codeTitle": "Sơ đồ luồng lỗi khi thiếu Sticky Session",
+          "codeLanguage": "text",
+          "codeContent": "[Client Trình Duyệt]\n   │\n   ├── [1. POST /chatHub/negotiate] ──────► [Load Balancer] ──► [Server A: Lưu ConnectionId vào RAM]\n   │                                             │\n   └── [2. GET /chatHub (WebSocket Upgrade)] ────► [Load Balancer] ──► [Server B]\n                                                                         │\n                                                                         └──► ❌ HTTP 404 NOT FOUND!\n                                                                              (Server B không biết ConnectionId này!)",
+          "calloutType": "warning",
+          "calloutTitle": "Lỗi phổ biến nhất",
+          "calloutTitleVi": "Lỗi phổ biến nhất",
+          "calloutText": "Hơn 90% lỗi 'Error during WebSocket handshake: Unexpected response code: 404' khi deploy cụm nhiều server .NET xuất phát từ việc thiếu cấu hình Session Affinity tại Load Balancer.",
+          "calloutTextVi": "Hơn 90% lỗi 'Error during WebSocket handshake: Unexpected response code: 404' khi deploy cụm nhiều server .NET xuất phát từ việc thiếu cấu hình Session Affinity tại Load Balancer."
+        },
+        {
+          "heading": "2. Cấu Hình Session Affinity (Cookie Sticky Session) Cho SignalR Trong YARP & Nginx",
+          "headingVi": "2. Cấu Hình Session Affinity (Cookie Sticky Session) Cho SignalR Trong YARP & Nginx",
+          "paragraphs": [
+            "Để giải quyết triệt để lỗi 404 Negotiation, Load Balancer phải sử dụng cơ chế **Session Affinity (Sticky Session)**:",
+            "- Khi client gọi `/negotiate` lần đầu, Load Balancer chọn Server A và đồng thời gắn một Cookie mã hóa (ví dụ `.Yarp.Affinity`) vào HTTP Response.",
+            "- Trình duyệt sẽ tự động đính kèm Cookie này trong request nâng cấp WebSocket tiếp theo. Load Balancer đọc Cookie và đảm bảo 100% chuyển tiếp gói tin về đúng Server A.",
+            "- YARP hỗ trợ native giao thức WebSocket và Session Affinity với tùy chọn tự động phục hồi `FailurePolicy: Redistribute` nếu server chỉ định bị crash.",
+            "- Đồng thời, tại phía Client SignalR, luôn bật tính năng `.withAutomaticReconnect()` để client tự động đàm phán lại nếu có sự cố ngắt mạng."
+          ],
+          "paragraphsVi": [
+            "Để giải quyết triệt để lỗi 404 Negotiation, Load Balancer phải sử dụng cơ chế **Session Affinity (Sticky Session)**:",
+            "- Khi client gọi `/negotiate` lần đầu, Load Balancer chọn Server A và đồng thời gắn một Cookie mã hóa (ví dụ `.Yarp.Affinity`) vào HTTP Response.",
+            "- Trình duyệt sẽ tự động đính kèm Cookie này trong request nâng cấp WebSocket tiếp theo. Load Balancer đọc Cookie và đảm bảo 100% chuyển tiếp gói tin về đúng Server A.",
+            "- YARP hỗ trợ native giao thức WebSocket và Session Affinity với tùy chọn tự động phục hồi `FailurePolicy: Redistribute` nếu server chỉ định bị crash.",
+            "- Đồng thời, tại phía Client SignalR, luôn bật tính năng `.withAutomaticReconnect()` để client tự động đàm phán lại nếu có sự cố ngắt mạng."
+          ],
+          "codeTitle": "Cấu hình YARP appsettings.json tối ưu cho cụm SignalR Cluster",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"ReverseProxy\": {\n    \"Routes\": {\n      \"signalr-route\": {\n        \"ClusterId\": \"signalr-cluster\",\n        \"Match\": {\n          \"Path\": \"/hubs/{**catch-all}\"\n        }\n      }\n    },\n    \"Clusters\": {\n      \"signalr-cluster\": {\n        \"LoadBalancingPolicy\": \"LeastRequests\",\n        \"SessionAffinity\": {\n          \"Enabled\": true,\n          \"Policy\": \"Cookie\",\n          \"FailurePolicy\": \"Redistribute\",\n          \"AffinityKeyName\": \".Portfolio.SignalR.Affinity\",\n          \"Cookie\": {\n            \"HttpOnly\": true,\n            \"SecurePolicy\": \"Always\",\n            \"SameSite\": \"Lax\"\n          }\n        },\n        \"Destinations\": {\n          \"node-1\": { \"Address\": \"http://chat-svc-01:8080/\" },\n          \"node-2\": { \"Address\": \"http://chat-svc-02:8080/\" }\n        }\n      }\n    }\n  }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Cấu hình tương đương trên Nginx",
+          "calloutTitleVi": "Cấu hình tương đương trên Nginx",
+          "calloutText": "Nếu dùng Nginx, bạn cần thêm `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection \"upgrade\";` và dùng `ip_hash;` trong upstream block để duy trì Sticky Session theo địa chỉ IP của client.",
+          "calloutTextVi": "Nếu dùng Nginx, bạn cần thêm `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection \"upgrade\";` và dùng `ip_hash;` trong upstream block để duy trì Sticky Session theo địa chỉ IP của client."
+        },
+        {
+          "heading": "3. Bài Toán Multi-Server Broadcast & Kiến Trúc Redis Pub/Sub Backplane",
+          "headingVi": "3. Bài Toán Multi-Server Broadcast & Kiến Trúc Redis Pub/Sub Backplane",
+          "paragraphs": [
+            "Sau khi cấu hình Sticky Session thành công, bạn lại đối mặt với bài toán hóc búa thứ hai:",
+            "- Giả sử User A đang kết nối socket tới Server 1.",
+            "- User B đang kết nối socket tới Server 2.",
+            "- Khi User A gửi một tin nhắn chat: 'Chào cả phòng!', Server 1 nhận được tin nhắn. Nhưng trong bộ nhớ RAM của Server 1 CHỈ CÓ User A. Server 1 không có cách nào gửi trực tiếp tin nhắn sang cho User B đang nằm ở Server 2!",
+            "Giải pháp chuẩn mực của thế giới phân tán là **SignalR Backplane**:",
+            "Chúng ta đặt một Redis Server làm trung tâm điều phối Pub/Sub. Tất cả các Node Server (Server 1, Server 2, Server 3) đều đăng ký (Subscribe) vào một kênh chung trong Redis.",
+            "Khi Server 1 muốn broadcast tin nhắn `Clients.All.SendAsync(\"ReceiveMessage\", msg)`, nó phát tin đó vào Redis. Redis lập tức bắn tin sang Server 2 và Server 3. Server 2 nhận được và đẩy tiếp xuống cho User B qua kênh WebSocket sẵn có!"
+          ],
+          "paragraphsVi": [
+            "Sau khi cấu hình Sticky Session thành công, bạn lại đối mặt với bài toán hóc búa thứ hai:",
+            "- Giả sử User A đang kết nối socket tới Server 1.",
+            "- User B đang kết nối socket tới Server 2.",
+            "- Khi User A gửi một tin nhắn chat: 'Chào cả phòng!', Server 1 nhận được tin nhắn. Nhưng trong bộ nhớ RAM của Server 1 CHỈ CÓ User A. Server 1 không có cách nào gửi trực tiếp tin nhắn sang cho User B đang nằm ở Server 2!",
+            "Giải pháp chuẩn mực của thế giới phân tán là **SignalR Backplane**:",
+            "Chúng ta đặt một Redis Server làm trung tâm điều phối Pub/Sub. Tất cả các Node Server (Server 1, Server 2, Server 3) đều đăng ký (Subscribe) vào một kênh chung trong Redis.",
+            "Khi Server 1 muốn broadcast tin nhắn `Clients.All.SendAsync(\"ReceiveMessage\", msg)`, nó phát tin đó vào Redis. Redis lập tức bắn tin sang Server 2 và Server 3. Server 2 nhận được và đẩy tiếp xuống cho User B qua kênh WebSocket sẵn có!"
+          ],
+          "codeTitle": "Cấu hình Redis Backplane trong ASP.NET Core Program.cs",
+          "codeLanguage": "csharp",
+          "codeContent": "// Cài đặt gói NuGet: Microsoft.AspNetCore.SignalR.StackExchangeRedis\nvar builder = WebApplication.CreateBuilder(args);\n\n// Đăng ký SignalR kèm Redis Backplane\nbuilder.Services.AddSignalR(options =>\n{\n    options.EnableDetailedErrors = builder.Environment.IsDevelopment();\n    options.KeepAliveInterval = TimeSpan.FromSeconds(15); // Ping giữ socket sống\n    options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);\n})\n.AddStackExchangeRedis(builder.Configuration.GetConnectionString(\"Redis\")!, options =>\n{\n    options.Configuration.ChannelPrefix = StackExchange.Redis.RedisChannel.Literal(\"PortfolioSignalR\");\n});\n\nvar app = builder.Build();\napp.MapHub<ChatHub>(\"/hubs/chat\");\napp.Run();",
+          "calloutType": "info",
+          "calloutTitle": "Khi nào nên dùng Azure SignalR Service?",
+          "calloutTitleVi": "Khi nào nên dùng Azure SignalR Service?",
+          "calloutText": "Nếu ứng dụng của bạn có từ 50.000 đến 1 triệu kết nối đồng thời (Concurrent Connections), việc tự duy trì Redis Backplane và RAM socket có thể gây quá tải máy chủ. Khi đó, dịch vụ Serverless 'Azure SignalR Service' sẽ gánh toàn bộ 1 triệu kết nối TCP ở tầng ngoài, backend của bạn chỉ xử lý các event nghiệp vụ dạng stateless cực kỳ nhẹ nhàng.",
+          "calloutTextVi": "Nếu ứng dụng của bạn có từ 50.000 đến 1 triệu kết nối đồng thời (Concurrent Connections), việc tự duy trì Redis Backplane và RAM socket có thể gây quá tải máy chủ. Khi đó, dịch vụ Serverless 'Azure SignalR Service' sẽ gánh toàn bộ 1 triệu kết nối TCP ở tầng ngoài, backend của bạn chỉ xử lý các event nghiệp vụ dạng stateless cực kỳ nhẹ nhàng."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "lb-bai-8-load-balancer-vs-api-gateway-showdown",
+      "seriesId": "load-balancing-series",
+      "lessonNumber": "Bài 8",
+      "level": "Architecture",
+      "levelVi": "Kiến trúc",
+      "levelOrder": 5,
+      "title": "Load Balancer vs API Gateway: Phân Biệt Rạch Ròi, Bảng So Sánh Toàn Diện & Cách Kết Hợp Cả Hai Trong Thực Tế",
+      "titleVi": "Load Balancer vs API Gateway: Phân Biệt Rạch Ròi, Bảng So Sánh Toàn Diện & Cách Kết Hợp Cả Hai Trong Thực Tế",
+      "readingTime": "11 phút đọc",
+      "publishedDate": "22/10/2026",
+      "summary": "Cả hai đều đứng giữa Client và Server nên rất nhiều kỹ sư nhầm lẫn. Giải mã trực quan: Load Balancer chia tải (Round Robin, Least Connections, IP Hash, L4/L7, Health Check) vs API Gateway quản lý API (Path Routing, Auth JWT, Rate Limiting, Gộp Response Aggregation). Bảng đối chiếu chi tiết và mô hình kết hợp cả hai trong kiến trúc Microservices thực tế.",
+      "summaryVi": "Cả hai đều đứng giữa Client và Server nên rất nhiều kỹ sư nhầm lẫn. Giải mã trực quan: Load Balancer chia tải (Round Robin, Least Connections, IP Hash, L4/L7, Health Check) vs API Gateway quản lý API (Path Routing, Auth JWT, Rate Limiting, Gộp Response Aggregation). Bảng đối chiếu chi tiết và mô hình kết hợp cả hai trong kiến trúc Microservices thực tế.",
+      "tags": [
+        "Load Balancer",
+        "API Gateway",
+        "System Design",
+        "Microservices",
+        "Layer 4 vs Layer 7",
+        "Round Robin",
+        "Rate Limiting",
+        "YARP"
+      ],
+      "sections": [
+        {
+          "heading": "1. Nguồn Gốc Của Sự Nhầm Lẫn & Bản Chất Trong Đúng Một Câu",
+          "headingVi": "1. Nguồn Gốc Của Sự Nhầm Lẫn & Bản Chất Trong Đúng Một Câu",
+          "paragraphs": [
+            "Tại sao rất nhiều lập trình viên và kỹ sư hệ thống thường nhầm lẫn giữa **Load Balancer (Bộ cân bằng tải)** và **API Gateway (Cổng giao tiếp API)**?",
+            "- Lý do chính: **Cả hai đều đóng vai trò là một Reverse Proxy đứng chặn giữa Client (trình duyệt, mobile app) và Server backend**.",
+            "- Khi nhìn từ bên ngoài, cả hai đều nhận request từ người dùng rồi chuyển tiếp (forward) đến một máy chủ nội bộ phía sau. Thậm chí một số công cụ hiện đại (như Nginx, Kong, YARP, Envoy) vừa có thể làm Load Balancer vừa có thể làm API Gateway, khiến ranh giới giữa chúng càng trở nên mờ nhạt.",
+            "Tuy nhiên, mục tiêu thiết kế và bài toán mà chúng giải quyết lại hoàn toàn khác nhau:",
+            "> **Tóm gọn trong một câu: Load Balancer sinh ra để 'CHIA TẢI' (phân phối lưu lượng), còn API Gateway sinh ra để 'QUẢN LÝ API' (bảo vệ, định tuyến và trừu tượng hóa nghiệp vụ).**"
+          ],
+          "paragraphsVi": [
+            "Tại sao rất nhiều lập trình viên và kỹ sư hệ thống thường nhầm lẫn giữa **Load Balancer (Bộ cân bằng tải)** và **API Gateway (Cổng giao tiếp API)**?",
+            "- Lý do chính: **Cả hai đều đóng vai trò là một Reverse Proxy đứng chặn giữa Client (trình duyệt, mobile app) và Server backend**.",
+            "- Khi nhìn từ bên ngoài, cả hai đều nhận request từ người dùng rồi chuyển tiếp (forward) đến một máy chủ nội bộ phía sau. Thậm chí một số công cụ hiện đại (như Nginx, Kong, YARP, Envoy) vừa có thể làm Load Balancer vừa có thể làm API Gateway, khiến ranh giới giữa chúng càng trở nên mờ nhạt.",
+            "Tuy nhiên, mục tiêu thiết kế và bài toán mà chúng giải quyết lại hoàn toàn khác nhau:",
+            "> **Tóm gọn trong một câu: Load Balancer sinh ra để 'CHIA TẢI' (phân phối lưu lượng), còn API Gateway sinh ra để 'QUẢN LÝ API' (bảo vệ, định tuyến và trừu tượng hóa nghiệp vụ).**"
+          ],
+          "codeTitle": "Animation trực quan luồng traffic của Load Balancer vs API Gateway",
+          "codeLanguage": "text",
+          "codeContent": "MÔ HÌNH LOAD BALANCER: Chia đều tải cho các server chạy CÙNG MỘT MÃ NGUỒN\nClient Request ────> [ Load Balancer ] ──┬──> App Server 1 (Chạy monolith giống hệt nhau)\n                                         ├──> App Server 2 (Chạy monolith giống hệt nhau)\n                                         └──> App Server 3 (Chạy monolith giống hệt nhau)\n\nMÔ HÌNH API GATEWAY: Một cửa vào duy nhất điều phối nhiều MICROSERVICES KHÁC NHAU\nClient Request ────> [ API Gateway ] ────┬──> /orders ──> Order Service\n                     (Auth, Rate Limit,  ├──> /users  ──> User Service\n                      Gộp Response JSON) └──> /payment──> Payment Service",
+          "calloutType": "info",
+          "calloutTitle": "Trọng tâm cần nhớ",
+          "calloutTitleVi": "Trọng tâm cần nhớ",
+          "calloutText": "Load Balancer phân tán request tới nhiều bản sao của cùng một service để chống quá tải. API Gateway định tuyến request tới các service hoàn toàn khác nhau dựa theo ngữ cảnh nghiệp vụ.",
+          "calloutTextVi": "Load Balancer phân tán request tới nhiều bản sao của cùng một service để chống quá tải. API Gateway định tuyến request tới các service hoàn toàn khác nhau dựa theo ngữ cảnh nghiệp vụ."
+        },
+        {
+          "heading": "2. Mổ Xẻ Chi Tiết Load Balancer (Bộ Cân Bằng Tải)",
+          "headingVi": "2. Mổ Xẻ Chi Tiết Load Balancer (Bộ Cân Bằng Tải)",
+          "paragraphs": [
+            "Mục tiêu cốt lõi của **Load Balancer (LB)** là: **Tối đa hóa thông lượng (Throughput), giảm thiểu độ trễ và đảm bảo không có bất kỳ máy chủ nào bị quá tải trong khi các máy khác đang rảnh rỗi**.",
+            "Các năng lực đặc trưng của Load Balancer:",
+            "1. **Tự động né server lỗi (Health Checks):**",
+            "   - Định kỳ thăm dò sức khỏe của từng máy chủ backend (gửi ping TCP hoặc gọi endpoint `/healthz`).",
+            "   - Nếu Server 2 bị crash hoặc phản hồi mã lỗi 500, Load Balancer lập tức gạch tên Server 2 ra khỏi danh sách phân phối và chuyển toàn bộ lưu lượng sang Server 1 và Server 3 trong vòng vài phần trăm giây.",
+            "2. **Các thuật toán phân bổ tải kinh điển:**",
+            "   - **Round Robin:** Chia lần lượt theo vòng tròn: Request 1 → Server 1, Request 2 → Server 2, Request 3 → Server 3.",
+            "   - **Weighted Round Robin:** Máy chủ có cấu hình CPU/RAM mạnh hơn sẽ được chia nhiều request hơn.",
+            "   - **Least Connections:** Ưu tiên đẩy request vào máy chủ đang có số lượng kết nối đang mở ít nhất (rất phù hợp cho các kết nối dài hạn như WebSocket, Database).",
+            "   - **IP Hash (Sticky Session / Session Affinity):** Băm địa chỉ IP của client để đảm bảo mọi request từ cùng 1 người dùng luôn luôn trỏ về đúng 1 server duy nhất.",
+            "3. **Phân cấp Layer 4 vs Layer 7:**",
+            "   - **Layer 4 (Transport Layer - TCP/UDP):** Hoạt động ở tầng mạng siêu tốc (như AWS NLB, HAProxy TCP mode). Nó không hề đọc nội dung gói tin HTTP, chỉ nhìn IP/Port rồi chuyển tiếp gói tin, xử lý được hàng triệu request mỗi giây với độ trễ gần như bằng 0.",
+            "   - **Layer 7 (Application Layer - HTTP/HTTPS):** Đọc được Header, Cookie, Path và SSL/TLS để đưa ra quyết định cân bằng tải thông minh hơn."
+          ],
+          "paragraphsVi": [
+            "Mục tiêu cốt lõi của **Load Balancer (LB)** là: **Tối đa hóa thông lượng (Throughput), giảm thiểu độ trễ và đảm bảo không có bất kỳ máy chủ nào bị quá tải trong khi các máy khác đang rảnh rỗi**.",
+            "Các năng lực đặc trưng của Load Balancer:",
+            "1. **Tự động né server lỗi (Health Checks):**",
+            "   - Định kỳ thăm dò sức khỏe của từng máy chủ backend (gửi ping TCP hoặc gọi endpoint `/healthz`).",
+            "   - Nếu Server 2 bị crash hoặc phản hồi mã lỗi 500, Load Balancer lập tức gạch tên Server 2 ra khỏi danh sách phân phối và chuyển toàn bộ lưu lượng sang Server 1 và Server 3 trong vòng vài phần trăm giây.",
+            "2. **Các thuật toán phân bổ tải kinh điển:**",
+            "   - **Round Robin:** Chia lần lượt theo vòng tròn: Request 1 → Server 1, Request 2 → Server 2, Request 3 → Server 3.",
+            "   - **Weighted Round Robin:** Máy chủ có cấu hình CPU/RAM mạnh hơn sẽ được chia nhiều request hơn.",
+            "   - **Least Connections:** Ưu tiên đẩy request vào máy chủ đang có số lượng kết nối đang mở ít nhất (rất phù hợp cho các kết nối dài hạn như WebSocket, Database).",
+            "   - **IP Hash (Sticky Session / Session Affinity):** Băm địa chỉ IP của client để đảm bảo mọi request từ cùng 1 người dùng luôn luôn trỏ về đúng 1 server duy nhất.",
+            "3. **Phân cấp Layer 4 vs Layer 7:**",
+            "   - **Layer 4 (Transport Layer - TCP/UDP):** Hoạt động ở tầng mạng siêu tốc (như AWS NLB, HAProxy TCP mode). Nó không hề đọc nội dung gói tin HTTP, chỉ nhìn IP/Port rồi chuyển tiếp gói tin, xử lý được hàng triệu request mỗi giây với độ trễ gần như bằng 0.",
+            "   - **Layer 7 (Application Layer - HTTP/HTTPS):** Đọc được Header, Cookie, Path và SSL/TLS để đưa ra quyết định cân bằng tải thông minh hơn."
+          ],
+          "codeTitle": "Cấu hình cân bằng tải Least Connections và Health Check trong Nginx",
+          "codeLanguage": "nginx",
+          "codeContent": "upstream backend_cluster {\n    least_conn; # Thuật toán ưu tiên server ít kết nối nhất\n    \n    server 10.0.0.1:5000 max_fails=3 fail_timeout=10s;\n    server 10.0.0.2:5000 max_fails=3 fail_timeout=10s;\n    server 10.0.0.3:5000 backup; # Máy chủ dự phòng khi 2 máy kia sập\n}\n\nserver {\n    listen 80;\n    location / {\n        proxy_pass http://backend_cluster;\n    }\n}",
+          "calloutType": "success",
+          "calloutTitle": "Đặc điểm của Load Balancer",
+          "calloutTitleVi": "Đặc điểm của Load Balancer",
+          "calloutText": "Load Balancer không can thiệp vào logic nghiệp vụ của request. Nó chỉ quan tâm đến việc máy chủ nào đang rảnh và máy chủ nào còn sống để chuyển tiếp lưu lượng.",
+          "calloutTextVi": "Load Balancer không can thiệp vào logic nghiệp vụ của request. Nó chỉ quan tâm đến việc máy chủ nào đang rảnh và máy chủ nào còn sống để chuyển tiếp lưu lượng."
+        },
+        {
+          "heading": "3. Mổ Xẻ Chi Tiết API Gateway (Cổng Giao Tiếp API)",
+          "headingVi": "3. Mổ Xẻ Chi Tiết API Gateway (Cổng Giao Tiếp API)",
+          "paragraphs": [
+            "Nếu Load Balancer là một người cảnh sát giao thông đứng phân luồng xe cộ, thì **API Gateway chính là sảnh lễ tân của một tòa nhà cao ốc chọc trời**: Nó kiểm tra thẻ căn cước (xác thực), phát thẻ ra vào, hướng dẫn bạn đi đúng thang máy tới từng phòng ban (định tuyến), và chặn những người có hành vi khả nghi (rate limiting).",
+            "Các chức năng nghiệp vụ đặc thù chỉ có ở API Gateway:",
+            "1. **Một cửa vào duy nhất (Single Entry Point & Path Routing):**",
+            "   - Client chỉ cần biết một domain duy nhất: `https://api.mycompany.com`.",
+            "   - Gateway đọc đường dẫn URL để chuyển tiếp: `/api/orders` tới Order Service (chạy C#), `/api/users` tới User Service (chạy Node.js), `/api/ai` tới AI Service (chạy Python). Toàn bộ hạ tầng mạng nội bộ hoàn toàn được che giấu kín đáo.",
+            "2. **Xác thực tập trung (Authentication & Authorization Offloading):**",
+            "   - Kiểm tra và giải mã JWT Token hoặc API Key ngay tại Gateway.",
+            "   - Nếu token hết hạn hoặc giả mạo, Gateway từ chối trả lỗi HTTP 401 ngay lập tức, các Microservices phía sau hoàn toàn không phải tốn một chu kỳ CPU nào để xác thực lại.",
+            "3. **Giới hạn tần suất gọi (Rate Limiting & Throttling):**",
+            "   - Chặn người dùng hoặc bot spam quá 100 requests/phút, trả về HTTP 429 Too Many Requests.",
+            "4. **Gộp dữ liệu (Response Aggregation - Pattern Backend for Frontend):**",
+            "   - Để hiển thị trang chi tiết đơn hàng trên Mobile App, thay vì ứng dụng điện thoại phải gọi 3 request riêng biệt (gọi Order Service lấy đơn, gọi Product Service lấy tên món, gọi User Service lấy địa chỉ), Mobile App chỉ cần gọi **duy nhất 1 request tới Gateway**.",
+            "   - Gateway tự động gọi song song cả 3 service nội bộ, gom dữ liệu thành 1 JSON duy nhất rồi trả về cho điện thoại. Giúp tiết kiệm pin và tối ưu băng thông 4G/5G đáng kể!",
+            "5. **Chuyển đổi giao thức (Protocol Translation):**",
+            "   - Nhận HTTP/REST JSON từ Client trình duyệt, chuyển đổi thành gRPC nhị phân tốc độ cao để giao tiếp với các Microservices phía sau."
+          ],
+          "paragraphsVi": [
+            "Nếu Load Balancer là một người cảnh sát giao thông đứng phân luồng xe cộ, thì **API Gateway chính là sảnh lễ tân của một tòa nhà cao ốc chọc trời**: Nó kiểm tra thẻ căn cước (xác thực), phát thẻ ra vào, hướng dẫn bạn đi đúng thang máy tới từng phòng ban (định tuyến), và chặn những người có hành vi khả nghi (rate limiting).",
+            "Các chức năng nghiệp vụ đặc thù chỉ có ở API Gateway:",
+            "1. **Một cửa vào duy nhất (Single Entry Point & Path Routing):**",
+            "   - Client chỉ cần biết một domain duy nhất: `https://api.mycompany.com`.",
+            "   - Gateway đọc đường dẫn URL để chuyển tiếp: `/api/orders` tới Order Service (chạy C#), `/api/users` tới User Service (chạy Node.js), `/api/ai` tới AI Service (chạy Python). Toàn bộ hạ tầng mạng nội bộ hoàn toàn được che giấu kín đáo.",
+            "2. **Xác thực tập trung (Authentication & Authorization Offloading):**",
+            "   - Kiểm tra và giải mã JWT Token hoặc API Key ngay tại Gateway.",
+            "   - Nếu token hết hạn hoặc giả mạo, Gateway từ chối trả lỗi HTTP 401 ngay lập tức, các Microservices phía sau hoàn toàn không phải tốn một chu kỳ CPU nào để xác thực lại.",
+            "3. **Giới hạn tần suất gọi (Rate Limiting & Throttling):**",
+            "   - Chặn người dùng hoặc bot spam quá 100 requests/phút, trả về HTTP 429 Too Many Requests.",
+            "4. **Gộp dữ liệu (Response Aggregation - Pattern Backend for Frontend):**",
+            "   - Để hiển thị trang chi tiết đơn hàng trên Mobile App, thay vì ứng dụng điện thoại phải gọi 3 request riêng biệt (gọi Order Service lấy đơn, gọi Product Service lấy tên món, gọi User Service lấy địa chỉ), Mobile App chỉ cần gọi **duy nhất 1 request tới Gateway**.",
+            "   - Gateway tự động gọi song song cả 3 service nội bộ, gom dữ liệu thành 1 JSON duy nhất rồi trả về cho điện thoại. Giúp tiết kiệm pin và tối ưu băng thông 4G/5G đáng kể!",
+            "5. **Chuyển đổi giao thức (Protocol Translation):**",
+            "   - Nhận HTTP/REST JSON từ Client trình duyệt, chuyển đổi thành gRPC nhị phân tốc độ cao để giao tiếp với các Microservices phía sau."
+          ],
+          "codeTitle": "Cấu hình Path Routing và Rate Limiting trong YARP (.NET 9/10)",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"ReverseProxy\": {\n    \"Routes\": {\n      \"orders-route\": {\n        \"ClusterId\": \"orders-cluster\",\n        \"RateLimiterPolicy\": \"fixed-window-100\",\n        \"Match\": {\n          \"Path\": \"/api/v1/orders/{**catch-all}\"\n        }\n      },\n      \"users-route\": {\n        \"ClusterId\": \"users-cluster\",\n        \"AuthorizationPolicy\": \"require-jwt\",\n        \"Match\": {\n          \"Path\": \"/api/v1/users/{**catch-all}\"\n        }\n      }\n    },\n    \"Clusters\": {\n      \"orders-cluster\": {\n        \"Destinations\": {\n          \"destination1\": { \"Address\": \"https://orders-service:5001\" }\n        }\n      }\n    }\n  }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Giá trị của API Gateway",
+          "calloutTitleVi": "Giá trị của API Gateway",
+          "calloutText": "API Gateway giải phóng các lập trình viên backend khỏi việc phải viết đi viết lại logic xác thực JWT, CORS, Rate Limit và SSL Termination trên từng Microservice riêng lẻ.",
+          "calloutTextVi": "API Gateway giải phóng các lập trình viên backend khỏi việc phải viết đi viết lại logic xác thực JWT, CORS, Rate Limit và SSL Termination trên từng Microservice riêng lẻ."
+        },
+        {
+          "heading": "4. Bảng So Sánh Trực Diện & Khi Nào Dùng Cái Nào?",
+          "headingVi": "4. Bảng So Sánh Trực Diện & Khi Nào Dùng Cái Nào?",
+          "paragraphs": [
+            "Dưới đây là bảng đối chiếu chi tiết 10 tiêu chí kỹ thuật cốt lõi giữa Load Balancer và API Gateway giúp bạn ra quyết định chuẩn xác trong các bài toán System Design:",
+            "**Khi nào CHỈ CẦN Load Balancer?**",
+            "- Bạn đang phát triển một ứng dụng Monolith truyền thống.",
+            "- Tất cả các máy chủ backend đều chạy chung một mã nguồn giống hệt nhau.",
+            "- Bạn chỉ cần tăng số lượng máy chủ từ 1 lên 10 để chịu tải cao hơn và cần tính năng chuyển đổi dự phòng khi có máy sập.",
+            "**Khi nào BẮT BUỘC PHẢI DÙNG API Gateway?**",
+            "- Bạn xây dựng hệ thống theo kiến trúc Microservices phân tán với hàng chục dịch vụ độc lập.",
+            "- Bạn cần bảo vệ hệ thống bằng xác thực JWT, Rate Limiting, API Versioning tại một điểm tập trung duy nhất.",
+            "- Bạn có nhiều nền tảng client khác nhau (Web, Mobile iOS/Android, Smart TV, Đối tác 3rd Party) đòi hỏi dữ liệu trả về theo các định dạng được tối ưu riêng biệt (Backend for Frontend - BFF Pattern)."
+          ],
+          "paragraphsVi": [
+            "Dưới đây là bảng đối chiếu chi tiết 10 tiêu chí kỹ thuật cốt lõi giữa Load Balancer và API Gateway giúp bạn ra quyết định chuẩn xác trong các bài toán System Design:",
+            "**Khi nào CHỈ CẦN Load Balancer?**",
+            "- Bạn đang phát triển một ứng dụng Monolith truyền thống.",
+            "- Tất cả các máy chủ backend đều chạy chung một mã nguồn giống hệt nhau.",
+            "- Bạn chỉ cần tăng số lượng máy chủ từ 1 lên 10 để chịu tải cao hơn và cần tính năng chuyển đổi dự phòng khi có máy sập.",
+            "**Khi nào BẮT BUỘC PHẢI DÙNG API Gateway?**",
+            "- Bạn xây dựng hệ thống theo kiến trúc Microservices phân tán với hàng chục dịch vụ độc lập.",
+            "- Bạn cần bảo vệ hệ thống bằng xác thực JWT, Rate Limiting, API Versioning tại một điểm tập trung duy nhất.",
+            "- Bạn có nhiều nền tảng client khác nhau (Web, Mobile iOS/Android, Smart TV, Đối tác 3rd Party) đòi hỏi dữ liệu trả về theo các định dạng được tối ưu riêng biệt (Backend for Frontend - BFF Pattern)."
+          ],
+          "codeTitle": "Bảng so sánh 10 tiêu chí giữa Load Balancer và API Gateway",
+          "codeLanguage": "text",
+          "codeContent": "┌────────────────────────┬─────────────────────────────────┬─────────────────────────────────┐\n│ Tiêu Chí So Sánh       │ Load Balancer (LB)              │ API Gateway (GW)                │\n├────────────────────────┼─────────────────────────────────┼─────────────────────────────────┤\n│ 1. Mục đích cốt lõi    │ Phân bổ tải lưu lượng đồng đều  │ Quản lý, điều phối & bảo mật API│\n│ 2. Tầng mạng OSI       │ Layer 4 (TCP/UDP) & Layer 7     │ Layer 7 (Application) thuần túy │\n│ 3. Kiến trúc phù hợp   │ Monolith lẫn Microservices      │ Bắt buộc cho Microservices      │\n│ 4. Định tuyến (Routing)│ Theo thuật toán (Round Robin..) │ Theo Path URL, Headers, Methods │\n│ 5. Xác thực (Auth JWT) │ Không hỗ trợ hoặc rất cơ bản    │ Chuyên sâu (Verify JWT, OAuth2) │\n│ 6. Rate Limiting       │ Đơn giản theo IP                │ Nâng cao theo Token, User, Tier │\n│ 7. Gộp Response        │ Hoàn toàn không                 │ Hỗ trợ mạnh mẽ (Aggregation)    │\n│ 8. Biến đổi Payload    │ Không đụng vào body request     │ Header/Body JSON Transformation │\n│ 9. Độ trễ (Latency)    │ Cực thấp (Micro-giây ở L4)      │ Nhỉnh hơn chút (vài mili-giây)  │\n│ 10. Công cụ tiêu biểu  │ HAProxy, Nginx, AWS ALB/NLB     │ YARP, Kong, Ocelot, AWS Gateway │\n└────────────────────────┴─────────────────────────────────┴─────────────────────────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "Ghi nhớ",
+          "calloutTitleVi": "Ghi nhớ",
+          "calloutText": "Hầu hết các API Gateway hiện đại (như YARP, Kong, Traefik) đều tích hợp sẵn tính năng Load Balancing cơ bản ở phía sau để chia tải cho các pod của từng Microservice.",
+          "calloutTextVi": "Hầu hết các API Gateway hiện đại (như YARP, Kong, Traefik) đều tích hợp sẵn tính năng Load Balancing cơ bản ở phía sau để chia tải cho các pod của từng Microservice."
+        },
+        {
+          "heading": "5. Mô Hình Kết Hợp Cả Hai Trong Thực Tế (Production Architecture)",
+          "headingVi": "5. Mô Hình Kết Hợp Cả Hai Trong Thực Tế (Production Architecture)",
+          "paragraphs": [
+            "Trong các hệ thống doanh nghiệp cấp cao (Enterprise High Availability), câu hỏi không phải là *'Nên chọn Load Balancer hay API Gateway?'*, mà là **'Làm thế nào để kết hợp cả hai lại với nhau để đạt hiệu năng tối đa?'**.",
+            "Mô hình kiến trúc nhiều tầng (Multi-tier Production Architecture):",
+            "1. **Tầng 1 - Edge Load Balancer & WAF (Cloudflare / AWS CloudFront):**",
+            "   - Đứng ở ngoài cùng Internet để chống tấn công DDoS, chặn traffic độc hại và cache các file tĩnh tại các máy chủ biên toàn cầu.",
+            "2. **Tầng 2 - L4/L7 External Load Balancer (AWS ALB / NLB / HAProxy):**",
+            "   - Làm nhiệm vụ chia tải cho **CHÍNH CÁC INSTANCE CỦA API GATEWAY**!",
+            "   - Vì API Gateway phải xử lý logic phức tạp (giải mã SSL, verify JWT, rate limit), một máy chủ Gateway đơn lẻ không thể chịu nổi 100.000 req/s. Ta cần dựng 3-5 máy chủ Gateway chạy song song và dùng Load Balancer đứng trước để chia tải đều cho chúng.",
+            "3. **Tầng 3 - API Gateway Cluster (YARP / Kong / Envoy):**",
+            "   - Nhận request từ Load Balancer, thực hiện xác thực bảo mật, kiểm tra rate limit, định tuyến theo path URL.",
+            "4. **Tầng 4 - Internal Load Balancing (K8s Service / CoreDNS / Envoy Mesh):**",
+            "   - Khi API Gateway quyết định chuyển tiếp request sang `Order Service`, bản thân `Order Service` cũng có 10 Pods/Containers đang chạy. Một lớp cân bằng tải nội bộ sẽ chia đều request cho 10 Pods này."
+          ],
+          "paragraphsVi": [
+            "Trong các hệ thống doanh nghiệp cấp cao (Enterprise High Availability), câu hỏi không phải là *'Nên chọn Load Balancer hay API Gateway?'*, mà là **'Làm thế nào để kết hợp cả hai lại với nhau để đạt hiệu năng tối đa?'**.",
+            "Mô hình kiến trúc nhiều tầng (Multi-tier Production Architecture):",
+            "1. **Tầng 1 - Edge Load Balancer & WAF (Cloudflare / AWS CloudFront):**",
+            "   - Đứng ở ngoài cùng Internet để chống tấn công DDoS, chặn traffic độc hại và cache các file tĩnh tại các máy chủ biên toàn cầu.",
+            "2. **Tầng 2 - L4/L7 External Load Balancer (AWS ALB / NLB / HAProxy):**",
+            "   - Làm nhiệm vụ chia tải cho **CHÍNH CÁC INSTANCE CỦA API GATEWAY**!",
+            "   - Vì API Gateway phải xử lý logic phức tạp (giải mã SSL, verify JWT, rate limit), một máy chủ Gateway đơn lẻ không thể chịu nổi 100.000 req/s. Ta cần dựng 3-5 máy chủ Gateway chạy song song và dùng Load Balancer đứng trước để chia tải đều cho chúng.",
+            "3. **Tầng 3 - API Gateway Cluster (YARP / Kong / Envoy):**",
+            "   - Nhận request từ Load Balancer, thực hiện xác thực bảo mật, kiểm tra rate limit, định tuyến theo path URL.",
+            "4. **Tầng 4 - Internal Load Balancing (K8s Service / CoreDNS / Envoy Mesh):**",
+            "   - Khi API Gateway quyết định chuyển tiếp request sang `Order Service`, bản thân `Order Service` cũng có 10 Pods/Containers đang chạy. Một lớp cân bằng tải nội bộ sẽ chia đều request cho 10 Pods này."
+          ],
+          "codeTitle": "Sơ đồ luồng lưu lượng hoàn chỉnh kết hợp cả hai trong Microservices",
+          "codeLanguage": "text",
+          "codeContent": "Client Users (100.000 req/s)\n       │\n       ▼\n[ TẦNG 1: Cloudflare Edge CDN & WAF ] (Chặn DDoS, Cache tài nguyên tĩnh)\n       │\n       ▼\n[ TẦNG 2: External Load Balancer (AWS ALB / HAProxy) ]\n       │ (Chia đều tải Round Robin cho cụm Gateway)\n       ├───> [ API Gateway Instance 1 (YARP) ]\n       ├───> [ API Gateway Instance 2 (YARP) ]\n       └───> [ API Gateway Instance 3 (YARP) ]\n                 │ (Verify JWT, Path Routing, Rate Limit)\n                 ▼\n[ TẦNG 4: Kubernetes Service Internal LB ]\n       ├───> /orders ───> [ Order Pod 1, Order Pod 2, Order Pod 3 ]\n       ├───> /users  ───> [ User Pod 1,  User Pod 2,  User Pod 3  ]\n       └───> /pay    ───> [ Pay Pod 1,   Pay Pod 2,   Pay Pod 3   ]",
+          "calloutType": "success",
+          "calloutTitle": "Đúc kết thực chiến",
+          "calloutTitleVi": "Đúc kết thực chiến",
+          "calloutText": "Load Balancer và API Gateway không loại trừ lẫn nhau mà phối hợp bổ trợ nhau: Load Balancer đứng trước mở rộng quy mô cho Gateway, và Gateway đứng sau bảo vệ và điều phối các dịch vụ nội bộ.",
+          "calloutTextVi": "Load Balancer và API Gateway không loại trừ lẫn nhau mà phối hợp bổ trợ nhau: Load Balancer đứng trước mở rộng quy mô cho Gateway, và Gateway đứng sau bảo vệ và điều phối các dịch vụ nội bộ."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}

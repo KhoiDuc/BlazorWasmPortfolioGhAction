@@ -1,0 +1,549 @@
+{
+  "id": "rust-series",
+  "category": "backend",
+  "title": "Rust from Zero to Hero: Ownership, Concurrency, Async & Production",
+  "titleVi": "Chuyên Đề Rust Từ Cơ Bản Đến Nâng Cao: Ownership, Concurrency, Async & Production",
+  "icon": "bi-gear-fill",
+  "color": "#ce422b",
+  "badge": "10 Bài Viết",
+  "description": "Lộ trình học Rust toàn diện: cài đặt toolchain cargo, ownership & borrowing (bộ 3 quy tắc cốt lõi), struct/enum/pattern matching, traits & generics, lifetimes, error handling (Result/Option/?), collections, concurrency (thread/Mutex/Arc/channels), async/await với Tokio, macros, unsafe FFI và production (Cargo workspace, clippy, CI).",
+  "descriptionVi": "Lộ trình học Rust toàn diện: cài đặt toolchain cargo, ownership & borrowing (bộ 3 quy tắc cốt lõi), struct/enum/pattern matching, traits & generics, lifetimes, error handling (Result/Option/?), collections, concurrency (thread/Mutex/Arc/channels), async/await với Tokio, macros, unsafe FFI và production (Cargo workspace, clippy, CI).",
+  "articles": [
+    {
+      "id": "rust-bai-1-install-cargo-hello-world",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "Cài Đặt Rust, Cargo & Hello World — Toolchain & Quy Tắc 3 Quyền Sở Hữu",
+      "titleVi": "Cài Đặt Rust, Cargo & Hello World — Toolchain & Quy Tắc 3 Quyền Sở Hữu",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Cài đặt rustup + cargo, tạo project đầu tiên, hiểu rustc compiler. Nắm vững bộ 3 quy tắc Ownership cốt lõi: mỗi giá trị có 1 owner, owner ra khỏi scope thì giá trị bị drop, gán/truyền = move (không copy). Đây là nền tảng khiến Rust memory-safe không cần GC.",
+      "summaryVi": "Cài đặt rustup + cargo, tạo project đầu tiên, hiểu rustc compiler. Nắm vững bộ 3 quy tắc Ownership cốt lõi: mỗi giá trị có 1 owner, owner ra khỏi scope thì giá trị bị drop, gán/truyền = move (không copy). Đây là nền tảng khiến Rust memory-safe không cần GC.",
+      "tags": ["rust", "cargo", "ownership", "rustup", "beginner"],
+      "sections": [
+        {
+          "heading": "1. Cài Đặt Rust Toolchain: rustup, cargo, rustc",
+          "headingVi": "1. Cài Đặt Rust Toolchain: rustup, cargo, rustc",
+          "paragraphs": [
+            "Rust dùng **rustup** làm trình quản lý phiên bản (như nvm cho Node, pyenv cho Python). rustup cài đặt 3 thành phần: **rustc** (compiler), **cargo** (build tool + package manager, như npm/maven/nuget), và **std** (thư viện chuẩn).",
+            "Cài đặt trên Windows: tải `rustup-init.exe` từ rustup.rs, chạy, chọn default installation (stable-x86_64-pc-windows-msvc). Cần Visual Studio C++ Build Tools (MSVC) đã cài sẵn.",
+            "Cargo là trái tim của Rust ecosystem: `cargo new` tạo project, `cargo build` compile, `cargo run` chạy, `cargo test` test, `cargo add` thêm dependency (tự ghi vào Cargo.toml), `cargo fmt` format code, `cargo clippy` lint. Cargo kéo dependency từ **crates.io** (registry công cộng như npmjs.org).",
+            "Khác với C/C++ cần CMake/Make file phức tạp, Cargo tự động quản lý: dependency resolution, build, test, documentation (`cargo doc`), và publish package (`cargo publish`). Mọi project Rust đều có cấu trúc chuẩn: `Cargo.toml` (manifest như package.json) + `src/main.rs`."
+          ],
+          "paragraphsVi": [
+            "Rust dùng **rustup** làm trình quản lý phiên bản (như nvm cho Node, pyenv cho Python). rustup cài đặt 3 thành phần: **rustc** (compiler), **cargo** (build tool + package manager, như npm/maven/nuget), và **std** (thư viện chuẩn).",
+            "Cài đặt trên Windows: tải `rustup-init.exe` từ rustup.rs, chạy, chọn default installation (stable-x86_64-pc-windows-msvc). Cần Visual Studio C++ Build Tools (MSVC) đã cài sẵn.",
+            "Cargo là trái tim của Rust ecosystem: `cargo new` tạo project, `cargo build` compile, `cargo run` chạy, `cargo test` test, `cargo add` thêm dependency (tự ghi vào Cargo.toml), `cargo fmt` format code, `cargo clippy` lint. Cargo kéo dependency từ **crates.io** (registry công cộng như npmjs.org).",
+            "Khác với C/C++ cần CMake/Make file phức tạp, Cargo tự động quản lý: dependency resolution, build, test, documentation (`cargo doc`), và publish package (`cargo publish`). Mọi project Rust đều có cấu trúc chuẩn: `Cargo.toml` (manifest như package.json) + `src/main.rs`."
+          ],
+          "codeTitle": "Cài đặt, tạo project đầu tiên, cấu trúc Cargo.toml",
+          "codeLanguage": "bash",
+          "codeContent": "# ==================== CÀI ĐẮT ====================\n# Windows: tải rustup-init.exe từ https://rustup.rs\n# Linux/macOS:\n#   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh\n\n# Kiểm tra phiên bản\nrustc --version    # rustc 1.85.0 (stable)\ncargo --version    # cargo 1.85.0\n\n# ==================== TẠO PROJECT ====================\ncargo new hello_rust --bin     # --bin: app thực thi, --lib: thư viện\ncd hello_rust\n\n# Cấu trúc tạo ra:\n# hello_rust/\n# ├── Cargo.toml      ← manifest (như package.json)\n# ├── Cargo.lock      ← lock file (như package-lock.json)\n# └── src/\n#     └── main.rs      ← entry point\n\n# Build + chạy\ncargo run          # Compile + chạy ngay\ncargo build        # Compile (tạo target/debug/)\ncargo build --release  # Build tối ưu (tạo target/release/)\n\n# ==================== Cargo.toml ====================\n# [package]\n# name = \"hello_rust\"\n# version = \"0.1.0\"\n# edition = \"2021\"        # Rust edition (2015, 2018, 2021, 2024)\n#\n# [dependencies]\n# serde = { version = \"1.0\", features = [\"derive\"] }\n# tokio = { version = \"1\", features = [\"full\"] }\n\n# Thêm dependency nhanh:\n# cargo add serde --features derive\n# cargo add tokio --features full",
+          "calloutType": "info",
+          "calloutTitle": "Rust Edition ≠ Rust Version",
+          "calloutTitleVi": "Rust Edition ≠ Rust Version",
+          "calloutText": "Rust Edition (2015, 2018, 2021, 2024) là chuẩn ngôn ngữ (syntax/semantic), không phải phiên bản compiler. rustc 1.85 hỗ trợ tất cả edition. Edition mới không break code cũ — `edition = \"2021\"` trong Cargo.toml chọn edition cho crate. Nên dùng edition mới nhất (2024) cho project mới.",
+          "calloutTextVi": "Rust Edition (2015, 2018, 2021, 2024) là chuẩn ngôn ngữ (syntax/semantic), không phải phiên bản compiler. rustc 1.85 hỗ trợ tất cả edition. Edition mới không break code cũ — `edition = \"2024\"` trong Cargo.toml chọn edition cho crate. Nên dùng edition mới nhất (2024) cho project mới."
+        },
+        {
+          "heading": "2. Bộ 3 Quy Tắc Ownership — Tại Sao Rust Không Cần Garbage Collector?",
+          "headingVi": "2. Bộ 3 Quy Tắc Ownership — Tại Sao Rust Không Cần Garbage Collector?",
+          "paragraphs": [
+            "Ngôn ngữ quản lý bộ nhớ qua 3 hướng: (1) **Manual** — C/C++ malloc/free, dev tự giải phóng, dễ leak/use-after-free. (2) **Garbage Collector** — Java/C#/Go/JS, runtime quét định kỳ, tiện nhưng tốn RAM + CPU + pause time. (3) **Ownership** — Rust, compiler enforce quy tắc tại compile-time, zero runtime overhead, memory-safe mà không cần GC.",
+            "**Quy tắc 1**: Mỗi giá trị trong Rust có **đúng 1 owner** (biến sở hữu nó). Khi owner ra khỏi scope, giá trị tự động bị drop (giải phóng). Không có 2 biến cùng sở hữu 1 giá trị heap.",
+            "**Quy tắc 2**: Khi gán (`let b = a`) hoặc truyền vào hàm (`foo(a)`), quyền sở hữu **di chuyển (move)** từ `a` sang `b`. Sau đó `a` không còn hợp lệ — dùng `a` sẽ lỗi compile. Đây là điểm khác biệt lớn nhất với C++ (C++ copy mặc định, Rust move mặc định).",
+            "**Quy tắc 3**: Kiểu dữ liệu có **Copy trait** (i32, f64, bool, char, &T) thì gán = **copy** (không move). Stack-only types copy rẻ. Heap types (String, Vec, Box) move để tránh double-free.",
+            "Nhờ 3 quy tắc này, Rust compiler biết chính xác khi nào giá trị bị drop → sinh code giải phóng bộ nhớ tự động tại điểm đó. Không cần GC quét, không cần manual free. Đây là lý do Rust vừa memory-safe vừa zero-cost."
+          ],
+          "paragraphsVi": [
+            "Ngôn ngữ quản lý bộ nhớ qua 3 hướng: (1) **Manual** — C/C++ malloc/free, dev tự giải phóng, dễ leak/use-after-free. (2) **Garbage Collector** — Java/C#/Go/JS, runtime quét định kỳ, tiện nhưng tốn RAM + CPU + pause time. (3) **Ownership** — Rust, compiler enforce quy tắc tại compile-time, zero runtime overhead, memory-safe mà không cần GC.",
+            "**Quy tắc 1**: Mỗi giá trị trong Rust có **đúng 1 owner** (biến sở hữu nó). Khi owner ra khỏi scope, giá trị tự động bị drop (giải phóng). Không có 2 biến cùng sở hữu 1 giá trị heap.",
+            "**Quy tắc 2**: Khi gán (`let b = a`) hoặc truyền vào hàm (`foo(a)`), quyền sở hữu **di chuyển (move)** từ `a` sang `b`. Sau đó `a` không còn hợp lệ — dùng `a` sẽ lỗi compile. Đây là điểm khác biệt lớn nhất với C++ (C++ copy mặc định, Rust move mặc định).",
+            "**Quy tắc 3**: Kiểu dữ liệu có **Copy trait** (i32, f64, bool, char, &T) thì gán = **copy** (không move). Stack-only types copy rẻ. Heap types (String, Vec, Box) move để tránh double-free.",
+            "Nhờ 3 quy tắc này, Rust compiler biết chính xác khi nào giá trị bị drop → sinh code giải phóng bộ nhớ tự động tại điểm đó. Không cần GC quét, không cần manual free. Đây là lý do Rust vừa memory-safe vừa zero-cost."
+          ],
+          "codeTitle": "Ownership: Move vs Copy — compiler chặn use-after-move",
+          "codeLanguage": "rust",
+          "codeContent": "fn main() {\n    // ==================== MOVE (Heap type: String) ====================\n    let s1 = String::from(\"hello\");  // s1 owns heap data \"hello\"\n    let s2 = s1;                      // MOVE: s1 → s2. s1 giờ invalid!\n\n    // println!(\"{}\", s1);           // ❌ COMPILE ERROR: value borrowed after move\n    println!(\"{}\", s2);              // ✅ OK, s2 là owner mới\n\n    // ==================== COPY (Stack type: i32) ====================\n    let x1 = 42;                      // i32 có Copy trait\n    let x2 = x1;                      // COPY: x1 vẫn hợp lệ\n    println!(\"{} {}\", x1, x2);       // ✅ Cả hai đều OK\n\n    // ==================== MOVE khi truyền vào hàm ====================\n    let s3 = String::from(\"world\");\n    takes_ownership(s3);              // s3 move vào hàm, s3 invalid sau đây\n    // println!(\"{}\", s3);           // ❌ ERROR: value borrowed after move\n\n    let x3 = 100;\n    makes_copy(x3);                   // x3 copy vào hàm, x3 vẫn OK\n    println!(\"{}\", x3);              // ✅ OK\n\n    // ==================== RETURN = MOVE ngược lại ====================\n    let s4 = gives_ownership();       // hàm return String, move cho s4\n    println!(\"{}\", s4);              // ✅ OK\n}\n\nfn takes_ownership(some_string: String) {\n    println!(\"{}\", some_string);\n} // some_string drop ở đây (giải phóng heap)\n\nfn makes_copy(some_integer: i32) {\n    println!(\"{}\", some_integer);\n} // some_integer drop (stack, rẻ)\n\nfn gives_ownership() -> String {\n    String::from(\"from function\")    // return → move cho caller\n}\n\n// ==================== TÓM TẮT ====================\n// - String/Vec/Box: gán/truyền/return = MOVE (owner cũ invalid)\n// - i32/f64/bool/char/&T: gán/truyền/return = COPY (cả 2 hợp lệ)\n// - Compiler enforce tại compile-time → zero runtime cost",
+          "calloutType": "warning",
+          "calloutTitle": "Move không copy heap data",
+          "calloutTitleVi": "Move không copy heap data",
+          "calloutText": "Khi `let s2 = s1` (String), Rust không copy chuỗi \"hello\" trên heap. Nó chỉ chuyển con trỏ (ptr, len, capacity) từ s1 sang s2 và đánh dấu s1 invalid. Chi phí move = copy 3 word (24 bytes) trên stack, không chạm heap. Nếu Rust copy heap mỗi lần gán, sẽ tốn O(n) và double-free khi cả 2 drop.",
+          "calloutTextVi": "Khi `let s2 = s1` (String), Rust không copy chuỗi \"hello\" trên heap. Nó chỉ chuyển con trỏ (ptr, len, capacity) từ s1 sang s2 và đánh dấu s1 invalid. Chi phí move = copy 3 word (24 bytes) trên stack, không chạm heap. Nếu Rust copy heap mỗi lần gán, sẽ tốn O(n) và double-free khi cả 2 drop."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-2-borrowing-references",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 2",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 2,
+      "title": "Borrowing & References: Mượn Không Lấy Đi — &T vs &mut T",
+      "titleVi": "Borrowing & References: Mượn Không Lấy Đi — &T vs &mut T",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Ownership move mỗi lần truyền là phiền — Borrowing giải quyết: mượn qua reference (&T chỉ đọc, &mut T đọc ghi) mà không lấy ownership. Nắm vắc 2 quy tắc: 1 mutable reference HOẶC nhiều immutable reference, không cùng lúc. Compiler chặn data race tại compile-time.",
+      "summaryVi": "Ownership move mỗi lần truyền là phiền — Borrowing giải quyết: mượn qua reference (&T chỉ đọc, &mut T đọc ghi) mà không lấy ownership. Nắm vắng 2 quy tắc: 1 mutable reference HOẶC nhiều immutable reference, không cùng lúc. Compiler chặn data race tại compile-time.",
+      "tags": ["rust", "borrowing", "references", "mutable", "immutable"],
+      "sections": [
+        {
+          "heading": "1. References: Mượn Giá Trị Không Lấy Ownership",
+          "headingVi": "1. References: Mượn Giá Trị Không Lấy Ownership",
+          "paragraphs": [
+            "Ownership move mỗi lần truyền vào hàm gây phiền: muốn dùng lại giá trị sau khi gọi hàm phải return nó về. **Borrowing** giải quyết: thay truyền ownership, truyền **reference** (`&T` — mượn chỉ đọc, `&mut T` — mượn đọc ghi). Hàm mượn, dùng xong trả lại, owner vẫn giữ ownership.",
+            "`&T` (immutable reference): mượn giá trị chỉ để đọc. Có thể có **nhiều** `&T` cùng lúc (nhiều người đọc OK). Không thể modify qua `&T`.",
+            "`&mut T` (mutable reference): mượn giá trị để đọc + ghi. Chỉ được có **đúng 1** `&mut T` tại 1 thời điểm (1 người ghi, không ai khác đọc/ghi). Quy tắc này chặn data race tại compile-time.",
+            "**Quy tắc借用 vàng**: Tại 1 thời điểm, hoặc có nhiều `&T`, hoặc có 1 `&mut T` — **không thể kết hợp**. Compiler enforce: nếu còn `&T` đang sống, không tạo `&mut T`; nếu còn `&mut T` đang sống, không tạo `&T` hay `&mut T` thứ 2.",
+            "Dereference: `*ref` truy cập giá trị mà reference trỏ đến. Rust tự dereference trong nhiều ngữ cảnh (method call, field access), ít khi cần viết `*` thủ công."
+          ],
+          "paragraphsVi": [
+            "Ownership move mỗi lần truyền vào hàm gây phiền: muốn dùng lại giá trị sau khi gọi hàm phải return nó về. **Borrowing** giải quyết: thay truyền ownership, truyền **reference** (`&T` — mượn chỉ đọc, `&mut T` — mượn đọc ghi). Hàm mượn, dùng xong trả lại, owner vẫn giữ ownership.",
+            "`&T` (immutable reference): mượn giá trị chỉ để đọc. Có thể có **nhiều** `&T` cùng lúc (nhiều người đọc OK). Không thể modify qua `&T`.",
+            "`&mut T` (mutable reference): mượn giá trị để đọc + ghi. Chỉ được có **đúng 1** `&mut T` tại 1 thời điểm (1 người ghi, không ai khác đọc/ghi). Quy tắc này chặn data race tại compile-time.",
+            "**Quy tắc借用 vàng**: Tại 1 thời điểm, hoặc có nhiều `&T`, hoặc có 1 `&mut T` — **không thể kết hợp**. Compiler enforce: nếu còn `&T` đang sống, không tạo `&mut T`; nếu còn `&mut T` đang sống, không tạo `&T` hay `&mut T` thứ 2.",
+            "Dereference: `*ref` truy cập giá trị mà reference trỏ đến. Rust tự dereference trong nhiều ngữ cảnh (method call, field access), ít khi cần viết `*` thủ công."
+          ],
+          "codeTitle": "Borrowing: &T (nhiều đọc), &mut T (1 ghi), compiler chặn data race",
+          "codeLanguage": "rust",
+          "codeContent": "fn main() {\n    let s = String::from(\"hello\");\n\n    // ==================== &T: MƯỢN CHỈ ĐỌC ====================\n    let len = calculate_length(&s);  // mượn &s, không move\n    println!(\"'{}' has length {}\", s, len);  // ✅ s vẫn hợp lệ\n\n    // Nhiều &T cùng lúc OK:\n    let r1 = &s;\n    let r2 = &s;\n    println!(\"{} {}\", r1, r2);  // ✅ 2 immutable reference cùng đọc\n\n    // ==================== &mut T: MƯỢN ĐỌC + GHI ====================\n    let mut s2 = String::from(\"hi\");\n    change(&mut s2);  // mượn &mut, hàm có thể sửa\n    println!(\"{}\", s2);  // \"hi, world\"\n\n    // ==================== QUY TẮC VÀNG: KHÔNG KẾT HỢP ====================\n    let mut s3 = String::from(\"data\");\n    let r3 = &s3;           // immutable borrow\n    let r4 = &s3;           // thêm 1 immutable borrow OK\n    // let r5 = &mut s3;    // ❌ ERROR: cannot borrow as mutable because also borrowed immutable\n    println!(\"{} {}\", r3, r4);  // r3, r4 dùng lần cuối → hết scope ở đây\n\n    let r5 = &mut s3;       // ✅ OK: r3, r4 đã hết, chỉ còn r5\n    println!(\"{}\", r5);\n\n    // ==================== DATA RACE: COMPILER CHẶN ====================\n    // Giả sử 2 thread cùng &mut s → Rust chặn compile\n    // Java/C++ phát hiện runtime → crash. Rust chặn compile-time.\n}\n\nfn calculate_length(s: &String) -> usize {\n    s.len()\n} // s là reference, không drop giá trị nó trỏ tới\n\nfn change(some_string: &mut String) {\n    some_string.push_str(\", world\");\n}\n\n// ==================== TÓM TẮT ====================\n// &T     → mượn chỉ đọc, có thể nhiều cùng lúc\n// &mut T → mượn đọc+ghi, chỉ 1 tại thời điểm\n// Compiler enforce → zero data race, zero runtime cost",
+          "calloutType": "tip",
+          "calloutTitle": "Non-Lexical Lifetimes (NLL)",
+          "calloutTitleVi": "Non-Lexical Lifetimes (NLL)",
+          "calloutText": "Trước Rust 2018, reference sống đến hết scope (lexical). Từ NLL, reference hết hạn khi dùng lần cuối — không cần đợi hết `{}`. Do đó `let r3 = &s3; ...; let r5 = &mut s3;` OK nếu r3 không dùng sau dòng r5. Compiler thông minh hơn, code viết tự nhiên hơn.",
+          "calloutTextVi": "Trước Rust 2018, reference sống đến hết scope (lexical). Từ NLL, reference hết hạn khi dùng lần cuối — không cần đợi hết `{}`. Do đó `let r3 = &s3; ...; let r5 = &mut s3;` OK nếu r3 không dùng sau dòng r5. Compiler thông minh hơn, code viết tự nhiên hơn."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-3-struct-enum-pattern-matching",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 3",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 3,
+      "title": "Struct, Enum & Pattern Matching: Kiểu Dữ Liệu Rust & Match Exhaustive",
+      "titleVi": "Struct, Enum & Pattern Matching: Kiểu Dữ Liệu Rust & Match Exhaustive",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Struct (named fields, tuple struct, unit struct), Enum (algebraic data types — mỗi variant mang dữ liệu khác nhau), Option<T> (thay null), và pattern matching với match/if let/while let. Rust enum mạnh hơn C#/Java enum vì mỗi variant có thể mang giá trị khác loại.",
+      "summaryVi": "Struct (named fields, tuple struct, unit struct), Enum (algebraic data types — mỗi variant mang dữ liệu khác nhau), Option<T> (thay null), và pattern matching với match/if let/while let. Rust enum mạnh hơn C#/Java enum vì mỗi variant có thể mang giá trị khác loại.",
+      "tags": ["rust", "struct", "enum", "pattern-matching", "option"],
+      "sections": [
+        {
+          "heading": "1. Struct: Named Fields, Tuple Struct, Unit Struct + impl Block",
+          "headingVi": "1. Struct: Named Fields, Tuple Struct, Unit Struct + impl Block",
+          "paragraphs": [
+            "Rust struct giống C/C++ struct nhưng tích hợp **impl block** — method gắn trực tiếp với struct (như class method trong OOP). Có 3 loại struct:",
+            "- **Named-field struct**: `struct User { name: String, age: u32 }` — phổ biến nhất, field có tên.",
+            "- **Tuple struct**: `struct Point(i32, i32)` — field không tên, truy cập `.0`, `.1`. Dùng cho kiểu nhẹ.",
+            "- **Unit struct**: `struct Marker;` — không có field, dùng làm marker/type-level tag.",
+            "**impl block**: định nghĩa method cho struct. `&self` (mượn chỉ đọc), `&mut self` (mượn đọc ghi), `self` (take ownership). Method đầu tiên không có `self` = associated function (như static method), gọi `Struct::function_name()`.",
+            "Rust không có class/inheritance. Thay vào đó: struct (data) + impl (behavior) + trait (interface). Composition over inheritance."
+          ],
+          "paragraphsVi": [
+            "Rust struct giống C/C++ struct nhưng tích hợp **impl block** — method gắn trực tiếp với struct (như class method trong OOP). Có 3 loại struct:",
+            "- **Named-field struct**: `struct User { name: String, age: u32 }` — phổ biến nhất, field có tên.",
+            "- **Tuple struct**: `struct Point(i32, i32)` — field không tên, truy cập `.0`, `.1`. Dùng cho kiểu nhẹ.",
+            "- **Unit struct**: `struct Marker;` — không có field, dùng làm marker/type-level tag.",
+            "**impl block**: định nghĩa method cho struct. `&self` (mượn chỉ đọc), `&mut self` (mượn đọc ghi), `self` (take ownership). Method đầu tiên không có `self` = associated function (như static method), gọi `Struct::function_name()`.",
+            "Rust không có class/inheritance. Thay vào đó: struct (data) + impl (behavior) + trait (interface). Composition over inheritance."
+          ],
+          "codeTitle": "Struct 3 loại + impl block: method, associated function, derive macro",
+          "codeLanguage": "rust",
+          "codeContent": "// ==================== NAMED-FIELD STRUCT ====================\n#[derive(Debug, Clone)]  // Macro tự sinh trait Debug, Clone\nstruct User {\n    name: String,\n    age: u32,\n    active: bool,\n}\n\nimpl User {\n    // Associated function (static method — không có self)\n    fn new(name: String, age: u32) -> User {\n        User { name, age, active: true }\n    }\n\n    // Method: &self (mượn chỉ đọc)\n    fn is_adult(&self) -> bool {\n        self.age >= 18\n    }\n\n    // Method: &mut self (mượn đọc ghi)\n    fn birthday(&mut self) {\n        self.age += 1;\n    }\n\n    // Method: self (take ownership — consume)\n    fn into_name(self) -> String {\n        self.name\n    }\n}\n\n// ==================== TUPLE STRUCT ====================\nstruct Point(i32, i32);\n\nimpl Point {\n    fn x(&self) -> i32 { self.0 }\n    fn y(&self) -> i32 { self.1 }\n    fn distance(&self, other: &Point) -> f64 {\n        let dx = (self.0 - other.0) as f64;\n        let dy = (self.1 - other.1) as f64;\n        (dx * dx + dy * dy).sqrt()\n    }\n}\n\n// ==================== UNIT STRUCT ====================\nstruct AlwaysTrue;  // Không có data, dùng làm marker\n\nfn main() {\n    let mut user = User::new(\"Alice\".to_string(), 17);\n    println!(\"{:?}\", user);        // Debug print\n    println!(\"Adult? {}\", user.is_adult());  // false\n    user.birthday();\n    println!(\"Adult? {}\", user.is_adult());  // true (age 18)\n    let name = user.into_name();    // consume user\n    // println!(\"{:?}\", user);     // ❌ ERROR: moved\n\n    let p1 = Point(0, 0);\n    let p2 = Point(3, 4);\n    println!(\"Distance: {}\", p1.distance(&p2));  // 5.0\n}",
+          "calloutType": "info",
+          "calloutTitle": "#[derive] — Compiler tự sinh boilerplate",
+          "calloutTitleVi": "#[derive] — Compiler tự sinh boilerplate",
+          "calloutText": "`#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]` là procedural macro sinh implementation tự động. Debug → `{:?}` print. Clone → `.clone()`. Serialize (serde) → JSON. Tiết kiệm hàng trăm dòng boilerplate vs C++/Java.",
+          "calloutTextVi": "`#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]` là procedural macro sinh implementation tự động. Debug → `{:?}` print. Clone → `.clone()`. Serialize (serde) → JSON. Tiết kiệm hàng trăm dòng boilerplate vs C++/Java."
+        },
+        {
+          "heading": "2. Enum = Algebraic Data Type & Pattern Matching Exhaustive",
+          "headingVi": "2. Enum = Algebraic Data Type & Pattern Matching Exhaustive",
+          "paragraphs": [
+            "Rust enum không giống C#/Java enum (chỉ là named constant). Rust enum là **Algebraic Data Type (ADT)** — mỗi variant có thể mang dữ liệu kiểu khác nhau. Đây là sự kết hợp của enum + union + struct.",
+            "`Option<T>` thay thế `null` trong Rust: `Some(value)` hoặc `None`. Không có null pointer exception vì compiler bắt buộc handle cả 2 case qua pattern matching. Đây là cốt lõi Rust's null safety.",
+            "**Pattern matching** (`match`) là exhaustive: phải cover **tất cả** variant hoặc có `_` (wildcard) catch-all. Compiler lỗi nếu thiếu case → không bao giờ quên handle 1 variant khi enum thêm variant mới (compiler bắt break code cũ).",
+            "`if let` và `while let` là cú pháp ngắn cho pattern matching 1 case: `if let Some(x) = opt { ... }` thay vì `match opt { Some(x) => ..., _ => () }`."
+          ],
+          "paragraphsVi": [
+            "Rust enum không giống C#/Java enum (chỉ là named constant). Rust enum là **Algebraic Data Type (ADT)** — mỗi variant có thể mang dữ liệu kiểu khác nhau. Đây là sự kết hợp của enum + union + struct.",
+            "`Option<T>` thay thế `null` trong Rust: `Some(value)` hoặc `None`. Không có null pointer exception vì compiler bắt buộc handle cả 2 case qua pattern matching. Đây là cốt lõi Rust's null safety.",
+            "**Pattern matching** (`match`) là exhaustive: phải cover **tất cả** variant hoặc có `_` (wildcard) catch-all. Compiler lỗi nếu thiếu case → không bao giờ quên handle 1 variant khi enum thêm variant mới (compiler bắt break code cũ).",
+            "`if let` và `while let` là cú pháp ngắn cho pattern matching 1 case: `if let Some(x) = opt { ... }` thay vì `match opt { Some(x) => ..., _ => () }`."
+          ],
+          "codeTitle": "Enum ADT + Option<T> + match exhaustive + if let",
+          "codeLanguage": "rust",
+          "codeContent": "// ==================== ENUM: Mỗi variant mang data khác kiểu ====================\nenum Message {\n    Quit,                          // Unit variant — không data\n    Move { x: i32, y: i32 },       // Struct variant — named fields\n    Write(String),                 // Tuple variant — 1 giá trị\n    ChangeColor(i32, i32, i32),    // Tuple variant — 3 giá trị (RGB)\n}\n\nimpl Message {\n    fn process(&self) {\n        match self {\n            Message::Quit => println!(\"Quitting\"),\n            Message::Move { x, y } => println!(\"Move to ({}, {})\", x, y),\n            Message::Write(text) => println!(\"Write: {}\", text),\n            Message::ChangeColor(r, g, b) => println!(\"Color: #{:02X}{:02X}{:02X}\", r, g, b),\n            // KHÔNG cần _ => vì đã cover hết 4 variant → compiler check\n        }\n    }\n}\n\n// ==================== Option<T>: Thay thế null ====================\nfn divide(numerator: f64, denominator: f64) -> Option<f64> {\n    if denominator == 0.0 {\n        None       // Không trả null, trả None\n    } else {\n        Some(numerator / denominator)\n    }\n}\n\nfn main() {\n    // Enum Message\n    let msgs = [\n        Message::Quit,\n        Message::Move { x: 10, y: 20 },\n        Message::Write(\"hello\".to_string()),\n        Message::ChangeColor(255, 0, 128),\n    ];\n    for msg in &msgs { msg.process(); }\n\n    // Option + match exhaustive\n    let result = divide(10.0, 2.0);\n    match result {\n        Some(value) => println!(\"Result: {}\", value),  // 5.0\n        None => println!(\"Cannot divide by zero\"),\n    }\n\n    // if let — ngắn gọn cho 1 case\n    if let Some(value) = divide(10.0, 0.0) {\n        println!(\"Result: {}\", value);\n    } else {\n        println!(\"Division returned None\");\n    }\n\n    // while let — lặp cho đến None\n    let mut stack = vec![1, 2, 3];\n    while let Some(top) = stack.pop() {\n        println!(\"Pop: {}\", top);  // 3, 2, 1\n    }\n}\n\n// ==================== TÓM TẮT ====================\n// Enum Rust = ADT, mỗi variant mang data khác kiểu\n// Option<T> thay null → compiler bắt handle None\n// match exhaustive → không quên case\n// if let / while let = ngắn gọn cho 1 pattern",
+          "calloutType": "tip",
+          "calloutTitle": "Billion Dollar Mistake — Rust Fix",
+          "calloutTitleVi": "Billion Dollar Mistake — Rust Fix",
+          "calloutText": "Tony Hoare (người tạo null reference) gọi null là 'billion dollar mistake' — 50 năm crash, bug, security hole. Rust loại bỏ null hoàn toàn, thay bằng Option<T>. Compiler bắt buộc handle None → không có NullPointerException/NullReferenceException trong Rust an toàn.",
+          "calloutTextVi": "Tony Hoare (người tạo null reference) gọi null là 'billion dollar mistake' — 50 năm crash, bug, security hole. Rust loại bỏ null hoàn toàn, thay bằng Option<T>. Compiler bắt buộc handle None → không có NullPointerException/NullReferenceException trong Rust an toàn."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-4-traits-generics",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 4",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 4,
+      "title": "Traits & Generics: Interface Rust + Monomorphization Zero-Cost",
+      "titleVi": "Traits & Generics: Interface Rust + Monomorphization Zero-Cost",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Trait = interface Rust (method signatures + default implementation). Generics + trait bounds (fn foo<T: Trait>) viết code đa hình. Monomorphization: compiler sinh code riêng cho từng kiểu → zero-cost abstraction (không vtable, không boxing như Java/C# generics erasure).",
+      "summaryVi": "Trait = interface Rust (method signatures + default implementation). Generics + trait bounds (fn foo<T: Trait>) viết code đa hình. Monomorphization: compiler sinh code riêng cho từng kiểu → zero-cost abstraction (không vtable, không boxing như Java/C# generics erasure).",
+      "tags": ["rust", "traits", "generics", "monomorphization", "polymorphism"],
+      "sections": [
+        {
+          "heading": "1. Trait: Interface Rust + Default Implementation + Derive",
+          "headingVi": "1. Trait: Interface Rust + Default Implementation + Derive",
+          "paragraphs": [
+            "**Trait** tương đương interface trong C#/Java, protocol trong Swift, typeclass trong Haskell. Trait định nghĩa method signatures mà kiểu implement phải cung cấp, có thể kèm default implementation.",
+            "Khai báo: `trait Draw { fn draw(&self); }`. Implement: `impl Draw for Circle { fn draw(&self) { ... } }`. Một struct có thể implement nhiều trait (không có giới hạn, khác C# single-class inheritance).",
+            "Trait có thể có **default method**: trait cung cấp sẵn body, implementor có thể override hoặc dùng luôn. Rất hữu ích cho trait lớn như Iterator (chỉ cần implement `next()`, nhận miễn phí 70+ method như `map`, `filter`, `collect`).",
+            "Trait bound: giới hạn generic type phải implement trait nào. `fn print<T: Display>(item: T)` chỉ chấp nhận T đã implement Display. `+` kết hợp nhiều bound: `fn foo<T: Display + Clone>(item: T)`.",
+            "`impl Trait` syntax: `fn foo() -> impl Display` (return type implement trait, compiler suy luận kiểu cụ thể). `fn foo(item: &impl Display)` (tham số). Ngắn gọn hơn cú pháp `<T: Trait>`."
+          ],
+          "paragraphsVi": [
+            "**Trait** tương đương interface trong C#/Java, protocol trong Swift, typeclass trong Haskell. Trait định nghĩa method signatures mà kiểu implement phải cung cấp, có thể kèm default implementation.",
+            "Khai báo: `trait Draw { fn draw(&self); }`. Implement: `impl Draw for Circle { fn draw(&self) { ... } }`. Một struct có thể implement nhiều trait (không có giới hạn, khác C# single-class inheritance).",
+            "Trait có thể có **default method**: trait cung cấp sẵn body, implementor có thể override hoặc dùng luôn. Rất hữu ích cho trait lớn như Iterator (chỉ cần implement `next()`, nhận miễn phí 70+ method như `map`, `filter`, `collect`).",
+            "Trait bound: giới hạn generic type phải implement trait nào. `fn print<T: Display>(item: T)` chỉ chấp nhận T đã implement Display. `+` kết hợp nhiều bound: `fn foo<T: Display + Clone>(item: T)`.",
+            "`impl Trait` syntax: `fn foo() -> impl Display` (return type implement trait, compiler suy luận kiểu cụ thể). `fn foo(item: &impl Display)` (tham số). Ngắn gọn hơn cú pháp `<T: Trait>`."
+          ],
+          "codeTitle": "Trait: định nghĩa, implement, default method, trait bound, impl Trait",
+          "codeLanguage": "rust",
+          "codeContent": "use std::fmt::Display;\n\n// ==================== ĐỊNH NGHĨA TRAIT ====================\ntrait Summary {\n    fn summarize(&self) -> String;\n\n    // Default method — implementor có thể override hoặc dùng luôn\n    fn author(&self) -> String {\n        String::from(\"(Anonymous)\")\n    }\n}\n\n// ==================== IMPLEMENT TRAIT CHO 2 STRUCT ====================\nstruct NewsArticle {\n    title: String,\n    author: String,\n    content: String,\n}\n\nstruct Tweet {\n    username: String,\n    text: String,\n}\n\nimpl Summary for NewsArticle {\n    fn summarize(&self) -> String {\n        format!(\"{} by {}\", self.title, self.author)\n    }\n    // Override author() default → dùng self.author\n    fn author(&self) -> String { self.author.clone() }\n}\n\nimpl Summary for Tweet {\n    fn summarize(&self) -> String {\n        format!(\"@{}: {}\", self.username, self.text)\n    }\n    // Không override author() → dùng default \"(Anonymous)\"\n}\n\n// ==================== TRAIT BOUND: GENERIC + ĐA HÌNH ====================\n// Cú pháp <T: Trait>\nfn notify<T: Summary>(item: &T) {\n    println!(\"Breaking: {} — by {}\", item.summarize(), item.author());\n}\n\n// Cú pháp impl Trait (ngắn gọn, tương đương)\nfn notify_short(item: &impl Summary) {\n    println!(\"{}\", item.summarize());\n}\n\n// Nhiều bound: T phải implement cả Summary + Display\nfn display_summary<T: Summary + Display>(item: &T) {\n    println!(\"Display: {} | Summary: {}\", item, item.summarize());\n}\n\n// where clause (đẹp hơn khi nhiều bound)\nfn complex<T, U>(t: &T, u: &U) -> String\nwhere\n    T: Summary + Clone,\n    U: Display + Debug,\n{\n    format!(\"{}\", t.summarize())\n}\n\nuse std::fmt::Debug;\n\nfn main() {\n    let article = NewsArticle {\n        title: \"Rust 2.0\".to_string(),\n        author: \"Alice\".to_string(),\n        content: \"Rust is amazing\".to_string(),\n    };\n    let tweet = Tweet {\n        username: \"bob\".to_string(),\n        text: \"Hello Rust!\".to_string(),\n    };\n\n    notify(&article);  // Breaking: Rust 2.0 — by Alice\n    notify(&tweet);    // Breaking: @bob: Hello Rust! — by (Anonymous)\n}",
+          "calloutType": "info",
+          "calloutTitle": "Trait Object vs Generic: Động vs Tĩnh",
+          "calloutTitleVi": "Trait Object vs Generic: Động vs Tĩnh",
+          "calloutText": "Generic `<T: Trait>` = monomorphization (compiler sinh code riêng mỗi kiểu) → zero-cost nhưng binary lớn. Trait object `dyn Trait` = dynamic dispatch qua vtable (như virtual method C++) → binary nhỏ nhưng có overhead 1 lần dereference. Dùng generic khi hiệu năng quan trọng, `dyn` khi cần heterogeneous collection (Vec<Box<dyn Trait>>).",
+          "calloutTextVi": "Generic `<T: Trait>` = monomorphization (compiler sinh code riêng mỗi kiểu) → zero-cost nhưng binary lớn. Trait object `dyn Trait` = dynamic dispatch qua vtable (như virtual method C++) → binary nhỏ nhưng có overhead 1 lần dereference. Dùng generic khi hiệu năng quan trọng, `dyn` khi cần heterogeneous collection (Vec<Box<dyn Trait>>)."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-5-lifetimes",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 5",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 5,
+      "title": "Lifetimes: Compiler Đảm Bạo Reference Không Outlive Dữ Liệu",
+      "titleVi": "Lifetimes: Compiler Đảm Bảo Reference Không Outlive Dữ Liệu",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Lifetime annotation (`'a`)告诉 compiler reference sống bao lâu. Compiler verify reference không outlive data nó trỏ tới (no dangling pointer). Nắm vắng lifetime elision rules (3 quy tắc compiler tự suy luận), `'static` lifetime, và lifetime trong struct/impl.",
+      "summaryVi": "Lifetime annotation (`'a`)告诉 compiler reference sống bao lâu. Compiler verify reference không outlive data nó trỏ tới (no dangling pointer). Nắm vắng lifetime elision rules (3 quy tắc compiler tự suy luận), `'static` lifetime, và lifetime trong struct/impl.",
+      "tags": ["rust", "lifetimes", "references", "static", "elision"],
+      "sections": [
+        {
+          "heading": "1. Lifetime Là Gì & Tại Sao Compiler Cần Biết?",
+          "headingVi": "1. Lifetime Là Gì & Tại Sao Compiler Cần Biết?",
+          "paragraphs": [
+            "Borrowing đảm bảo `&T` và `&mut T` không conflict. Nhưng có 1 vấn đề nữa: **reference trỏ tới data, data bị drop trước reference** → dangling pointer. Compiler cần biết **lifetime** (thời gian sống) của mỗi reference để verify nó không outlive data.",
+            "Mọi reference trong Rust đều có lifetime, nhưng phần lớn compiler tự suy luận (lifetime elision) — ít khi phải viết annotation. Chỉ khi compiler không thể tự suy luận (tham số có nhiều reference, struct chứa reference) mới cần annotation thủ công.",
+            "Lifetime annotation `'a` không thay đổi lifetime thực tế — nó chỉ **mô tả quan hệ** giữa các reference: `fn foo<'a>(x: &'a str, y: &'a str) -> &'a str` nói rằng return reference sống ít nhất bằng `x` và `y`.",
+            "**Ví dụ dangling pointer bị chặn**: `let r; { let s = String::from(\"hi\"); r = &s; } println!(\"{}\", r);` → `s` drop ở `}`, `r` trỏ tới `s` đã drop → compiler lỗi: `s does not live long enough`. C/C++ sẽ crash runtime (segfault), Rust chặn compile-time."
+          ],
+          "paragraphsVi": [
+            "Borrowing đảm bảo `&T` và `&mut T` không conflict. Nhưng có 1 vấn đề nữa: **reference trỏ tới data, data bị drop trước reference** → dangling pointer. Compiler cần biết **lifetime** (thời gian sống) của mỗi reference để verify nó không outlive data.",
+            "Mọi reference trong Rust đều có lifetime, nhưng phần lớn compiler tự suy luận (lifetime elision) — ít khi phải viết annotation. Chỉ khi compiler không thể tự suy luận (tham số có nhiều reference, struct chứa reference) mới cần annotation thủ công.",
+            "Lifetime annotation `'a` không thay đổi lifetime thực tế — nó chỉ **mô tả quan hệ** giữa các reference: `fn foo<'a>(x: &'a str, y: &'a str) -> &'a str` nói rằng return reference sống ít nhất bằng `x` và `y`.",
+            "**Ví dụ dangling pointer bị chặn**: `let r; { let s = String::from(\"hi\"); r = &s; } println!(\"{}\", r);` → `s` drop ở `}`, `r` trỏ tới `s` đã drop → compiler lỗi: `s does not live long enough`. C/C++ sẽ crash runtime (segfault), Rust chặn compile-time."
+          ],
+          "codeTitle": "Lifetime: dangling pointer bị chặn, annotation, elision rules",
+          "codeLanguage": "rust",
+          "codeContent": "// ==================== COMPILER CHẶN DANGLING POINTER ====================\nfn dangling_demo() {\n    let r;                       // r declared, chưa gán\n    {\n        let s = String::from(\"hi\");\n        r = &s;                  // r mượn s\n    }                             // s drop ở đây → r dangling?\n    // println!(\"{}\", r);       // ❌ ERROR: s does not live long enough\n}   // Rust chặn compile-time. C/C++ sẽ segfault runtime.\n\n// ==================== LIFETIME ANNOTATION ====================\n// Compiler không biết return ref trỏ tới x hay y → cần annotation\nfn longest<'a>(x: &'a str, y: &'a str) -> &'a str {\n    if x.len() > y.len() { x } else { y }\n}   // 'a: return ref sống ít nhất bằng x và y\n\n// ==================== LIFETIME ELISION RULES (compiler tự suy luận) ====================\n// Quy tắc 1: mỗi tham số reference có lifetime riêng\n// Quy tắc 2: nếu 1 tham số input reference → output lấy lifetime đó\n// Quy tắc 3: nếu có &self/&mut self → output lấy lifetime của self\n// → 3 quy tắc cover ~90% case, chỉ ~10% cần annotation thủ công\n\n// Ví dụ elision (compiler tự thêm 'a):\nfn first_word(s: &str) -> &str {  // tự suy luận thành fn<'a>(s: &'a str) -> &'a str\n    let bytes = s.as_bytes();\n    for (i, &byte) in bytes.iter().enumerate() {\n        if byte == b' ' { return &s[0..i]; }\n    }\n    s\n}\n\n// ==================== LIFETIME TRONG STRUCT ====================\nstruct Excerpt<'a> {\n    part: &'a str,   // struct chứa reference → phải khai báo lifetime\n}                      // Excerpt không được outlive 'a (data mà part trỏ tới)\n\nimpl<'a> Excerpt<'a> {\n    fn announce(&self, msg: &str) -> &str {\n        println!(\"{}: {}\", self.part, msg);\n        self.part   // rule 3: return lifetime = &self\n    }\n}\n\n// ==================== 'static LIFETIME ====================\n// 'static: reference sống toàn bộ chương trình (string literals, global)\nlet s: &'static str = \"I live forever\";  // nhúng trực tiếp trong binary\n\nfn main() {\n    let s1 = String::from(\"long string\");\n    let s2 = String::from(\"short\");\n    let result = longest(s1.as_str(), s2.as_str());\n    println!(\"Longest: {}\", result);\n\n    let novel = String::from(\"Call me Ishmael. Some years ago...\");\n    let first = novel.split('.').next().unwrap_or(\"\");\n    let excerpt = Excerpt { part: first };\n    println!(\"{}\", excerpt.part);\n}",
+          "calloutType": "warning",
+          "calloutTitle": "Lifetime không phải runtime concept",
+          "calloutTitleVi": "Lifetime không phải runtime concept",
+          "calloutText": "Lifetime annotation `'a` chỉ tồn tại trong compile-time — compiler dùng để verify borrow checker. Không có runtime overhead, không có metadata. Sau khi compile, lifetime bị xóa hoàn toàn (giống generic monomorphization). 'static là ngoại lệ — nó có ý nghĩa runtime (sống đến hết process).",
+          "calloutTextVi": "Lifetime annotation `'a` chỉ tồn tại trong compile-time — compiler dùng để verify borrow checker. Không có runtime overhead, không có metadata. Sau khi compile, lifetime bị xóa hoàn toàn (giống generic monomorphization). 'static là ngoại lệ — nó có ý nghĩa runtime (sống đến hết process)."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-6-error-handling-result-option",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 6",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 6,
+      "title": "Error Handling: Result<T, E>, Option<T>, ? Operator & thiserror/anyhow",
+      "titleVi": "Error Handling: Result<T, E>, Option<T>, ? Operator & thiserror/anyhow",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Rust không có try/catch/exception. Error = giá trị trả về qua Result<T, E> (thành công/thất bại) hoặc Option<T> (có/không). ? operator truyền error ngắn gọn. thiserror cho library error types, anyhow cho application error chaining.",
+      "summaryVi": "Rust không có try/catch/exception. Error = giá trị trả về qua Result<T, E> (thành công/thất bại) hoặc Option<T> (có/không). ? operator truyền error ngắn gọn. thiserror cho library error types, anyhow cho application error chaining.",
+      "tags": ["rust", "error-handling", "result", "option", "thiserror", "anyhow"],
+      "sections": [
+        {
+          "heading": "1. Result<T, E> & ? Operator — Không Try/Catch, Không Exception",
+          "headingVi": "1. Result<T, E> & ? Operator — Không Try/Catch, Không Exception",
+          "paragraphs": [
+            "Rust thay thế exception bằng **Result<T, E>**: `Ok(value)` thành công, `Err(error)` thất bại. Caller bắt buộc handle cả 2 case (qua match hoặc `?`). Không có `throws` declaration, không unchecked exception ẩn — mọi error path tường minh trong type signature.",
+            "**? operator** truyền error ngắn gọn: `let x = foo()?;` — nếu `foo()` trả `Err`, `?` lập tức return `Err` từ hàm hiện tại (early return). Nếu `Ok`, unwrap value gán cho `x`. Tương đương try/catch nhưng 1 ký tự, không block, không indent.",
+            "`?` tự động convert error type: nếu hàm return `Result<T, AppError>` và `foo()` return `Result<T, IoError>`, `?` gọi `From<IoError> for AppError` để convert. Chỉ cần implement `From` cho error types.",
+            "**Option<T>** cũng dùng `?`: `let x = opt?;` — nếu `None`, return `None` sớm. Nếu `Some`, unwrap. Rất hữu ích trong hàm trả `Option`.",
+            "**Phân biệt panic vs Result**: `panic!()` = unrecoverable error (bug, invariant violation), crash program. `Result` = recoverable error (file not found, network timeout), caller quyết định xử lý. Dùng `Result` cho mọi error có thể dự đoán + handle, `panic!` chỉ cho bug logic."
+          ],
+          "paragraphsVi": [
+            "Rust thay thế exception bằng **Result<T, E>**: `Ok(value)` thành công, `Err(error)` thất bại. Caller bắt buộc handle cả 2 case (qua match hoặc `?`). Không có `throws` declaration, không unchecked exception ẩn — mọi error path tường minh trong type signature.",
+            "**? operator** truyền error ngắn gọn: `let x = foo()?;` — nếu `foo()` trả `Err`, `?` lập tức return `Err` từ hàm hiện tại (early return). Nếu `Ok`, unwrap value gán cho `x`. Tương đương try/catch nhưng 1 ký tự, không block, không indent.",
+            "`?` tự động convert error type: nếu hàm return `Result<T, AppError>` và `foo()` return `Result<T, IoError>`, `?` gọi `From<IoError> for AppError` để convert. Chỉ cần implement `From` cho error types.",
+            "**Option<T>** cũng dùng `?`: `let x = opt?;` — nếu `None`, return `None` sớm. Nếu `Some`, unwrap. Rất hữu ích trong hàm trả `Option`.",
+            "**Phân biệt panic vs Result**: `panic!()` = unrecoverable error (bug, invariant violation), crash program. `Result` = recoverable error (file not found, network timeout), caller quyết định xử lý. Dùng `Result` cho mọi error có thể dự đoán + handle, `panic!` chỉ cho bug logic."
+          ],
+          "codeTitle": "Result + ? operator + thiserror + anyhow: Library vs App error",
+          "codeLanguage": "rust",
+          "codeContent": "use std::fs;\nuse std::io;\nuse std::num::ParseIntError;\n\n// ==================== RESULT + ? OPERATOR ====================\n// Đọc file, parse số, không try/catch, không indent sâu\nfn read_config(path: &str) -> Result<u32, AppError> {\n    // ? truyền error: nếu fs::read_to_string lỗi → return Err (convert IoError → AppError)\n    let content = fs::read_to_string(path)?;\n    // ? truyền error: nếu parse lỗi → return Err (convert ParseIntError → AppError)\n    let num: u32 = content.trim().parse()?;\n    Ok(num * 2)\n}\n\n// ==================== CUSTOM ERROR TYPE (thiserror) ====================\n// thiserror: dùng cho LIBRARY — định nghĩa error enum rõ ràng\n// cargo add thiserror\nuse thiserror::Error;\n\n#[derive(Debug, Error)]\npub enum AppError {\n    #[error(\"IO error: {0}\")]\n    Io(#[from] io::Error),          // #[from] = tự sinh From<io::Error>\n\n    #[error(\"Parse error: {0}\")]\n    Parse(#[from] ParseIntError),   // #[from] = tự sinh From<ParseIntError>\n\n    #[error(\"Config missing: {field}\")]\n    ConfigMissing { field: String },\n}\n\n// ==================== ANYHOW (cho APPLICATION) ====================\n// anyhow: dùng cho APP — error chaining + context, không cần enum phức tạp\n// cargo add anyhow\nuse anyhow::{Context, Result};\n\nfn read_config_app(path: &str) -> Result<u32> {\n    let content = fs::read_to_string(path)\n        .context(format!(\"Failed to read config file: {}\", path))?;\n    let num: u32 = content.trim().parse()\n        .context(\"Failed to parse config value as u32\")?;\n    Ok(num * 2)\n}\n\nfn main() {\n    // Result: match hoặc ?\n    match read_config(\"config.txt\") {\n        Ok(val) => println!(\"Config value: {}\", val),\n        Err(e) => eprintln!(\"Error: {}\", e),\n    }\n\n    // anyhow: Display chain lỗi rõ ràng\n    match read_config_app(\"config.txt\") {\n        Ok(val) => println!(\"App config: {}\", val),\n        Err(e) => {\n            // e.chain() in次序 lỗi: outer → inner\n            for cause in e.chain() { eprintln!(\"  caused by: {}\", cause); }\n        }\n    }\n}\n\n// ==================== TÓM TẮT ====================\n// Result<T, E>  → error tường minh, không exception ẩn\n// ? operator    → truyền error ngắn gọn (1 ký tự thay try/catch block)\n// thiserror     → library error enum (rõ ràng, typed)\n// anyhow        → app error (context chaining, tiện grep log)\n// panic!        → bug/invariant, crash program (không dùng cho error thường)",
+          "calloutType": "tip",
+          "calloutTitle": "thiserror vs anyhow — Khi nào dùng cái nào?",
+          "calloutTitleVi": "thiserror vs anyhow — Khi nào dùng cái nào?",
+          "calloutText": "thiserror: dùng cho **library** crate — export error type rõ ràng để user match từng variant. anyhow: dùng cho **application** binary — không cần match từng variant, chỉ cần log + propagate. Quy tắc: library → thiserror, app → anyhow. Library có thể dùng anyhow nội bộ nhưng export thiserror cho public API.",
+          "calloutTextVi": "thiserror: dùng cho **library** crate — export error type rõ ràng để user match từng variant. anyhow: dùng cho **application** binary — không cần match từng variant, chỉ cần log + propagate. Quy tắc: library → thiserror, app → anyhow. Library có thể dùng anyhow nội bộ nhưng export thiserror cho public API."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-7-collections-vec-hashmap",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 7",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 7,
+      "title": "Collections: Vec, HashMap, BTreeMap, HashSet & Iterator Adapters",
+      "titleVi": "Collections: Vec, HashMap, BTreeMap, HashSet & Iterator Adapters",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Vec<T> (dynamic array, growable), HashMap<K,V> (hash table, O(1) lookup), BTreeMap<K,V> (sorted map, O(log n)), HashSet<T>. Iterator trait với 70+ adapter method (map, filter, collect, enumerate, zip, fold) — lazy evaluation, zero-cost.",
+      "summaryVi": "Vec<T> (dynamic array, growable), HashMap<K,V> (hash table, O(1) lookup), BTreeMap<K,V> (sorted map, O(log n)), HashSet<T>. Iterator trait với 70+ adapter method (map, filter, collect, enumerate, zip, fold) — lazy evaluation, zero-cost.",
+      "tags": ["rust", "vec", "hashmap", "btreemap", "iterator"],
+      "sections": [
+        {
+          "heading": "1. Vec, HashMap, BTreeMap — Khi Nào Dùng Cái Nào?",
+          "headingVi": "1. Vec, HashMap, BTreeMap — Khi Nào Dùng Cái Nào?",
+          "paragraphs": [
+            "**Vec<T>**: dynamic array (như List<T> C#, ArrayList Java). Lưu contiguous trên heap, grow tự động (doubling capacity). O(1) push/pop back, O(1) index, O(n) insert/remove giữa. Dùng mặc định cho danh sách.",
+            "**HashMap<K, V>**: hash table (như Dictionary C#, HashMap Java). O(1) trung bình insert/lookup/delete. Không giữ thứ tự. Key phải implement `Hash + Eq`. Dùng khi cần tra cứu nhanh theo key.",
+            "**BTreeMap<K, V>**: B-tree (sorted map). O(log n) insert/lookup/delete. Giữ key sorted → iterate theo thứ tự. Key phải implement `Ord`. Dùng khi cần duyệt key theo thứ tự hoặc range query.",
+            "**HashSet<T> / BTreeSet<T>**: tương đương HashMap/BTreeMap nhưng chỉ key, không value. Dùng khi cần kiểm tra tồn tại + loại trùng lặp.",
+            "Lưu ý: HashMap Rust dùng SipHash (resistant to HashDoS attack) mặc định — chậm hơn một chút nhưng an toàn. Có thể thay hash algorithm (FxHash, AHash) nếu cần tốc độ và không sợ attack."
+          ],
+          "paragraphsVi": [
+            "**Vec<T>**: dynamic array (như List<T> C#, ArrayList Java). Lưu contiguous trên heap, grow tự động (doubling capacity). O(1) push/pop back, O(1) index, O(n) insert/remove giữa. Dùng mặc định cho danh sách.",
+            "**HashMap<K, V>**: hash table (như Dictionary C#, HashMap Java). O(1) trung bình insert/lookup/delete. Không giữ thứ tự. Key phải implement `Hash + Eq`. Dùng khi cần tra cứu nhanh theo key.",
+            "**BTreeMap<K, V>**: B-tree (sorted map). O(log n) insert/lookup/delete. Giữ key sorted → iterate theo thứ tự. Key phải implement `Ord`. Dùng khi cần duyệt key theo thứ tự hoặc range query.",
+            "**HashSet<T> / BTreeSet<T>**: tương đương HashMap/BTreeMap nhưng chỉ key, không value. Dùng khi cần kiểm tra tồn tại + loại trùng lặp.",
+            "Lưu ý: HashMap Rust dùng SipHash (resistant to HashDoS attack) mặc định — chậm hơn một chút nhưng an toàn. Có thể thay hash algorithm (FxHash, AHash) nếu cần tốc độ và không sợ attack."
+          ],
+          "codeTitle": "Vec, HashMap, BTreeMap, HashSet — CRUD + when to use",
+          "codeLanguage": "rust",
+          "codeContent": "use std::collections::{HashMap, BTreeMap, HashSet};\n\nfn main() {\n    // ==================== Vec<T> ====================\n    let mut nums: Vec<i32> = Vec::new();\n    nums.push(1);              // push: O(1) amortized\n    nums.push(2);\n    nums.push(3);\n    let third = nums[2];       // index: O(1)\n    nums.insert(1, 99);        // insert giữa: O(n)\n    nums.remove(0);            // remove đầu: O(n)\n    // Dùng khi: danh sách, stack, queue (pop front dùng VecDeque)\n\n    // ==================== HashMap<K, V> ====================\n    let mut scores: HashMap<String, i32> = HashMap::new();\n    scores.insert(\"Alice\".to_string(), 95);\n    scores.insert(\"Bob\".to_string(), 87);\n    // Lookup: O(1) trung bình\n    if let Some(score) = scores.get(\"Alice\") {\n        println!(\"Alice: {}\", score);\n    }\n    // entry API: insert nếu chưa có, modify nếu có\n    scores.entry(\"Carol\".to_string()).or_insert(100);\n    // Dùng khi: tra cứu nhanh, cache, count frequency\n\n    // ==================== BTreeMap<K, V> ====================\n    let mut sorted: BTreeMap<String, i32> = BTreeMap::new();\n    sorted.insert(\"zebra\".to_string(), 1);\n    sorted.insert(\"apple\".to_string(), 2);\n    sorted.insert(\"mango\".to_string(), 3);\n    // Iterate theo thứ tự key (sorted):\n    for (k, v) in &sorted {\n        println!(\"{}: {}\", k, v);  // apple, mango, zebra\n    }\n    // Range query: key trong khoảng [\"a\", \"m\")\n    for (k, v) in sorted.range(\"a\"..\"m\") {\n        println!(\"Range {}:\", k);  // apple, mango? không, chỉ apple\n    }\n    // Dùng khi: cần sorted, range query, ordered iteration\n\n    // ==================== HashSet<T> ====================\n    let mut fruits: HashSet<&str> = HashSet::new();\n    fruits.insert(\"apple\");\n    fruits.insert(\"banana\");\n    fruits.insert(\"apple\");   // trùng, không insert lại\n    println!(\"{}\", fruits.len());  // 2\n    // Dùng khi: loại trùng lặp, kiểm tra tồn tại O(1)\n}\n\n// ==================== TÓM TẮT CHỌN COLLECTION ====================\n// Vec        → danh sách, stack, queue (VecDeque)\n// HashMap    → tra cứu O(1), không cần thứ tự\n// BTreeMap   → sorted key, range query, ordered iteration\n// HashSet    → kiểm tra tồn tại, loại trùng lặp\n// VecDeque   → queue 2 đầu O(1) push/pop front+back",
+          "calloutType": "info",
+          "calloutTitle": "Vec capacity doubling — tại sao push O(1) amortized?",
+          "calloutTitleVi": "Vec capacity doubling — tại sao push O(1) amortized?",
+          "calloutText": "Vec cấp phát buffer lớn hơn cần (capacity > len). Push chỉ ghi vào slot trống → O(1). Khi đầy, Vec cấp phát buffer mới gấp đôi + copy cũ sang → O(n). Nhưng doubling chia đều → push O(1) amortized. `Vec::with_capacity(n)` tránh reallocate nếu biết trước số lượng.",
+          "calloutTextVi": "Vec cấp phát buffer lớn hơn cần (capacity > len). Push chỉ ghi vào slot trống → O(1). Khi đầy, Vec cấp phát buffer mới gấp đôi + copy cũ sang → O(n). Nhưng doubling chia đều → push O(1) amortized. `Vec::with_capacity(n)` tránh reallocate nếu biết trước số lượng."
+        },
+        {
+          "heading": "2. Iterator: 70+ Adapter Method, Lazy Evaluation, Zero-Cost",
+          "headingVi": "2. Iterator: 70+ Adapter Method, Lazy Evaluation, Zero-Cost",
+          "paragraphs": [
+            "Rust Iterator trait cực mạnh: chỉ cần implement `fn next() -> Option<Item>`, nhận miễn phí 70+ adapter method: `map`, `filter`, `enumerate`, `zip`, `fold`, `collect`, `take`, `skip`, `chain`, `flat_map`, `any`, `all`, `find`, `position`, `count`, `min`, `max`, `sum`, `product`...",
+            "**Lazy evaluation**: iterator adapter không consume cho đến khi `collect()` hoặc for loop. `vec.iter().map(|x| x * 2).filter(|x| *x > 10)` không tính gì cho đến khi `.collect::<Vec<_>>()`. Cho phép chain nhiều transform mà không tạo collection trung gian.",
+            "**Zero-cost**: compiler monomorphize + inline toàn bộ iterator chain. `vec.iter().map(|x| x*2).filter(|x| *x>10).collect()` compile về code máy tương đương for loop thủ công — không có overhead, không allocation trung gian.",
+            "3 loại iterator: `iter()` (&T, mượn), `iter_mut()` (&mut T, mượn đọc ghi), `into_iter()` (T, consume ownership). Chọn theo nhu cầu đọc/ghi/lấy."
+          ],
+          "paragraphsVi": [
+            "Rust Iterator trait cực mạnh: chỉ cần implement `fn next() -> Option<Item>`, nhận miễn phí 70+ adapter method: `map`, `filter`, `enumerate`, `zip`, `fold`, `collect`, `take`, `skip`, `chain`, `flat_map`, `any`, `all`, `find`, `position`, `count`, `min`, `max`, `sum`, `product`...",
+            "**Lazy evaluation**: iterator adapter không consume cho đến khi `collect()` hoặc for loop. `vec.iter().map(|x| x * 2).filter(|x| *x > 10)` không tính gì cho đến khi `.collect::<Vec<_>>()`. Cho phép chain nhiều transform mà không tạo collection trung gian.",
+            "**Zero-cost**: compiler monomorphize + inline toàn bộ iterator chain. `vec.iter().map(|x| x*2).filter(|x| *x>10).collect()` compile về code máy tương đương for loop thủ công — không có overhead, không allocation trung gian.",
+            "3 loại iterator: `iter()` (&T, mượn), `iter_mut()` (&mut T, mượn đọc ghi), `into_iter()` (T, consume ownership). Chọn theo nhu cầu đọc/ghi/lấy."
+          ],
+          "codeTitle": "Iterator adapters: map, filter, collect, fold, enumerate, zip — lazy + zero-cost",
+          "codeLanguage": "rust",
+          "codeContent": "fn main() {\n    let nums = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10];\n\n    // ==================== MAP + FILTER + COLLECT ====================\n    let evens_doubled: Vec<i32> = nums\n        .iter()\n        .filter(|x| *x % 2 == 0)      // giữ số chẵn\n        .map(|x| x * 2)                // nhân 2\n        .collect();                    // consume → Vec\n    // [4, 8, 12, 16, 20] — không tạo collection trung gian\n\n    // ==================== FOLD (reduce) ====================\n    let sum: i32 = nums.iter().sum();   // 55\n    let product: i32 = nums.iter().product();  // 3628800\n    let custom: i32 = nums.iter().fold(0, |acc, x| acc + x * x);  // 385\n\n    // ==================== ENUMERATE (index + value) ====================\n    for (i, val) in nums.iter().enumerate() {\n        if i == 0 { println!(\"First: {}\", val); }\n    }\n\n    // ==================== ZIP (ghép 2 iterator) ====================\n    let names = vec![\"Alice\", \"Bob\", \"Carol\"];\n    let ages = vec![25, 30, 35];\n    let pairs: Vec<(&str, i32)> = names.iter().zip(ages.iter()).collect();\n    // [(\"Alice\", 25), (\"Bob\", 30), (\"Carol\", 35)]\n\n    // ==================== CHAIN (nối 2 iterator) ====================\n    let a = vec![1, 2, 3];\n    let b = vec![4, 5, 6];\n    let chained: Vec<i32> = a.iter().chain(b.iter()).copied().collect();\n    // [1, 2, 3, 4, 5, 6]\n\n    // ==================== TAKE / SKIP ====================\n    let first3: Vec<&i32> = nums.iter().take(3).collect();  // [1, 2, 3]\n    let skipped: Vec<&i32> = nums.iter().skip(7).collect(); // [8, 9, 10]\n\n    // ==================== ANY / ALL / FIND ====================\n    let has_big = nums.iter().any(|x| *x > 8);   // true\n    let all_pos = nums.iter().all(|x| *x > 0);   // true\n    let found = nums.iter().find(|x| **x == 7);  // Some(7)\n\n    // ==================== FLAT_MAP ====================\n    let nested = vec![vec![1, 2], vec![3, 4], vec![5]];\n    let flat: Vec<i32> = nested.iter().flat_map(|v| v.iter()).copied().collect();\n    // [1, 2, 3, 4, 5]\n\n    // ==================== CUSTOM ITERATOR ====================\n    // Iterator trait: chỉ cần implement next()\n    let counter = Counter::new(3);\n    for n in counter {\n        println!(\"Count: {}\", n);  // 1, 2, 3\n    }\n}\n\nstruct Counter { count: usize, max: usize }\nimpl Counter {\n    fn new(max: usize) -> Counter { Counter { count: 0, max } }\n}\nimpl Iterator for Counter {\n    type Item = usize;\n    fn next(&mut self) -> Option<Self::Item> {\n        if self.count < self.max {\n            self.count += 1;\n            Some(self.count)\n        } else { None }\n    }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "collect() quyết định kiểu đích",
+          "calloutTitleVi": "collect() quyết định kiểu đích",
+          "calloutText": "`collect()` là generic — cùng iterator chain có thể collect thành Vec, HashMap, HashSet, String, hoặc bất kỳ kiểu implement `FromIterator`. Type inference tự chọn theo biến đích: `let v: Vec<_> = iter.collect()` hoặc `let m: HashMap<_, _> = iter.collect()`. Cần turbofish khi ambiguity: `.collect::<Vec<_>>()`. `collect()` consume iterator.",
+          "calloutTextVi": "`collect()` là generic — cùng iterator chain có thể collect thành Vec, HashMap, HashSet, String, hoặc bất kỳ kiểu implement `FromIterator`. Type inference tự chọn theo biến đích: `let v: Vec<_> = iter.collect()` hoặc `let m: HashMap<_, _> = iter.collect()`. Cần turbofish khi ambiguity: `.collect::<Vec<_>>()`. `collect()` consume iterator."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-8-concurrency-threads-mutex-arc-channels",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 8",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 8,
+      "title": "Concurrency: Threads, Mutex, Arc, Channels — Fearless Concurrency",
+      "titleVi": "Concurrency: Threads, Mutex, Arc, Channels — Fearless Concurrency",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Rust 'fearless concurrency': Send + Sync trait marker đảm bảo thread-safe tại compile-time. std::thread::spawn, Arc<T> (Atomic Reference Counted — shared ownership), Mutex<T> (mutual exclusion), RwLock<T>, mpsc channels (message passing). Data race không thể xảy ra — compiler chặn.",
+      "summaryVi": "Rust 'fearless concurrency': Send + Sync trait marker đảm bảo thread-safe tại compile-time. std::thread::spawn, Arc<T> (Atomic Reference Counted — shared ownership), Mutex<T> (mutual exclusion), RwLock<T>, mpsc channels (message passing). Data race không thể xảy ra — compiler chặn.",
+      "tags": ["rust", "concurrency", "threads", "mutex", "arc", "channels"],
+      "sections": [
+        {
+          "heading": "1. Send + Sync: Compiler Đảm Bảo Thread-Safe Không Runtime Cost",
+          "headingVi": "1. Send + Sync: Compiler Đảm Bảo Thread-Safe Không Runtime Cost",
+          "paragraphs": [
+            "Rust gọi concurrency là **'fearless concurrency'** — bạn viết multi-thread code mà không sợ data race vì compiler chặn tại compile-time. 2 trait marker auto-derived đảm bảo:",
+            "- **Send**: kiểu T có thể **di chuyển** sang thread khác một cách an toàn. `&T` Send chỉ khi T Send. Đa số type đều Send, trừ `Rc<T>` (reference counter không atomic, không thread-safe).",
+            "- **Sync**: `&T` có thể **chia sẻ** giữa nhiều thread (nhiều thread cùng giữ `&T` một lúc). T Sync chỉ khi `&T` Send. `RefCell<T>` không Sync (borrow check runtime, không thread-safe). `Mutex<T>` Sync (lock bảo vệ).",
+            "`std::thread::spawn` yêu cầu closure `Send + 'static` — compiler chỉ cho spawn thread nếu tất cả captured variable Send + sống đủ lâu. Nếu capture `Rc<T>`, compiler lỗi: `Rc<T> cannot be sent between threads safely`.",
+            "Nhờ Send + Sync, **data race không thể xảy ra trong safe Rust**. Unsafe Rust (raw pointer, unsafe block) bypass, nhưng phải tự đảm bảo."
+          ],
+          "paragraphsVi": [
+            "Rust gọi concurrency là **'fearless concurrency'** — bạn viết multi-thread code mà không sợ data race vì compiler chặn tại compile-time. 2 trait marker auto-derived đảm bảo:",
+            "- **Send**: kiểu T có thể **di chuyển** sang thread khác một cách an toàn. `&T` Send chỉ khi T Send. Đa số type đều Send, trừ `Rc<T>` (reference counter không atomic, không thread-safe).",
+            "- **Sync**: `&T` có thể **chia sẻ** giữa nhiều thread (nhiều thread cùng giữ `&T` một lúc). T Sync chỉ khi `&T` Send. `RefCell<T>` không Sync (borrow check runtime, không thread-safe). `Mutex<T>` Sync (lock bảo vệ).",
+            "`std::thread::spawn` yêu cầu closure `Send + 'static` — compiler chỉ cho spawn thread nếu tất cả captured variable Send + sống đủ lâu. Nếu capture `Rc<T>`, compiler lỗi: `Rc<T> cannot be sent between threads safely`.",
+            "Nhờ Send + Sync, **data race không thể xảy ra trong safe Rust**. Unsafe Rust (raw pointer, unsafe block) bypass, nhưng phải tự đảm bảo."
+          ],
+          "codeTitle": "thread::spawn, Arc<Mutex<T>>, mpsc channels — share data & message passing",
+          "codeLanguage": "rust",
+          "codeContent": "use std::thread;\nuse std::sync::{Arc, Mutex, mpsc};\n\nfn main() {\n    // ==================== THREAD SPAWN ====================\n    thread::spawn(|| {\n        println!(\"Hello from spawned thread!\");\n    });\n    println!(\"Hello from main thread!\");\n    // Thread có thể chưa chạy xong khi main thoát → cần join\n\n    let handle = thread::spawn(|| {\n        42  // return value\n    });\n    let result = handle.join().unwrap();  // chờ thread xong\n    println!(\"Thread returned: {}\", result);\n\n    // ==================== ARC<MUTEX<T>>: SHARED MUTABLE STATE ====================\n    // Arc = Atomic Reference Counted ( Rc thread-safe)\n    // Mutex = Mutual Exclusion (chỉ 1 thread lock tại 1 lúc)\n    let counter = Arc::new(Mutex::new(0));\n    let mut handles = vec![];\n\n    for _ in 0..10 {\n        let counter = Arc::clone(&counter);  // +1 refcount\n        let handle = thread::spawn(move || {\n            let mut num = counter.lock().unwrap();  // lock Mutex\n            *num += 1;                               // modify bên trong lock\n        });  // lock tự unlock khi `num` drop (RAII)\n        handles.push(handle);\n    }\n\n    for h in handles { h.join().unwrap(); }\n    println!(\"Counter: {}\", *counter.lock().unwrap());  // 10\n\n    // ==================== MPSC CHANNELS: MESSAGE PASSING ====================\n    // mpsc = Multiple Producer, Single Consumer\n    let (tx, rx) = mpsc::channel();\n\n    // Spawn nhiều producer\n    for i in 0..3 {\n        let tx = tx.clone();\n        thread::spawn(move || {\n            tx.send(format!(\"Message {}\", i)).unwrap();\n        });\n    }\n\n    // Consumer: nhận cho đến khi tất cả producer drop\n    drop(tx);  // drop original tx, chỉ còn cloned tx trong threads\n    for received in rx {\n        println!(\"Received: {}\", received);\n    }\n}\n\n// ==================== TÓM TẮT ====================\n// Send + Sync     → compiler đảm bảo thread-safe, zero runtime cost\n// thread::spawn   → tạo thread, closure phải Send + 'static\n// Arc<T>          → shared ownership, atomic refcount ( Rc)\n// Mutex<T>        → lock exclusive, 1 thread ghi tại 1 lúc\n// RwLock<T>       → lock read-write, nhiều reader HOẶC 1 writer\n// mpsc channel    → message passing (Go style: \"Share memory by communicating\")",
+          "calloutType": "warning",
+          "calloutTitle": "Rc<T> vs Arc<T> — Không interchange được",
+          "calloutTitleVi": "Rc<T> vs Arc<T> — Không interchange được",
+          "calloutText": "`Rc<T>` (Reference Counted) — single-thread, non-atomic refcount, nhẹ hơn. `Arc<T>` (Atomic RC) — multi-thread, atomic refcount, heavier (atomic op). Dùng Rc cho single-thread, Arc cho multi-thread. Sai Rc trong multi-thread → compiler lỗi vì Rc không Send. Sai Arc trong single-thread → waste atomic overhead.",
+          "calloutTextVi": "`Rc<T>` (Reference Counted) — single-thread, non-atomic refcount, nhẹ hơn. `Arc<T>` (Atomic RC) — multi-thread, atomic refcount, heavier (atomic op). Dùng Rc cho single-thread, Arc cho multi-thread. Sai Rc trong multi-thread → compiler lỗi vì Rc không Send. Sai Arc trong single-thread → waste atomic overhead."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-9-async-await-tokio",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 9",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 9,
+      "title": "Async/Await & Tokio: Non-Blocking I/O, Future Trait & Runtime",
+      "titleVi": "Async/Await & Tokio: Non-Blocking I/O, Future Trait & Runtime",
+      "readingTime": "19 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Async Rust cho I/O密集 workload (web server, HTTP client). Future trait + async/await syntax. Tokio runtime (multi-thread scheduler, work-stealing). Pin & Poll — cơ chế lazy evaluation. Select, join, spawn task. So sánh async vs thread: khi nào dùng cái nào.",
+      "summaryVi": "Async Rust cho I/O密集 workload (web server, HTTP client). Future trait + async/await syntax. Tokio runtime (multi-thread scheduler, work-stealing). Pin & Poll — cơ chế lazy evaluation. Select, join, spawn task. So sánh async vs thread: khi nào dùng cái nào.",
+      "tags": ["rust", "async", "await", "tokio", "future", "async-runtime"],
+      "sections": [
+        {
+          "heading": "1. Future Trait, async/await & Tokio Runtime",
+          "headingVi": "1. Future Trait, async/await & Tokio Runtime",
+          "paragraphs": [
+            "**Future** là trait cốt lõi async Rust: `trait Future { fn poll(self: Pin<&mut Self>, cx: &mut Context) -> Poll<Output> }`. Future là **lazy** — không làm gì cho đến khi được poll. Khác JS/C# async auto-start, Rust Future phải được runtime drive.",
+            "`async fn` biến function thành returns `impl Future<Output = T>` — không chạy ngay, trả Future. `.await` poll Future cho đến khi complete. Compiler sinh state machine (không có callback hell, giống C# async/await nhưng zero-cost).",
+            "**Tokio** là runtime phổ biến nhất (như Netty Java, asyncio Python). Tokio chạy multi-thread scheduler với work-stealing (như Go runtime). `#[tokio::main]` macro biến `fn main` thành async runtime. `tokio::spawn` tạo task (async green thread, nhẹ hơn OS thread).",
+            "**Select** (`tokio::select!`): race nhiều Future, cái nào complete trước xử lý trước (như Promise.race). **Join** (`tokio::join!`): chờ tất cả Future complete song song. **spawn**: chạy task background không chờ (fire-and-forget).",
+            "**Khi nào async vs thread**: async cho I/O密集 (HTTP server, database, network) — 10k+ concurrent connection với vài thread. Thread cho CPU密集 (compute, crypto) — async không giúp CPU bound, chỉ thêm overhead context switch."
+          ],
+          "paragraphsVi": [
+            "**Future** là trait cốt lõi async Rust: `trait Future { fn poll(self: Pin<&mut Self>, cx: &mut Context) -> Poll<Output> }`. Future là **lazy** — không làm gì cho đến khi được poll. Khác JS/C# async auto-start, Rust Future phải được runtime drive.",
+            "`async fn` biến function thành returns `impl Future<Output = T>` — không chạy ngay, trả Future. `.await` poll Future cho đến khi complete. Compiler sinh state machine (không có callback hell, giống C# async/await nhưng zero-cost).",
+            "**Tokio** là runtime phổ biến nhất (như Netty Java, asyncio Python). Tokio chạy multi-thread scheduler với work-stealing (như Go runtime). `#[tokio::main]` macro biến `fn main` thành async runtime. `tokio::spawn` tạo task (async green thread, nhẹ hơn OS thread).",
+            "**Select** (`tokio::select!`): race nhiều Future, cái nào complete trước xử lý trước (như Promise.race). **Join** (`tokio::join!`): chờ tất cả Future complete song song. **spawn**: chạy task background không chờ (fire-and-forget).",
+            "**Khi nào async vs thread**: async cho I/O密集 (HTTP server, database, network) — 10k+ concurrent connection với vài thread. Thread cho CPU密集 (compute, crypto) — async không giúp CPU bound, chỉ thêm overhead context switch."
+          ],
+          "codeTitle": "Tokio: async main, spawn task, select!, join!, HTTP fetch với reqwest",
+          "codeLanguage": "rust",
+          "codeContent": "// Cargo.toml:\n// [dependencies]\n// tokio = { version = \"1\", features = [\"full\"] }\n// reqwest = { version = \"0.12\", features = [\"json\"] }\n\nuse tokio;\nuse std::time::Duration;\n\n// #[tokio::main] biến fn main thành async runtime\n#[tokio::main]\nasync fn main() {\n    // ==================== SPAWN TASK (async green thread) ====================\n    let task1 = tokio::spawn(async {\n        tokio::time::sleep(Duration::from_secs(2)).await;\n        println!(\"Task 1 done after 2s\");\n        42\n    });\n\n    let task2 = tokio::spawn(async {\n        tokio::time::sleep(Duration::from_secs(1)).await;\n        println!(\"Task 2 done after 1s\");\n        \"hello\"\n    });\n\n    // ==================== JOIN: chờ tất cả song song ====================\n    let (r1, r2) = tokio::join!(task1, task2);\n    println!(\"Results: {:?}, {:?}\", r1.unwrap(), r2.unwrap());\n\n    // ==================== SELECT: race, cái nào xong trước ====================\n    let fast = async {\n        tokio::time::sleep(Duration::from_millis(100)).await;\n        \"fast\"\n    };\n    let slow = async {\n        tokio::time::sleep(Duration::from_secs(1)).await;\n        \"slow\"\n    };\n    tokio::select! {\n        result = fast => println!(\"Winner: {}\", result),  // \"fast\" thắng\n        result = slow => println!(\"Winner: {}\", result),\n    }\n\n    // ==================== CONCURRENT HTTP FETCH ====================\n    let urls = vec![\"https://httpbin.org/delay/1\", \"https://httpbin.org/delay/2\"];\n    let mut tasks = vec![];\n    for url in urls {\n        tasks.push(tokio::spawn(fetch_url(url.to_string())));\n    }\n    // Chờ tất cả fetch xong song song (tổng thời gian = max(1s, 2s) = 2s, không phải 3s)\n    for task in tasks {\n        match task.await {\n            Ok(Ok(status)) => println!(\"Fetch OK: {}\", status),\n            Ok(Err(e)) => eprintln!(\"Fetch error: {}\", e),\n            Err(e) => eprintln!(\"Task panicked: {}\", e),\n        }\n    }\n}\n\n// ==================== ASYNC FUNCTION ====================\nasync fn fetch_url(url: String) -> Result<u16, reqwest::Error> {\n    let resp = reqwest::get(&url).await?;\n    Ok(resp.status().as_u16())\n}\n\n// ==================== TÓM TẮT ====================\n// async fn      → returns Future, lazy (không chạy đến khi await)\n// .await        → poll Future đến khi complete\n// tokio::main   → runtime entry point\n// tokio::spawn  → tạo async task (green thread, nhẹ hơn OS thread)\n// join!         → chờ tất cả song song\n// select!       → race, Future nào xong trước\n// Dùng async cho I/O密集, thread cho CPU密集",
+          "calloutType": "info",
+          "calloutTitle": "Future Rust vs Promise JS — Lazy vs Eager",
+          "calloutTitleVi": "Future Rust vs Promise JS — Lazy vs Eager",
+          "calloutText": "JS Promise eager: tạo Promise = bắt đầu execute ngay. Rust Future lazy: tạo Future = không làm gì, chỉ poll mới chạy. Do đó Rust Future có thể cancel bằng cách drop (không poll nữa). JS Promise không cancel được (cần AbortController). Lazy + zero-cost = Rust async overhead thấp hơn.",
+          "calloutTextVi": "JS Promise eager: tạo Promise = bắt đầu execute ngay. Rust Future lazy: tạo Future = không làm gì, chỉ poll mới chạy. Do đó Rust Future có thể cancel bằng cách drop (không poll nữa). JS Promise không cancel được (cần AbortController). Lazy + zero-cost = Rust async overhead thấp hơn."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "rust-bai-10-macros-unsafe-ffi-production",
+      "seriesId": "rust-series",
+      "lessonNumber": "Bài 10",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 10,
+      "title": "Macros, Unsafe, FFI & Production: Cargo Workspace, Clippy, CI/CD",
+      "titleVi": "Macros, Unsafe, FFI & Production: Cargo Workspace, Clippy, CI/CD",
+      "readingTime": "20 phút đọc",
+      "publishedDate": "08/12/2026",
+      "summary": "Declarative macro (macro_rules!) + procedural macro (derive). Unsafe Rust: raw pointer, FFI gọi C library. Cargo workspace cho monorepo multi-crate. Clippy lint. CI/CD GitHub Actions: fmt check, clippy, test, audit. Production checklist.",
+      "summaryVi": "Declarative macro (macro_rules!) + procedural macro (derive). Unsafe Rust: raw pointer, FFI gọi C library. Cargo workspace cho monorepo multi-crate. Clippy lint. CI/CD GitHub Actions: fmt check, clippy, test, audit. Production checklist.",
+      "tags": ["rust", "macros", "unsafe", "ffi", "cargo-workspace", "clippy", "ci-cd"],
+      "sections": [
+        {
+          "heading": "1. Macros: Declarative (macro_rules!) & Procedural (derive)",
+          "headingVi": "1. Macros: Declarative (macro_rules!) & Procedural (derive)",
+          "paragraphs": [
+            "Rust có 2 loại macro: **declarative** (`macro_rules!`) — pattern matching sinh code, đơn giản, viết cùng file. **Procedural** — Rust code thao tác AST sinh code, phức tạp, cần crate riêng type `proc-macro = true`.",
+            "Macro khác function: function gọi runtime, macro expand **compile-time**. Macro sinh code trước khi type check → có thể tạo function/struct/trait tùy biến. `vec![]`, `println!()`, `#[derive(Debug)]` đều là macro.",
+            "Declarative macro ví dụ `vec!`: `vec![1, 2, 3]` expand thành `let mut v = Vec::new(); v.push(1); v.push(2); v.push(3);`. Pattern `($($x:expr),*)` match comma-separated expression list.",
+            "Procedural macro 3 loại: **derive** (`#[derive(MyTrait)]` sinh impl block), **attribute** (`#[my_attr]` transform item), **function-like** (`my_macro!()` giống macro_rules! nhưng mạnh hơn). serde_derive, tokio_macros là procedural macro phổ biến."
+          ],
+          "paragraphsVi": [
+            "Rust có 2 loại macro: **declarative** (`macro_rules!`) — pattern matching sinh code, đơn giản, viết cùng file. **Procedural** — Rust code thao tác AST sinh code, phức tạp, cần crate riêng type `proc-macro = true`.",
+            "Macro khác function: function gọi runtime, macro expand **compile-time**. Macro sinh code trước khi type check → có thể tạo function/struct/trait tùy biến. `vec![]`, `println!()`, `#[derive(Debug)]` đều là macro.",
+            "Declarative macro ví dụ `vec!`: `vec![1, 2, 3]` expand thành `let mut v = Vec::new(); v.push(1); v.push(2); v.push(3);`. Pattern `($($x:expr),*)` match comma-separated expression list.",
+            "Procedural macro 3 loại: **derive** (`#[derive(MyTrait)]` sinh impl block), **attribute** (`#[my_attr]` transform item), **function-like** (`my_macro!()` giống macro_rules! nhưng mạnh hơn). serde_derive, tokio_macros là procedural macro phổ biến."
+          ],
+          "codeTitle": "Declarative macro + unsafe + FFI gọi C + Cargo workspace",
+          "codeLanguage": "rust",
+          "codeContent": "// ==================== DECLARATIVE MACRO ====================\nmacro_rules! say_hello {\n    () => { println!(\"Hello!\"); };\n    ($name:expr) => { println!(\"Hello, {}!\", $name); };\n    ($name:expr, $n:expr) => {\n        for _ in 0..$n { println!(\"Hello, {}!\", $name); }\n    };\n}\n\n// Macro tạo HashMap nhanh\nmacro_rules! hashmap {\n    ($($key:expr => $val:expr),* $(,)?) => {\n        {\n            let mut m = std::collections::HashMap::new();\n            $( m.insert($key, $val); )*\n            m\n        }\n    };\n}\n\nfn main() {\n    say_hello!();                 // Hello!\n    say_hello!(\"Alice\");         // Hello, Alice!\n    say_hello!(\"Bob\", 3);        // Hello, Bob! x3\n\n    let scores = hashmap![\n        \"Alice\" => 95,\n        \"Bob\" => 87,\n    ];\n}\n\n// ==================== UNSAFE + FFI: GỌI C LIBRARY ====================\nextern \"C\" {\n    // Khai báo signature của C function\n    fn abs(x: i32) -> i32;\n    fn strlen(s: *const u8) -> usize;\n}\n\nfn ffi_demo() {\n    unsafe {\n        // unsafe block: compiler không check, dev tự đảm bảo\n        let result = abs(-42);  // gọi C function\n        println!(\"abs(-42) = {}\", result);  // 42\n\n        let s = b\"hello\\0\";   // null-terminated C string\n        let len = strlen(s.as_ptr());\n        println!(\"strlen = {}\", len);  // 5\n    }\n}\n\n// ==================== CARGO WORKSPACE (monorepo) ====================\n// Cargo.toml (workspace root):\n// [workspace]\n// members = [\"api-server\", \"worker\", \"shared-lib\", \"cli-tool\"]\n// resolver = \"2\"\n//\n// [workspace.dependencies]\n// tokio = { version = \"1\", features = [\"full\"] }\n// serde = { version = \"1\", features = [\"derive\"] }\n//\n// // Trong api-server/Cargo.toml:\n// [dependencies]\n// tokio.workspace = true    ← dùng version từ workspace\n// serde.workspace = true\n// shared-lib = { path = \"../shared-lib\" }  ← local crate",
+          "calloutType": "warning",
+          "calloutTitle": "Unsafe không tắt borrow checker",
+          "calloutTitleVi": "Unsafe không tắt borrow checker",
+          "calloutText": "`unsafe` chỉ cho 5 quyền: deref raw pointer, gọi unsafe function, implement unsafe trait, truy cập mutable static, truy cập union field. Borrow checker vẫn hoạt động trong unsafe block. Unsafe nói 'tôi tự đảm bảo an toàn' — không phải 'tôi vô hiệu hóa an toàn'. 80% Rust crate không có unsafe nào.",
+          "calloutTextVi": "`unsafe` chỉ cho 5 quyền: deref raw pointer, gọi unsafe function, implement unsafe trait, truy cập mutable static, truy cập union field. Borrow checker vẫn hoạt động trong unsafe block. Unsafe nói 'tôi tự đảm bảo an toàn' — không phải 'tôi vô hiệu hóa an toàn'. 80% Rust crate không có unsafe nào."
+        },
+        {
+          "heading": "2. Production: Clippy, CI/CD GitHub Actions, Cargo Audit",
+          "headingVi": "2. Production: Clippy, CI/CD GitHub Actions, Cargo Audit",
+          "paragraphs": [
+            "Trước ship production Rust, chạy 4 check: (1) `cargo fmt --check` — code format. (2) `cargo clippy` — 500+ lint rule, bắt anti-pattern, suggest idiomatic code. (3) `cargo test` — unit + integration test. (4) `cargo audit` — scan dependency CVE vulnerability.",
+            "**Clippy** là lint tool chính thức: `cargo clippy -- -D warnings` (warning = error, chặn CI). Ví dụ: bắt `unwrap()` nên thay `?`, `clone()` không cần thiết, `for + push` nên thay `collect()`.",
+            "**Cargo workspace** cho monorepo: nhiều crate chia sẻ dependency, build chung, test chung. `cargo build --workspace` build tất cả. `cargo test --workspace` test tất cả. Dependency dùng `.workspace = true` để đồng bộ version.",
+            "**CI/CD GitHub Actions**: pipeline tối thiểu: fmt check → clippy → test → audit → build release. Dùng `dtolnay/rust-toolchain` action cài Rust, `Swatinem/rust-cache` cache build artifact (Rust build chậm, cache giảm từ 10 phút xuống 1 phút).",
+            "**Cross-compilation**: `cargo build --target x86_64-pc-windows-gnu` build Windows từ Linux. Dùng `cross` tool (Docker-based) cho cross-compile phức tạp (ARM, musl)."
+          ],
+          "paragraphsVi": [
+            "Trước ship production Rust, chạy 4 check: (1) `cargo fmt --check` — code format. (2) `cargo clippy` — 500+ lint rule, bắt anti-pattern, suggest idiomatic code. (3) `cargo test` — unit + integration test. (4) `cargo audit` — scan dependency CVE vulnerability.",
+            "**Clippy** là lint tool chính thức: `cargo clippy -- -D warnings` (warning = error, chặn CI). Ví dụ: bắt `unwrap()` nên thay `?`, `clone()` không cần thiết, `for + push` nên thay `collect()`.",
+            "**Cargo workspace** cho monorepo: nhiều crate chia sẻ dependency, build chung, test chung. `cargo build --workspace` build tất cả. `cargo test --workspace` test tất cả. Dependency dùng `.workspace = true` để đồng bộ version.",
+            "**CI/CD GitHub Actions**: pipeline tối thiểu: fmt check → clippy → test → audit → build release. Dùng `dtolnay/rust-toolchain` action cài Rust, `Swatinem/rust-cache` cache build artifact (Rust build chậm, cache giảm từ 10 phút xuống 1 phút).",
+            "**Cross-compilation**: `cargo build --target x86_64-pc-windows-gnu` build Windows từ Linux. Dùng `cross` tool (Docker-based) cho cross-compile phức tạp (ARM, musl)."
+          ],
+          "codeTitle": "GitHub Actions CI: fmt + clippy + test + audit",
+          "codeLanguage": "yaml",
+          "codeContent": "# .github/workflows/rust-ci.yml\nname: Rust CI\n\non:\n  push:\n    branches: [main, master]\n  pull_request:\n\nenv:\n  CARGO_TERM_COLOR: always\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install Rust\n        uses: dtolnay/rust-toolchain@stable\n        with:\n          components: clippy, rustfmt\n\n      - name: Cache cargo\n        uses: Swatinem/rust-cache@v2\n\n      - name: Format check\n        run: cargo fmt --all --check\n\n      - name: Clippy (warning = error)\n        run: cargo clippy --workspace --all-targets -- -D warnings\n\n      - name: Test\n        run: cargo test --workspace --verbose\n\n      - name: Security audit\n        run: |\n          cargo install cargo-audit\n          cargo audit\n\n  build-release:\n    needs: check\n    runs-on: ubuntu-latest\n    if: github.ref == 'refs/heads/main'\n    steps:\n      - uses: actions/checkout@v4\n      - uses: dtolnay/rust-toolchain@stable\n      - uses: Swatinem/rust-cache@v2\n\n      - name: Build release binary\n        run: cargo build --workspace --release\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: release-binaries\n          path: target/release/\n\n# ==================== PRODUCTION CHECKLIST ====================\n# [ ] cargo fmt --check pass\n# [ ] cargo clippy -- -D warnings pass (0 warning)\n# [ ] cargo test --workspace pass (100% pass)\n# [ ] cargo audit — 0 known CVE\n# [ ] cargo build --release — binary < 10MB (nếu lớn, strip + LTO)\n# [ ] .env / secret không hardcode (dùng env var + secrecy crate)\n# [ ] Log structured (tracing crate, không println! trong prod)\n# [ ] Graceful shutdown (tokio::signal::ctrl_c + shutdown timeout)\n# [ ] Health check endpoint (/health cho K8s probe)\n# [ ] Dockerfile multi-stage (build → runtime minimal, như bài Docker)",
+          "calloutType": "tip",
+          "calloutTitle": "cargo build --release tối ưu binary size",
+          "calloutTitleVi": "cargo build --release tối ưu binary size",
+          "calloutText": "Trong `Cargo.toml` profile.release: `opt-level = \"z\"` (tối ưu size), `lto = true` (link-time optimization), `codegen-units = 1` (single unit, tốt hơn nhưng chậm build), `strip = true` (xóa debug symbol). Binary Rust mặc định 5-20MB, tối ưu có thể giảm xuống 1-3MB. Dùng `cargo bloat` phân tích size từng function.",
+          "calloutTextVi": "Trong `Cargo.toml` profile.release: `opt-level = \"z\"` (tối ưu size), `lto = true` (link-time optimization), `codegen-units = 1` (single unit, tốt hơn nhưng chậm build), `strip = true` (xóa debug symbol). Binary Rust mặc định 5-20MB, tối ưu có thể giảm xuống 1-3MB. Dùng `cargo bloat` phân tích size từng function."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}

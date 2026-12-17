@@ -1,0 +1,737 @@
+{
+  "id": "docker-series",
+  "category": "devops",
+  "title": "Docker from Zero to Hero on VPS",
+  "titleVi": "Chuyên Đề Docker: Từ Cơ Bản Đến Thực Chiến Trên VPS",
+  "icon": "bi-box-seam-fill",
+  "color": "#0284c7",
+  "badge": "9 Bài Viết",
+  "description": "Lộ trình bài viết toàn diện từ làm quen container, các lệnh CLI, Dockerfile tối ưu, Docker Compose, Reverse Proxy SSL đến tổng hợp project mẫu thực tế.",
+  "descriptionVi": "Lộ trình bài viết toàn diện từ làm quen container, các lệnh CLI, Dockerfile tối ưu, Docker Compose, Reverse Proxy SSL đến tổng hợp project mẫu thực tế.",
+  "articles": [
+    {
+      "id": "docker-bai-1-tong-quan",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "Docker là gì? Container vs Virtual Machine và Cài đặt trên VPS",
+      "titleVi": "Docker là gì? Container vs Virtual Machine và Cài đặt trên VPS",
+      "readingTime": "10 phút đọc",
+      "publishedDate": "10/10/2026",
+      "summary": "Nắm vững bản chất của Docker, so sánh chi tiết giữa ảo hóa cấp hệ điều hành (Container) và ảo hóa phần cứng (VM), kiến trúc Linux Kernel Namespaces/cgroups và cài đặt chuẩn trên VPS Ubuntu 24.04.",
+      "summaryVi": "Nắm vững bản chất của Docker, so sánh chi tiết giữa ảo hóa cấp hệ điều hành (Container) và ảo hóa phần cứng (VM), kiến trúc Linux Kernel Namespaces/cgroups và cài đặt chuẩn trên VPS Ubuntu 24.04.",
+      "tags": [
+        "docker",
+        "vps",
+        "linux",
+        "beginner",
+        "devops"
+      ],
+      "sections": [
+        {
+          "heading": "1. Khái niệm Container và Sự khác biệt Bản chất với Virtual Machine",
+          "headingVi": "1. Khái niệm Container và Sự khác biệt Bản chất với Virtual Machine",
+          "paragraphs": [
+            "Trong mô hình ảo hóa truyền thống (Virtual Machine như VMware, KVM, VirtualBox), bộ máy Hypervisor (Type 1 hoặc Type 2) phải giả lập toàn bộ phần cứng (CPU, RAM, card mạng, đĩa cứng ảo). Mỗi máy ảo bắt buộc phải cài đặt một hệ điều hành khách (Guest OS) riêng biệt, tiêu tốn từ vài GB đến hàng chục GB dung lượng đĩa và chiếm dụng tài nguyên RAM cố định chỉ để nuôi hệ điều hành đó.",
+            "Docker Container hoạt động theo cơ chế **ảo hóa cấp hệ điều hành (OS-Level Virtualization)**. Container không cần Guest OS mà chia sẻ trực tiếp nhân **Linux Kernel** của Host OS. Điều này đạt được nhờ 2 cơ chế cốt lõi của Linux Kernel:",
+            "- **Namespaces (Cô lập không gian làm việc)**: `PID` (cô lập tiến trình), `NET` (giao diện mạng, port riêng), `MNT` (cây thư mục file system riêng), `IPC`, `UTS`.",
+            "- **Control Groups (cgroups - Giới hạn tài nguyên)**: Đo lường và khống chế dung lượng RAM tối đa, tỉ lệ % CPU và I/O băng thông mà container được phép sử dụng, ngăn chặn một tiến trình nuốt cạn tài nguyên máy chủ.",
+            "Nhờ đó, một container khởi động chỉ trong vòng vài trăm mili-giây và chỉ tiêu thụ vài chục MB RAM đúng bằng dung lượng tiến trình ứng dụng cần."
+          ],
+          "paragraphsVi": [
+            "Trong mô hình ảo hóa truyền thống (Virtual Machine như VMware, KVM, VirtualBox), bộ máy Hypervisor (Type 1 hoặc Type 2) phải giả lập toàn bộ phần cứng (CPU, RAM, card mạng, đĩa cứng ảo). Mỗi máy ảo bắt buộc phải cài đặt một hệ điều hành khách (Guest OS) riêng biệt, tiêu tốn từ vài GB đến hàng chục GB dung lượng đĩa và chiếm dụng tài nguyên RAM cố định chỉ để nuôi hệ điều hành đó.",
+            "Docker Container hoạt động theo cơ chế **ảo hóa cấp hệ điều hành (OS-Level Virtualization)**. Container không cần Guest OS mà chia sẻ trực tiếp nhân **Linux Kernel** của Host OS. Điều này đạt được nhờ 2 cơ chế cốt lõi của Linux Kernel:",
+            "- **Namespaces (Cô lập không gian làm việc)**: `PID` (cô lập tiến trình), `NET` (giao diện mạng, port riêng), `MNT` (cây thư mục file system riêng), `IPC`, `UTS`.",
+            "- **Control Groups (cgroups - Giới hạn tài nguyên)**: Đo lường và khống chế dung lượng RAM tối đa, tỉ lệ % CPU và I/O băng thông mà container được phép sử dụng, ngăn chặn một tiến trình nuốt cạn tài nguyên máy chủ.",
+            "Nhờ đó, một container khởi động chỉ trong vòng vài trăm mili-giây và chỉ tiêu thụ vài chục MB RAM đúng bằng dung lượng tiến trình ứng dụng cần."
+          ],
+          "codeTitle": "Bảng so sánh kiến trúc Container vs Virtual Machine",
+          "codeLanguage": "text",
+          "codeContent": "┌───────────────────────┬──────────────────────────────┬──────────────────────────────┐\n│ Tiêu Chí              │ Virtual Machine (VM)         │ Docker Container             │\n├───────────────────────┼──────────────────────────────┼──────────────────────────────┤\n│ Tầng ảo hóa           │ Ảo hóa phần cứng (Hypervisor)│ Ảo hóa OS (Namespaces/cgroups)│\n│ Hệ điều hành          │ Mỗi VM có 1 Guest OS riêng   │ Dùng chung Linux Host Kernel │\n│ Tốc độ khởi động      │ Từ 30 giây đến vài phút      │ Vài mili-giây đến vài giây   │\n│ Kích thước lưu trữ    │ Hàng chục GB (ISO Guest OS)  │ Hàng MB đến vài trăm MB      │\n│ Mức độ ngốn RAM idle  │ Rất cao (1 - 2 GB cho OS)    │ Thấp (tùy app: 30MB→200MB+)  │\n│ Hiệu năng xử lý CPU   │ ~95-99% native (VT-x/AMD-V)  │ Native (100% native kernel)  │\n└───────────────────────┴──────────────────────────────┴──────────────────────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "Quy tắc tâm niệm cốt lõi",
+          "calloutTitleVi": "Quy tắc tâm niệm cốt lõi",
+          "calloutText": "**Docker Image** là bản thiết kế đóng gói tĩnh bất biến (tương tự như Class trong OOP), còn **Docker Container** là một thực thể đang chạy (Object instance). Từ 1 Image ta có thể dựng hàng chục Container chạy độc lập.",
+          "calloutTextVi": "**Docker Image** là bản thiết kế đóng gói tĩnh bất biến (tương tự như Class trong OOP), còn **Docker Container** là một thực thể đang chạy (Object instance). Từ 1 Image ta có thể dựng hàng chục Container chạy độc lập."
+        },
+        {
+          "heading": "2. Cài Đặt Docker Engine Chuẩn Production trên VPS Ubuntu 24.04 LTS",
+          "headingVi": "2. Cài Đặt Docker Engine Chuẩn Production trên VPS Ubuntu 24.04 LTS",
+          "paragraphs": [
+            "Tuyệt đối không nên dùng `apt install docker.io` mặc định của Ubuntu vì gói repo này thường đã rất cũ và thiếu các plugin quan trọng như Docker Compose V2. Để môi trường ổn định, hãy cài đặt trực tiếp từ kho chính thức của Docker Official Repo.",
+            "Sau khi cài đặt, ta cần thêm user hiện tại vào group `docker` để có thể thực thi các lệnh mà không cần gõ `sudo` liên tục, đồng thời cấu hình Docker Daemon tự động khởi động cùng hệ điều hành."
+          ],
+          "paragraphsVi": [
+            "Tuyệt đối không nên dùng `apt install docker.io` mặc định của Ubuntu vì gói repo này thường đã rất cũ và thiếu các plugin quan trọng như Docker Compose V2. Để môi trường ổn định, hãy cài đặt trực tiếp từ kho chính thức của Docker Official Repo.",
+            "Sau khi cài đặt, ta cần thêm user hiện tại vào group `docker` để có thể thực thi các lệnh mà không cần gõ `sudo` liên tục, đồng thời cấu hình Docker Daemon tự động khởi động cùng hệ điều hành."
+          ],
+          "codeTitle": "Bash script cài đặt Docker CE và Compose V2 trên Ubuntu",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. Cập nhật apt và cài đặt các chứng chỉ bảo mật\nsudo apt-get update\nsudo apt-get install -y ca-certificates curl gnupg lsb-release\n\n# 2. Thêm GPG key chính thức của Docker\nsudo install -m 0755 -d /etc/apt/keyrings\ncurl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg\nsudo chmod a+r /etc/apt/keyrings/docker.gpg\n\n# 3. Thêm Docker Repository vào nguồn Apt\necho \\\n  \"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \\\n  $(lsb_release -cs) stable\" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null\n\n# 4. Cài đặt Docker Engine, CLI, Containerd và Docker Compose Plugin\nsudo apt-get update\nsudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin\n\n# 5. Phân quyền chạy không cần sudo và kích hoạt service\nsudo usermod -aG docker $USER\nsudo systemctl enable docker\nsudo systemctl start docker",
+          "calloutType": "tip",
+          "calloutTitle": "Lưu ý sau khi thêm group",
+          "calloutTitleVi": "Lưu ý sau khi thêm group",
+          "calloutText": "Sau khi chạy lệnh `usermod -aG docker $USER`, bạn cần đăng xuất SSH (`exit`) và kết nối lại, hoặc gõ `newgrp docker` để phiên terminal nhận diện nhóm quyền mới.",
+          "calloutTextVi": "Sau khi chạy lệnh `usermod -aG docker $USER`, bạn cần đăng xuất SSH (`exit`) và kết nối lại, hoặc gõ `newgrp docker` để phiên terminal nhận diện nhóm quyền mới."
+        },
+        {
+          "heading": "3. Cấu hình Daemon Cốt Lõi: Log Rotation & DNS",
+          "headingVi": "3. Cấu hình Daemon Cốt Lõi: Log Rotation & DNS",
+          "paragraphs": [
+            "Một lỗi chí mạng mà các kỹ sư DevOps thường gặp khi chạy Docker trên VPS lâu ngày là **đĩa cứng bị đầy 100% (No space left on device)** do Docker mặc định lưu trữ file log container ở định dạng JSON không giới hạn dung lượng.",
+            "Để khắc phục, hãy cấu hình `/etc/docker/daemon.json` với cơ chế xoay vòng log (log-rotation) tự động: giới hạn mỗi file tối đa 20MB và chỉ lưu tối đa 3 file backup."
+          ],
+          "paragraphsVi": [
+            "Một lỗi chí mạng mà các kỹ sư DevOps thường gặp khi chạy Docker trên VPS lâu ngày là **đĩa cứng bị đầy 100% (No space left on device)** do Docker mặc định lưu trữ file log container ở định dạng JSON không giới hạn dung lượng.",
+            "Để khắc phục, hãy cấu hình `/etc/docker/daemon.json` với cơ chế xoay vòng log (log-rotation) tự động: giới hạn mỗi file tối đa 20MB và chỉ lưu tối đa 3 file backup."
+          ],
+          "codeTitle": "Cấu hình /etc/docker/daemon.json chuẩn production",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"log-driver\": \"json-file\",\n  \"log-opts\": {\n    \"max-size\": \"20m\",\n    \"max-file\": \"3\"\n  },\n  \"live-restore\": true,\n  \"dns\": [\"1.1.1.1\", \"8.8.8.8\"]\n}",
+          "calloutType": "warning",
+          "calloutTitle": "Tác dụng của live-restore",
+          "calloutTitleVi": "Tác dụng của live-restore",
+          "calloutText": "Option `\"live-restore\": true` cho phép các container của bạn vẫn tiếp tục chạy bình thường ngay cả khi Docker Daemon bị restart hoặc nâng cấp phiên bản!",
+          "calloutTextVi": "Option `\"live-restore\": true` cho phép các container của bạn vẫn tiếp tục chạy bình thường ngay cả khi Docker Daemon bị restart hoặc nâng cấp phiên bản!"
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "docker-bai-2-cli-commands",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 2",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 2,
+      "title": "Các câu lệnh Docker CLI thiết yếu hàng ngày cho Developer",
+      "titleVi": "Các câu lệnh Docker CLI thiết yếu hàng ngày cho Developer",
+      "readingTime": "12 phút đọc",
+      "publishedDate": "10/10/2026",
+      "summary": "Nắm vững trọn bộ câu lệnh Docker CLI thực chiến: quản lý vòng đời container, xem logs streaming, truy cập terminal nội bộ và giám sát chỉ số tài nguyên theo thời gian thực.",
+      "summaryVi": "Nắm vững trọn bộ câu lệnh Docker CLI thực chiến: quản lý vòng đời container, xem logs streaming, truy cập terminal nội bộ và giám sát chỉ số tài nguyên theo thời gian thực.",
+      "tags": [
+        "docker",
+        "cli",
+        "devops",
+        "terminal",
+        "troubleshooting"
+      ],
+      "sections": [
+        {
+          "heading": "1. Quản lý Vòng Đời Container: Run, Stop, Exec & Inspect",
+          "headingVi": "1. Quản lý Vòng Đời Container: Run, Stop, Exec & Inspect",
+          "paragraphs": [
+            "Một container trải qua các trạng thái: `Created` -> `Running` -> `Paused` -> `Stopped` -> `Dead`. Khi khởi chạy container, bạn cần làm quen với các tham số quan trọng như `-d` (chạy ngầm background), `-p` (ánh xạ cổng host:container), `--name` (đặt tên gợi nhớ), và `--restart unless-stopped`.",
+            "Để debug bên trong container, lệnh `docker exec -it` mở phiên làm việc interactive bash/sh, cho phép kiểm tra file cấu hình, biến môi trường và kết nối mạng nội bộ."
+          ],
+          "paragraphsVi": [
+            "Một container trải qua các trạng thái: `Created` -> `Running` -> `Paused` -> `Stopped` -> `Dead`. Khi khởi chạy container, bạn cần làm quen với các tham số quan trọng như `-d` (chạy ngầm background), `-p` (ánh xạ cổng host:container), `--name` (đặt tên gợi nhớ), và `--restart unless-stopped`.",
+            "Để debug bên trong container, lệnh `docker exec -it` mở phiên làm việc interactive bash/sh, cho phép kiểm tra file cấu hình, biến môi trường và kết nối mạng nội bộ."
+          ],
+          "codeTitle": "Các lệnh CLI vòng đời container cơ bản & nâng cao",
+          "codeLanguage": "bash",
+          "codeContent": "# Khởi chạy một container Redis với mật khẩu và port ánh xạ\ndocker run -d \\\n  --name my-redis \\\n  -p 6379:6379 \\\n  --restart unless-stopped \\\n  redis:7.4-alpine redis-server --requirepass \"MySecurePass123\"\n\n# Kiểm tra container đang chạy kèm kích thước sử dụng\ndocker ps -s\n\n# Truy cập bash shell bên trong container\ndocker exec -it my-redis sh\n\n# Đọc IP nội bộ và cấu hình chi tiết ở định dạng JSON\ndocker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' my-redis",
+          "calloutType": "tip",
+          "calloutTitle": "Phân biệt Alpine và Debian base",
+          "calloutTitleVi": "Phân biệt Alpine và Debian base",
+          "calloutText": "Trong các image nhẹ như `alpine`, shell mặc định là `sh` chứ không có `bash`. Nếu bạn chạy `docker exec -it <name> bash` báo lỗi 'executable file not found', hãy đổi thành `sh`.",
+          "calloutTextVi": "Trong các image nhẹ như `alpine`, shell mặc định là `sh` chứ không có `bash`. Nếu bạn chạy `docker exec -it <name> bash` báo lỗi 'executable file not found', hãy đổi thành `sh`."
+        },
+        {
+          "heading": "2. Xem Log Streaming & Giám Sát Tài Nguyên Real-time",
+          "headingVi": "2. Xem Log Streaming & Giám Sát Tài Nguyên Real-time",
+          "paragraphs": [
+            "Khi một ứng dụng gặp sự cố hoặc trả về HTTP 500, kỹ năng đọc log tức thời là yếu tố quyết định tốc độ xử lý sự cố. Docker hỗ trợ xem log liên tục với cờ `-f` (`--follow`) và `--tail` để tránh đọc tràn màn hình.",
+            "Đồng thời, lệnh `docker stats` cung cấp một dashboard động ngay trên terminal hiển thị CPU %, RAM sử dụng / giới hạn, băng thông mạng Net I/O và Block I/O của toàn bộ các container đang chạy."
+          ],
+          "paragraphsVi": [
+            "Khi một ứng dụng gặp sự cố hoặc trả về HTTP 500, kỹ năng đọc log tức thời là yếu tố quyết định tốc độ xử lý sự cố. Docker hỗ trợ xem log liên tục với cờ `-f` (`--follow`) và `--tail` để tránh đọc tràn màn hình.",
+            "Đồng thời, lệnh `docker stats` cung cấp một dashboard động ngay trên terminal hiển thị CPU %, RAM sử dụng / giới hạn, băng thông mạng Net I/O và Block I/O của toàn bộ các container đang chạy."
+          ],
+          "codeTitle": "Lệnh đọc log và dashboard tài nguyên terminal",
+          "codeLanguage": "bash",
+          "codeContent": "# Xem 100 dòng log gần nhất và theo dõi trực tiếp theo thời gian thực (Live stream)\ndocker logs -f --tail 100 --timestamps my-redis\n\n# Xem dashboard CPU, RAM, Network I/O thời gian thực\ndocker stats --no-stream\n\n# Xem danh sách top process đang chạy bên trong container\ndocker top my-redis aux",
+          "calloutType": "info",
+          "calloutTitle": "Giám sát hiệu quả",
+          "calloutTitleVi": "Giám sát hiệu quả",
+          "calloutText": "Cờ `--timestamps` (viết tắt `-t`) sẽ chèn thêm mốc thời gian UTC chính xác đến từng nano giây vào đầu mỗi dòng log, cực kỳ giá trị khi cần đối chiếu log ứng dụng với thời điểm xảy ra sự cố trên hệ thống.",
+          "calloutTextVi": "Cờ `--timestamps` (viết tắt `-t`) sẽ chèn thêm mốc thời gian UTC chính xác đến từng nano giây vào đầu mỗi dòng log, cực kỳ giá trị khi cần đối chiếu log ứng dụng với thời điểm xảy ra sự cố trên hệ thống."
+        },
+        {
+          "heading": "3. Dọn Dẹp Rác Hệ Thống An Toàn với Prune",
+          "headingVi": "3. Dọn Dẹp Rác Hệ Thống An Toàn với Prune",
+          "paragraphs": [
+            "Sau nhiều lần `docker build` và cập nhật phiên bản mới, ổ cứng máy chủ VPS sẽ tích tụ rất nhiều dangling images (`<none>:<none>`), stopped containers, và build cache.",
+            "Lệnh `docker system df` cho bạn biết bức tranh phân bổ ổ cứng, và `docker system prune` giúp thu hồi hàng chục GB dung lượng đĩa chỉ trong vài giây."
+          ],
+          "paragraphsVi": [
+            "Sau nhiều lần `docker build` và cập nhật phiên bản mới, ổ cứng máy chủ VPS sẽ tích tụ rất nhiều dangling images (`<none>:<none>`), stopped containers, và build cache.",
+            "Lệnh `docker system df` cho bạn biết bức tranh phân bổ ổ cứng, và `docker system prune` giúp thu hồi hàng chục GB dung lượng đĩa chỉ trong vài giây."
+          ],
+          "codeTitle": "Kiểm tra và dọn dẹp dung lượng đĩa Docker",
+          "codeLanguage": "bash",
+          "codeContent": "# Xem tổng quan dung lượng Docker đang chiếm dụng\ndocker system df\n\n# Xóa toàn bộ container đã tắt, mạng không dùng và dangling images\ndocker system prune -f\n\n# Dọn dẹp triệt để (bao gồm cả image cũ không được gán container nào và build cache)\ndocker system prune -a --volumes -f",
+          "calloutType": "warning",
+          "calloutTitle": "Cẩn trọng với flag --volumes",
+          "calloutTitleVi": "Cẩn trọng với flag --volumes",
+          "calloutText": "Nếu thêm cờ `--volumes`, Docker sẽ xóa tất cả các Volume không còn gắn với container đang chạy. Nếu bạn có volume chứa database Postgres/MySQL mà container đang tạm stop thì dữ liệu sẽ bị xóa vĩnh viễn! Hãy kiểm tra kỹ trước khi dùng.",
+          "calloutTextVi": "Nếu thêm cờ `--volumes`, Docker sẽ xóa tất cả các Volume không còn gắn với container đang chạy. Nếu bạn có volume chứa database Postgres/MySQL mà container đang tạm stop thì dữ liệu sẽ bị xóa vĩnh viễn! Hãy kiểm tra kỹ trước khi dùng."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "docker-bai-3-volumes-network",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 3",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 3,
+      "title": "Quản lý Dữ liệu & Mạng trong Docker: Volumes, Bind Mounts và Bridge",
+      "titleVi": "Quản lý Dữ liệu & Mạng trong Docker: Volumes, Bind Mounts và Bridge",
+      "readingTime": "12 phút đọc",
+      "publishedDate": "10/10/2026",
+      "summary": "Phân biệt rành mạch Docker Named Volumes vs Bind Mounts, cơ chế mạng Custom User-Defined Bridge với tính năng phân giải DNS nội bộ tự động cho các container giao tiếp an toàn.",
+      "summaryVi": "Phân biệt rành mạch Docker Named Volumes vs Bind Mounts, cơ chế mạng Custom User-Defined Bridge với tính năng phân giải DNS nội bộ tự động cho các container giao tiếp an toàn.",
+      "tags": [
+        "docker",
+        "volumes",
+        "networking",
+        "storage",
+        "devops"
+      ],
+      "sections": [
+        {
+          "heading": "1. Cơ Chế Lưu Trữ: Named Volumes vs Bind Mounts vs tmpfs",
+          "headingVi": "1. Cơ Chế Lưu Trữ: Named Volumes vs Bind Mounts vs tmpfs",
+          "paragraphs": [
+            "Mặc định, mọi file được tạo ra bên trong container đều ghi vào một tầng ghi tạm thời (**Writable Container Layer**). Khi container bị xóa (`docker rm`), toàn bộ dữ liệu này biến mất không dấu vết (Stateless).",
+            "Để dữ liệu sống sót (Persistent Storage), Docker cung cấp 3 cơ chế chính:",
+            "- **Named Volume**: Do Docker quản lý hoàn toàn tại `/var/lib/docker/volumes/`. An toàn, hiệu năng cao, cách ly tốt, là lựa chọn số 1 cho Database (PostgreSQL, MySQL, MongoDB).",
+            "- **Bind Mount**: Gắn trực tiếp một thư mục cụ thể trên Host VPS (ví dụ `/app/configs`) vào container. Phù hợp khi chia sẻ file cấu hình nginx hoặc mount mã nguồn lúc local development để hot-reload.",
+            "- **tmpfs mount**: Lưu trữ tạm thời trực tiếp trên RAM máy chủ, không ghi xuống đĩa, cực kỳ lý tưởng cho việc lưu trữ session nhạy cảm hoặc token tạm thời cần tốc độ cao và bảo mật."
+          ],
+          "paragraphsVi": [
+            "Mặc định, mọi file được tạo ra bên trong container đều ghi vào một tầng ghi tạm thời (**Writable Container Layer**). Khi container bị xóa (`docker rm`), toàn bộ dữ liệu này biến mất không dấu vết (Stateless).",
+            "Để dữ liệu sống sót (Persistent Storage), Docker cung cấp 3 cơ chế chính:",
+            "- **Named Volume**: Do Docker quản lý hoàn toàn tại `/var/lib/docker/volumes/`. An toàn, hiệu năng cao, cách ly tốt, là lựa chọn số 1 cho Database (PostgreSQL, MySQL, MongoDB).",
+            "- **Bind Mount**: Gắn trực tiếp một thư mục cụ thể trên Host VPS (ví dụ `/app/configs`) vào container. Phù hợp khi chia sẻ file cấu hình nginx hoặc mount mã nguồn lúc local development để hot-reload.",
+            "- **tmpfs mount**: Lưu trữ tạm thời trực tiếp trên RAM máy chủ, không ghi xuống đĩa, cực kỳ lý tưởng cho việc lưu trữ session nhạy cảm hoặc token tạm thời cần tốc độ cao và bảo mật."
+          ],
+          "codeTitle": "Ví dụ mount Named Volume và Bind Mount an toàn",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. Tạo Named Volume riêng cho PostgreSQL\ndocker volume create pgdata_prod\n\n# 2. Chạy Postgres sử dụng Named Volume\ndocker run -d \\\n  --name postgres-db \\\n  -v pgdata_prod:/var/lib/postgresql/data \\\n  -e POSTGRES_PASSWORD=SuperSecretPass \\\n  postgres:16-alpine\n\n# 3. Chạy Nginx với Bind Mount chỉ đọc (read-only flag :ro) file cấu hình\ndocker run -d \\\n  --name web-proxy \\\n  -p 80:80 \\\n  -v /opt/nginx/conf.d:/etc/nginx/conf.d:ro \\\n  nginx:alpine",
+          "calloutType": "tip",
+          "calloutTitle": "Thực hành tốt với cờ :ro",
+          "calloutTitleVi": "Thực hành tốt với cờ :ro",
+          "calloutText": "Khi mount các file cấu hình từ máy chủ vào container, luôn gắn kèm cờ `:ro` (Read-Only) để ngăn chặn container vô tình hoặc bị hacker chiếm quyền ghi đè làm biến đổi file cấu hình gốc trên máy chủ.",
+          "calloutTextVi": "Khi mount các file cấu hình từ máy chủ vào container, luôn gắn kèm cờ `:ro` (Read-Only) để ngăn chặn container vô tình hoặc bị hacker chiếm quyền ghi đè làm biến đổi file cấu hình gốc trên máy chủ."
+        },
+        {
+          "heading": "2. Mạng Docker: Tại Sao Nên Tránh Default Bridge và Dùng Custom Bridge Network?",
+          "headingVi": "2. Mạng Docker: Tại Sao Nên Tránh Default Bridge và Dùng Custom Bridge Network?",
+          "paragraphs": [
+            "Khi bạn chạy `docker run` mà không chỉ định mạng, container tự động rơi vào mạng mặc định `bridge`. Mạng mặc định này có 2 nhược điểm rất lớn:",
+            "1. **Không hỗ trợ Automatic DNS Resolution**: Các container không thể gọi nhau bằng tên `--name backend` mà buộc phải dùng địa chỉ IP tĩnh nội bộ (vốn sẽ thay đổi mỗi khi restart container).",
+            "2. **Kém an toàn**: Mọi container không chỉ định mạng đều chung sống trong một dải IP, không có phân vùng cách ly (Security Isolation).",
+            "Khi tạo một **User-Defined Bridge Network**, Docker kích hoạt một máy chủ DNS nội bộ nhúng sẵn (Embedded DNS Server tại IP `127.0.0.11`), cho phép container gọi nhau bằng chính tên của chúng (`http://backend:8080`, `postgres-db:5432`)."
+          ],
+          "paragraphsVi": [
+            "Khi bạn chạy `docker run` mà không chỉ định mạng, container tự động rơi vào mạng mặc định `bridge`. Mạng mặc định này có 2 nhược điểm rất lớn:",
+            "1. **Không hỗ trợ Automatic DNS Resolution**: Các container không thể gọi nhau bằng tên `--name backend` mà buộc phải dùng địa chỉ IP tĩnh nội bộ (vốn sẽ thay đổi mỗi khi restart container).",
+            "2. **Kém an toàn**: Mọi container không chỉ định mạng đều chung sống trong một dải IP, không có phân vùng cách ly (Security Isolation).",
+            "Khi tạo một **User-Defined Bridge Network**, Docker kích hoạt một máy chủ DNS nội bộ nhúng sẵn (Embedded DNS Server tại IP `127.0.0.11`), cho phép container gọi nhau bằng chính tên của chúng (`http://backend:8080`, `postgres-db:5432`)."
+          ],
+          "codeTitle": "Tạo mạng Custom Bridge và kiểm chứng DNS nội bộ",
+          "codeLanguage": "bash",
+          "codeContent": "# Tạo mạng isolated custom bridge\ndocker network create app-network\n\n# Khởi chạy database tham gia vào mạng app-network\ndocker run -d --name db-service --network app-network -e POSTGRES_PASSWORD=pass postgres:16-alpine\n\n# Khởi chạy backend container gọi đến db-service thông qua domain 'db-service'\ndocker run -d --name backend-api --network app-network my-dotnet-api:latest\n\n# Kiểm chứng DNS nội bộ từ bên trong backend-api\ndocker exec backend-api ping -c 2 db-service",
+          "calloutType": "info",
+          "calloutTitle": "Lợi ích kiến trúc mạng",
+          "calloutTitleVi": "Lợi ích kiến trúc mạng",
+          "calloutText": "Trong Custom Bridge Network, database container của bạn không cần mở port ra ngoài internet (không cần `-p 5432:5432`). Backend API và Database giao tiếp hoàn toàn qua mạng private nội bộ, triệt tiêu nguy cơ bị dò quét mật khẩu từ internet.",
+          "calloutTextVi": "Trong Custom Bridge Network, database container của bạn không cần mở port ra ngoài internet (không cần `-p 5432:5432`). Backend API và Database giao tiếp hoàn toàn qua mạng private nội bộ, triệt tiêu nguy cơ bị dò quét mật khẩu từ internet."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "docker-bai-4-dockerfile",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 4",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 4,
+      "title": "Viết Dockerfile chuẩn: Tối ưu Layer Cache và Multi-Stage Build",
+      "titleVi": "Viết Dockerfile chuẩn: Tối ưu Layer Cache và Multi-Stage Build",
+      "readingTime": "14 phút đọc",
+      "publishedDate": "10/10/2026",
+      "summary": "Nắm vững nguyên lý Layer Caching, kỹ thuật Multi-Stage Build để thu nhỏ dung lượng Image từ 1.2GB xuống dưới 100MB cho ứng dụng .NET 10 / Node.js, loại bỏ SDK thừa trên Production.",
+      "summaryVi": "Nắm vững nguyên lý Layer Caching, kỹ thuật Multi-Stage Build để thu nhỏ dung lượng Image từ 1.2GB xuống dưới 100MB cho ứng dụng .NET 10 / Node.js, loại bỏ SDK thừa trên Production.",
+      "tags": [
+        "docker",
+        "dockerfile",
+        "optimization",
+        "dotnet",
+        "best-practices"
+      ],
+      "sections": [
+        {
+          "heading": "1. Nguyên Lý Hoạt Động của Docker Layer Caching",
+          "headingVi": "1. Nguyên Lý Hoạt Động của Docker Layer Caching",
+          "paragraphs": [
+            "Mỗi câu lệnh trong Dockerfile (`RUN`, `COPY`, `ADD`) tạo ra một **Layer chỉ đọc (Read-only Layer)** mới. Docker tính toán mã băm SHA256 dựa trên nội dung câu lệnh và các file liên quan để quyết định xem có thể tái sử dụng (Cache Hit) hay phải chạy lại từ đầu (Cache Miss).",
+            "Nguyên tắc vàng: **Đặt những câu lệnh ít thay đổi ở trên cùng và câu lệnh thường xuyên thay đổi ở dưới cùng**.",
+            "Ví dụ trong ứng dụng .NET hoặc Node.js: File định nghĩa thư viện (`*.csproj` hoặc `package.json`) rất hiếm khi thay đổi, trong khi mã nguồn `.cs` hoặc `.ts` thay đổi liên tục từng phút. Nếu ta `COPY . .` trước khi `restore/install`, toàn bộ cache thư viện sẽ bị vỡ vụn mỗi lần sửa 1 dòng code, khiến thời gian build tăng gấp 10 lần!"
+          ],
+          "paragraphsVi": [
+            "Mỗi câu lệnh trong Dockerfile (`RUN`, `COPY`, `ADD`) tạo ra một **Layer chỉ đọc (Read-only Layer)** mới. Docker tính toán mã băm SHA256 dựa trên nội dung câu lệnh và các file liên quan để quyết định xem có thể tái sử dụng (Cache Hit) hay phải chạy lại từ đầu (Cache Miss).",
+            "Nguyên tắc vàng: **Đặt những câu lệnh ít thay đổi ở trên cùng và câu lệnh thường xuyên thay đổi ở dưới cùng**.",
+            "Ví dụ trong ứng dụng .NET hoặc Node.js: File định nghĩa thư viện (`*.csproj` hoặc `package.json`) rất hiếm khi thay đổi, trong khi mã nguồn `.cs` hoặc `.ts` thay đổi liên tục từng phút. Nếu ta `COPY . .` trước khi `restore/install`, toàn bộ cache thư viện sẽ bị vỡ vụn mỗi lần sửa 1 dòng code, khiến thời gian build tăng gấp 10 lần!"
+          ],
+          "codeTitle": "So sánh thứ tự COPY tối ưu Cache",
+          "codeLanguage": "dockerfile",
+          "codeContent": "# ❌ SAI LẦM: COPY toàn bộ code trước khi restore -> Mất cache mỗi lần sửa code\nCOPY . .\nRUN dotnet restore\nRUN dotnet publish -c Release -o /app/out\n\n# ✅ CHUẨN XÁC: Tách biệt khâu restore thư viện để tận dụng Cache Layer\nCOPY *.csproj ./\nRUN dotnet restore\n\n# Chỉ khi mã nguồn thực tế thay đổi thì layer bên dưới mới phải re-build\nCOPY . ./\nRUN dotnet publish -c Release -o /app/out --no-restore",
+          "calloutType": "tip",
+          "calloutTitle": "Đừng quên file .dockerignore",
+          "calloutTitleVi": "Đừng quên file .dockerignore",
+          "calloutText": "Luôn tạo file `.dockerignore` tại thư mục gốc để loại trừ `bin/`, `obj/`, `node_modules/`, `.git/`. Nếu không, Docker CLI sẽ copy hàng trăm MB rác vào Build Context, làm chậm quá trình truyền dữ liệu sang Docker Daemon.",
+          "calloutTextVi": "Luôn tạo file `.dockerignore` tại thư mục gốc để loại trừ `bin/`, `obj/`, `node_modules/`, `.git/`. Nếu không, Docker CLI sẽ copy hàng trăm MB rác vào Build Context, làm chậm quá trình truyền dữ liệu sang Docker Daemon."
+        },
+        {
+          "heading": "2. Kỹ Thuật Multi-Stage Build Chuẩn Doanh Nghiệp cho .NET 10",
+          "headingVi": "2. Kỹ Thuật Multi-Stage Build Chuẩn Doanh Nghiệp cho .NET 10",
+          "paragraphs": [
+            "Một lỗi phổ biến là đóng gói luôn cả bộ .NET SDK nặng 800MB vào Image production. SDK chỉ cần thiết trong giai đoạn biên dịch mã nguồn; khi chạy trên production, ta chỉ cần duy nhất ASP.NET Core Runtime (chỉ nặng khoảng 80-100MB) và các file DLL đã publish.",
+            "**Multi-Stage Build** cho phép bạn định nghĩa nhiều stage `FROM ... AS ...`. Giai đoạn build sử dụng image SDK đầy đủ công cụ, sau đó chỉ sao chép kết quả output sang một image runtime tối giản, triệt tiêu mọi rủi ro bảo mật từ các compiler tool không cần thiết."
+          ],
+          "paragraphsVi": [
+            "Một lỗi phổ biến là đóng gói luôn cả bộ .NET SDK nặng 800MB vào Image production. SDK chỉ cần thiết trong giai đoạn biên dịch mã nguồn; khi chạy trên production, ta chỉ cần duy nhất ASP.NET Core Runtime (chỉ nặng khoảng 80-100MB) và các file DLL đã publish.",
+            "**Multi-Stage Build** cho phép bạn định nghĩa nhiều stage `FROM ... AS ...`. Giai đoạn build sử dụng image SDK đầy đủ công cụ, sau đó chỉ sao chép kết quả output sang một image runtime tối giản, triệt tiêu mọi rủi ro bảo mật từ các compiler tool không cần thiết."
+          ],
+          "codeTitle": "Dockerfile Multi-Stage hoàn chỉnh chuẩn production cho .NET 10",
+          "codeLanguage": "dockerfile",
+          "codeContent": "# STAGE 1: Build stage với đầy đủ .NET SDK\nFROM mcr.microsoft.com/dotnet/sdk:10.0-preview AS build-env\nWORKDIR /src\n\n# Cache tầng NuGet packages\nCOPY *.csproj ./\nRUN dotnet restore\n\n# Copy toàn bộ code và publish dạng Release tối ưu\nCOPY . ./\nRUN dotnet publish -c Release -o /app/publish --no-restore\n\n# STAGE 2: Runtime stage siêu nhẹ với Chiseled Ubuntu / Alpine\nFROM mcr.microsoft.com/dotnet/aspnet:10.0-preview-noble-chiseled AS final\nWORKDIR /app\n\n# Copy artifact từ STAGE 1 sang STAGE 2\nCOPY --from=build-env /app/publish .\n\n# Cấu hình cổng lắng nghe HTTP và điểm chạy ứng dụng\nEXPOSE 8080\nENV ASPNETCORE_HTTP_PORTS=8080\nENTRYPOINT [\"dotnet\", \"MyCleanWebApi.dll\"]",
+          "calloutType": "info",
+          "calloutTitle": "Điểm ưu việt của Chiseled Image",
+          "calloutTitleVi": "Điểm ưu việt của Chiseled Image",
+          "calloutText": "Base image `noble-chiseled` của Microsoft loại bỏ hoàn toàn package manager, shell (`/bin/sh`, `/bin/bash`), và các tiện ích dòng lệnh, giúp loại bỏ 99% các lỗ hổng bảo mật CVE thông thường và giảm dung lượng image xuống mức kỷ lục (~90MB).",
+          "calloutTextVi": "Base image `noble-chiseled` của Microsoft loại bỏ hoàn toàn package manager, shell (`/bin/sh`, `/bin/bash`), và các tiện ích dòng lệnh, giúp loại bỏ 99% các lỗ hổng bảo mật CVE thông thường và giảm dung lượng image xuống mức kỷ lục (~90MB)."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "docker-bai-5-compose",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 5",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 5,
+      "title": "Docker Compose từ A-Z: Quản lý Multi-Container và Biến môi trường .env",
+      "titleVi": "Docker Compose từ A-Z: Quản lý Multi-Container và Biến môi trường .env",
+      "readingTime": "14 phút đọc",
+      "publishedDate": "10/10/2026",
+      "summary": "Tổ chức kiến trúc đa container (Web API, Redis, PostgreSQL) chuyên nghiệp với docker-compose.yml, kiểm soát thứ tự khởi động với healthcheck condition và quản lý bảo mật biến môi trường .env.",
+      "summaryVi": "Tổ chức kiến trúc đa container (Web API, Redis, PostgreSQL) chuyên nghiệp với docker-compose.yml, kiểm soát thứ tự khởi động với healthcheck condition và quản lý bảo mật biến môi trường .env.",
+      "tags": [
+        "docker-compose",
+        "multi-container",
+        "devops",
+        "environment",
+        "production"
+      ],
+      "sections": [
+        {
+          "heading": "1. Cấu Trúc Docker Compose V2 Chuẩn và Thứ Tự Khởi Động với Healthcheck",
+          "headingVi": "1. Cấu Trúc Docker Compose V2 Chuẩn và Thứ Tự Khởi Động với Healthcheck",
+          "paragraphs": [
+            "Thay vì phải gõ hàng chục câu lệnh `docker run` dài dòng và dễ sai sót, **Docker Compose** cho phép định nghĩa toàn bộ hạ tầng (Services, Networks, Volumes) trong một file `docker-compose.yml` duy nhất.",
+            "Một cái bẫy kinh điển: `depends_on: [\"postgres\"]` chỉ đảm bảo container Postgres **được tạo ra**, chứ không đảm bảo Postgres **đã sẵn sàng nhận kết nối socket**. Nếu Web API khởi động quá nhanh khi Postgres đang khởi tạo cluster dữ liệu, Web API sẽ lập tức crash với lỗi `Connection refused`.",
+            "Giải pháp: Kết hợp `healthcheck` trên Postgres với điều kiện `condition: service_healthy` trong `depends_on` của Web API."
+          ],
+          "paragraphsVi": [
+            "Thay vì phải gõ hàng chục câu lệnh `docker run` dài dòng và dễ sai sót, **Docker Compose** cho phép định nghĩa toàn bộ hạ tầng (Services, Networks, Volumes) trong một file `docker-compose.yml` duy nhất.",
+            "Một cái bẫy kinh điển: `depends_on: [\"postgres\"]` chỉ đảm bảo container Postgres **được tạo ra**, chứ không đảm bảo Postgres **đã sẵn sàng nhận kết nối socket**. Nếu Web API khởi động quá nhanh khi Postgres đang khởi tạo cluster dữ liệu, Web API sẽ lập tức crash với lỗi `Connection refused`.",
+            "Giải pháp: Kết hợp `healthcheck` trên Postgres với điều kiện `condition: service_healthy` trong `depends_on` của Web API."
+          ],
+          "codeTitle": "docker-compose.yml hoàn chỉnh với healthcheck",
+          "codeLanguage": "yaml",
+          "codeContent": "services:\n  postgres-db:\n    image: postgres:16-alpine\n    container_name: prod_postgres\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: ${DB_NAME:-appdb}\n      POSTGRES_USER: ${DB_USER:-admin}\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U ${DB_USER:-admin} -d ${DB_NAME:-appdb}\"]\n      interval: 5s\n      timeout: 5s\n      retries: 5\n    networks:\n      - internal_net\n\n  redis-cache:\n    image: redis:7.4-alpine\n    container_name: prod_redis\n    restart: unless-stopped\n    command: redis-server --requirepass ${REDIS_PASSWORD}\n    networks:\n      - internal_net\n\n  web-api:\n    build:\n      context: .\n      dockerfile: Dockerfile\n    container_name: prod_api\n    restart: unless-stopped\n    ports:\n      - \"8080:8080\"\n    environment:\n      ConnectionStrings__DefaultConnection: \"Host=postgres-db;Port=5432;Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASSWORD}\"\n      Redis__Configuration: \"redis-cache:6379,password=${REDIS_PASSWORD}\"\n    depends_on:\n      postgres-db:\n        condition: service_healthy\n    networks:\n      - internal_net\n\nvolumes:\n  pgdata:\n\nnetworks:\n  internal_net:\n    driver: bridge",
+          "calloutType": "tip",
+          "calloutTitle": "Lệnh Compose V2 hiện đại",
+          "calloutTitleVi": "Lệnh Compose V2 hiện đại",
+          "calloutText": "Trong Docker hiện đại, hãy dùng lệnh `docker compose up -d` (có dấu cách) thay cho công cụ python cũ `docker-compose up -d`. Lệnh V2 được viết bằng Go dưới dạng CLI Plugin tích hợp trong bộ Docker CE / Docker Desktop, mang lại tốc độ thực thi vượt trội so với bản Python cũ.",
+          "calloutTextVi": "Trong Docker hiện đại, hãy dùng lệnh `docker compose up -d` (có dấu cách) thay cho công cụ python cũ `docker-compose up -d`. Lệnh V2 được viết trực tiếp bằng Golang nhúng trong Docker CLI, mang lại tốc độ thực thi vượt trội."
+        },
+        {
+          "heading": "2. Quản Lý Biến Môi Trường Bảo Mật với File .env",
+          "headingVi": "2. Quản Lý Biến Môi Trường Bảo Mật với File .env",
+          "paragraphs": [
+            "Tuyệt đối không bao giờ hardcode mật khẩu hay secret key trực tiếp vào file `docker-compose.yml`. Thay vào đó, hãy lưu chúng trong file `.env` nằm cùng thư mục.",
+            "Docker Compose sẽ tự động phân giải các cú pháp `${VARIABLE}` hoặc `${VARIABLE:-default_value}`. Luôn đưa `.env` vào `.gitignore` và chỉ commit lên Git file `.env.example` với các giá trị placeholder mẫu."
+          ],
+          "paragraphsVi": [
+            "Tuyệt đối không bao giờ hardcode mật khẩu hay secret key trực tiếp vào file `docker-compose.yml`. Thay vào đó, hãy lưu chúng trong file `.env` nằm cùng thư mục.",
+            "Docker Compose sẽ tự động phân giải các cú pháp `${VARIABLE}` hoặc `${VARIABLE:-default_value}`. Luôn đưa `.env` vào `.gitignore` và chỉ commit lên Git file `.env.example` với các giá trị placeholder mẫu."
+          ],
+          "codeTitle": "Mẫu file .env cho production",
+          "codeLanguage": "bash",
+          "codeContent": "# Cấu hình môi trường Database PostgreSQL\nDB_NAME=enterprise_production\nDB_USER=sa_appuser\nDB_PASSWORD=StrongP@ssw0rd2026!#Secure\n\n# Cấu hình Redis Cache\nREDIS_PASSWORD=RedisAuthToken99281!#\n\n# Port lắng nghe ngoài Host\nHOST_PORT=8080",
+          "calloutType": "warning",
+          "calloutTitle": "Kiểm tra cú pháp trước khi chạy",
+          "calloutTitleVi": "Kiểm tra cú pháp trước khi chạy",
+          "calloutText": "Bạn có thể dùng lệnh `docker compose config` để in ra toàn bộ file compose sau khi đã nạp đầy đủ giá trị từ `.env`. Lệnh này giúp phát hiện ngay các biến môi trường bị thiếu hoặc sai chính tả trước khi triển khai thực tế.",
+          "calloutTextVi": "Bạn có thể dùng lệnh `docker compose config` để in ra toàn bộ file compose sau khi đã nạp đầy đủ giá trị từ `.env`. Lệnh này giúp phát hiện ngay các biến môi trường bị thiếu hoặc sai chính tả trước khi triển khai thực tế."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "docker-bai-6-reverse-proxy",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 6",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 6,
+      "title": "Reverse Proxy với Nginx Proxy Manager & SSL Tự Động Let's Encrypt",
+      "titleVi": "Reverse Proxy với Nginx Proxy Manager & SSL Tự Động Let's Encrypt",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "10/10/2026",
+      "summary": "Mô hình triển khai nhiều website/API trên cùng 1 IP VPS với Nginx Reverse Proxy & Nginx Proxy Manager, tự động cấp phát và renew SSL HTTPS miễn phí với Let's Encrypt.",
+      "summaryVi": "Mô hình triển khai nhiều website/API trên cùng 1 IP VPS với Nginx Reverse Proxy & Nginx Proxy Manager, tự động cấp phát và renew SSL HTTPS miễn phí với Let's Encrypt.",
+      "tags": [
+        "docker",
+        "nginx",
+        "reverse-proxy",
+        "ssl",
+        "lets-encrypt"
+      ],
+      "sections": [
+        {
+          "heading": "1. Bài Toán 1 VPS Duy Nhất và Hàng Chục Tên Miền Cần Chạy Port 80/443",
+          "headingVi": "1. Bài Toán 1 VPS Duy Nhất và Hàng Chục Tên Miền Cần Chạy Port 80/443",
+          "paragraphs": [
+            "Một máy chủ VPS chỉ có một địa chỉ IP Public duy nhất. Bạn không thể bind port `80` hay `443` cho hai container cùng một lúc.",
+            "Mô hình chuẩn: Đặt một **Reverse Proxy Container** (như Nginx, Traefik hoặc Nginx Proxy Manager) đứng đầu cổng sóng, chiếm độc quyền cổng `80` và `443`. Khi request gửi đến domain nào (dựa vào `Host` Header HTTP/SNI TLS), Reverse Proxy sẽ tự động điều hướng luồng dữ liệu (Proxy Pass) tới đúng container nội bộ tương ứng."
+          ],
+          "paragraphsVi": [
+            "Một máy chủ VPS chỉ có một địa chỉ IP Public duy nhất. Bạn không thể bind port `80` hay `443` cho hai container cùng một lúc.",
+            "Mô hình chuẩn: Đặt một **Reverse Proxy Container** (như Nginx, Traefik hoặc Nginx Proxy Manager) đứng đầu cổng sóng, chiếm độc quyền cổng `80` và `443`. Khi request gửi đến domain nào (dựa vào `Host` Header HTTP/SNI TLS), Reverse Proxy sẽ tự động điều hướng luồng dữ liệu (Proxy Pass) tới đúng container nội bộ tương ứng."
+          ],
+          "codeTitle": "Sơ đồ luồng điều hướng của Reverse Proxy",
+          "codeLanguage": "text",
+          "codeContent": "Internet Client\n       │\n       ▼\n[Port 80/443 IP Public VPS]\n       │\n       ▼\n┌──────────────────────────────────────────────┐\n│ Nginx Reverse Proxy (SSL Termination)        │\n└───────┬──────────────────────────────┬───────┘\n        │ (api.domain.com)             │ (app.domain.com)\n        ▼                              ▼\n┌─────────────────┐            ┌─────────────────┐\n│ Backend Web API │            │ Frontend UI     │\n│ (Port 8080 nội) │            │ (Port 3000 nội) │\n└─────────────────┘            └─────────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "SSL Termination là gì?",
+          "calloutTitleVi": "SSL Termination là gì?",
+          "calloutText": "Reverse Proxy đảm nhiệm việc giải mã SSL HTTPS từ client gửi lên. Giao tiếp giữa Reverse Proxy và các Backend Container bên trong mạng private nội bộ diễn ra qua giao thức HTTP thuần, giúp giải phóng tải xử lý mã hóa CPU cho ứng dụng nghiệp vụ.",
+          "calloutTextVi": "Reverse Proxy đảm nhiệm việc giải mã SSL HTTPS từ client gửi lên. Giao tiếp giữa Reverse Proxy và các Backend Container bên trong mạng private nội bộ diễn ra qua giao thức HTTP thuần, giúp giải phóng tải xử lý mã hóa CPU cho ứng dụng nghiệp vụ."
+        },
+        {
+          "heading": "2. Triển Khai Nginx Proxy Manager với Giao Diện Web Trực Quan",
+          "headingVi": "2. Triển Khai Nginx Proxy Manager với Giao Diện Web Trực Quan",
+          "paragraphs": [
+            "Nếu bạn không muốn viết các file cấu hình `nginx.conf` thủ công bằng tay, **Nginx Proxy Manager (NPM)** là giải pháp tuyệt vời nhất. NPM cung cấp UI đồ họa để bạn trỏ domain, bật WebSocket support, bật HTTP/2 và click 1 nút để xin chứng chỉ SSL Let's Encrypt hoàn toàn tự động.",
+            "NPM còn có cronjob ngầm tự động renew chứng chỉ SSL trước 30 ngày khi hết hạn, bạn không bao giờ lo lắng website bị lỗi bảo mật đỏ màn hình."
+          ],
+          "paragraphsVi": [
+            "Nếu bạn không muốn viết các file cấu hình `nginx.conf` thủ công bằng tay, **Nginx Proxy Manager (NPM)** là giải pháp tuyệt vời nhất. NPM cung cấp UI đồ họa để bạn trỏ domain, bật WebSocket support, bật HTTP/2 và click 1 nút để xin chứng chỉ SSL Let's Encrypt hoàn toàn tự động.",
+            "NPM còn có cronjob ngầm tự động renew chứng chỉ SSL trước 30 ngày khi hết hạn, bạn không bao giờ lo lắng website bị lỗi bảo mật đỏ màn hình."
+          ],
+          "codeTitle": "docker-compose.yml khởi chạy Nginx Proxy Manager",
+          "codeLanguage": "yaml",
+          "codeContent": "services:\n  npm:\n    image: 'jc21/nginx-proxy-manager:latest'\n    restart: unless-stopped\n    ports:\n      - '80:80'     # Public HTTP\n      - '443:443'   # Public HTTPS\n      - '81:81'     # Quản trị Admin UI Web\n    volumes:\n      - ./data:/data\n      - ./letsencrypt:/etc/letsencrypt\n    networks:\n      - proxy_net\n\nnetworks:\n  proxy_net:\n    name: proxy_net\n    driver: bridge",
+          "calloutType": "tip",
+          "calloutTitle": "Tài khoản mặc định ban đầu",
+          "calloutTitleVi": "Tài khoản mặc định ban đầu",
+          "calloutText": "Khi mở `http://<IP_VPS>:81`, tài khoản đăng nhập mặc định là Email: `admin@example.com` và Password: `changeme`. Hãy đổi email và mật khẩu mạnh ngay lần đăng nhập đầu tiên!",
+          "calloutTextVi": "Khi mở `http://<IP_VPS>:81`, tài khoản đăng nhập mặc định là Email: `admin@example.com` và Password: `changeme`. Hãy đổi email và mật khẩu mạnh ngay lần đăng nhập đầu tiên!"
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "docker-bai-7-security",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 7",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 7,
+      "title": "Bảo Mật Container: Hardening Linux, Non-Root User & Giới Hạn Tài Nguyên",
+      "titleVi": "Bảo Mật Container: Hardening Linux, Non-Root User & Giới Hạn Tài Nguyên",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "10/10/2026",
+      "summary": "Chiến lược tăng cứng (Hardening) bảo mật container trong doanh nghiệp: chạy Non-Root User (UID 10001), khống chế cgroups CPU/Memory, phân quyền Read-Only Root Filesystem và quét lỗ hổng với Trivy.",
+      "summaryVi": "Chiến lược tăng cứng (Hardening) bảo mật container trong doanh nghiệp: chạy Non-Root User (UID 10001), khống chế cgroups CPU/Memory, phân quyền Read-Only Root Filesystem và quét lỗ hổng với Trivy.",
+      "tags": [
+        "docker",
+        "security",
+        "hardening",
+        "cgroups",
+        "trivy"
+      ],
+      "sections": [
+        {
+          "heading": "1. Nguy Cơ Khi Chạy Container Dưới Quyền Root Mặc Định",
+          "headingVi": "1. Nguy Cơ Khi Chạy Container Dưới Quyền Root Mặc Định",
+          "paragraphs": [
+            "Mặc định, nếu không chỉ định, tiến trình bên trong container sẽ chạy dưới quyền `root` (`UID=0`). Mặc dù container bị cô lập bằng Namespaces, nhưng nếu xuất hiện một lỗ hổng vượt rào container (Container Escape Vulnerability - như CVE-2024-21626 (Leaky Vessels trong runc) hoặc CVE-2019-5736), kẻ tấn công sẽ lập tức có toàn quyền root trên máy chủ vật lý VPS!",
+            "Nguyên tắc cốt lõi: **Luôn tạo và chuyển sang một Non-Root User không có quyền sudo trước khi khởi chạy ứng dụng**."
+          ],
+          "paragraphsVi": [
+            "Mặc định, nếu không chỉ định, tiến trình bên trong container sẽ chạy dưới quyền `root` (`UID=0`). Mặc dù container bị cô lập bằng Namespaces, nhưng nếu xuất hiện một lỗ hổng vượt rào container (Container Escape Vulnerability - như Dirty COW hoặc CVE trong runc), kẻ tấn công sẽ lập tức có toàn quyền root trên máy chủ vật lý VPS!",
+            "Nguyên tắc cốt lõi: **Luôn tạo và chuyển sang một Non-Root User không có quyền sudo trước khi khởi chạy ứng dụng**."
+          ],
+          "codeTitle": "Tạo Non-Root User an toàn trong Dockerfile",
+          "codeLanguage": "dockerfile",
+          "codeContent": "FROM alpine:3.20\n\n# Tạo group và user non-root với ID cố định\nRUN addgroup -g 10001 appgroup && \\\n    adduser -u 10001 -G appgroup -s /bin/sh -D appuser\n\nWORKDIR /app\nCOPY --chown=appuser:appgroup . .\n\n# Chuyển hẳn sang user non-root\nUSER appuser\n\n# Xác minh UID khi chạy\nCMD [\"whoami\"]",
+          "calloutType": "warning",
+          "calloutTitle": "Lưu ý quyền sở hữu file",
+          "calloutTitleVi": "Lưu ý quyền sở hữu file",
+          "calloutText": "Luôn dùng `--chown=appuser:appgroup` trong câu lệnh `COPY`. Nếu quên cờ này, các file copy vào sẽ thuộc quyền sở hữu của root, khiến user không đọc hoặc ghi được file cần thiết.",
+          "calloutTextVi": "Luôn dùng `--chown=appuser:appgroup` trong câu lệnh `COPY`. Nếu quên cờ này, các file copy vào sẽ thuộc quyền sở hữu của root, khiến user không đọc hoặc ghi được file cần thiết."
+        },
+        {
+          "heading": "2. Khống Chế Tài Nguyên cgroups & Quét Lỗ Hổng CVE với Trivy",
+          "headingVi": "2. Khống Chế Tài Nguyên cgroups & Quét Lỗ Hổng CVE với Trivy",
+          "paragraphs": [
+            "Một container bị rò rỉ bộ nhớ (Memory Leak) hoặc bị vòng lặp vô tận có thể 'nuốt chửng' 100% RAM và CPU của máy chủ, khiến Linux Kernel kích hoạt cơ chế `OOM Killer` (Out Of Memory Killer) và tắt ngẫu nhiên các container quan trọng khác.",
+            "Luôn thiết lập giới hạn `mem_limit` và `cpus` trong cấu hình deploy. Đồng thời, tích hợp công cụ quét mã độc **Trivy** vào pipeline để phát hiện sớm các thư viện có CVE nghiêm trọng (CRITICAL/HIGH)."
+          ],
+          "paragraphsVi": [
+            "Một container bị rò rỉ bộ nhớ (Memory Leak) hoặc bị vòng lặp vô tận có thể 'nuốt chửng' 100% RAM và CPU của máy chủ, khiến Linux Kernel kích hoạt cơ chế `OOM Killer` (Out Of Memory Killer) và tắt ngẫu nhiên các container quan trọng khác.",
+            "Luôn thiết lập giới hạn `mem_limit` và `cpus` trong cấu hình deploy. Đồng thời, tích hợp công cụ quét mã độc **Trivy** vào pipeline để phát hiện sớm các thư viện có CVE nghiêm trọng (CRITICAL/HIGH)."
+          ],
+          "codeTitle": "Cấu hình giới hạn tài nguyên và lệnh quét Trivy",
+          "codeLanguage": "yaml",
+          "codeContent": "# Cấu hình Resource Limits trong docker-compose.yml\nservices:\n  backend-service:\n    image: my-backend:v1\n    deploy:\n      resources:\n        limits:\n          cpus: '1.5'       # Tối đa 1.5 core CPU\n          memory: 512M      # Tối đa 512MB RAM\n        reservations:\n          memory: 128M      # Đảm bảo cấp phát tối thiểu 128MB RAM\n\n# Câu lệnh quét lỗ hổng bảo mật Image bằng Trivy CLI\n# docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL my-backend:v1",
+          "calloutType": "tip",
+          "calloutTitle": "Read-Only Root Filesystem",
+          "calloutTitleVi": "Read-Only Root Filesystem",
+          "calloutText": "Thêm cờ `read_only: true` vào compose service để ngăn chặn bất kỳ ai ghi đè mã nguồn hoặc cài cắm backdoor nhị phân vào container khi đang chạy. Những thư mục cần ghi tạm thời như `/tmp` hãy mount bằng `tmpfs`.",
+          "calloutTextVi": "Thêm cờ `read_only: true` vào compose service để ngăn chặn bất kỳ ai ghi đè mã nguồn hoặc cài cắm backdoor nhị phân vào container khi đang chạy. Những thư mục cần ghi tạm thời như `/tmp` hãy mount bằng `tmpfs`."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "docker-bai-8-project-mau",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 8",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 8,
+      "title": "Docker Compose trong thực tế – Tổng hợp project mẫu hoàn chỉnh",
+      "titleVi": "Docker Compose trong thực tế – Tổng hợp project mẫu hoàn chỉnh",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "10/10/2026",
+      "summary": "Dự án mẫu thực chiến hoàn chỉnh: Kết hợp ASP.NET Core Web API, Next.js Frontend, Redis Cache, PostgreSQL và Nginx Reverse Proxy sẵn sàng đem lên chạy trên VPS Production.",
+      "summaryVi": "Dự án mẫu thực chiến hoàn chỉnh: Kết hợp ASP.NET Core Web API, Next.js Frontend, Redis Cache, PostgreSQL và Nginx Reverse Proxy sẵn sàng đem lên chạy trên VPS Production.",
+      "tags": [
+        "docker-compose",
+        "fullstack",
+        "production",
+        "template",
+        "devops"
+      ],
+      "sections": [
+        {
+          "heading": "1. Kiến Trúc Dự Án Full-Stack Micro-Services Mẫu",
+          "headingVi": "1. Kiến Trúc Dự Án Full-Stack Micro-Services Mẫu",
+          "paragraphs": [
+            "Trong bài học tổng kết này, chúng ta kết hợp toàn bộ các kỹ năng đã học từ Bài 1 đến Bài 7 để xây dựng một kiến trúc triển khai hoàn chỉnh cho một ứng dụng Full-Stack hiện đại gồm 5 thành phần:",
+            "1. **Reverse Proxy (Nginx)**: Tiếp nhận traffic tại port 80/443, SSL termination, route `/api` vào Backend và `/` vào Frontend.",
+            "2. **Frontend UI (Next.js)**: Chạy SSR tối ưu SEO, giao tiếp nội bộ với Backend qua mạng Docker.",
+            "3. **Backend API (.NET 10)**: Chạy Multi-Stage build, non-root user, xử lý business logic.",
+            "4. **Distributed Cache (Redis 7)**: Lưu trữ session và cache response truy vấn.",
+            "5. **Relational Database (PostgreSQL 16)**: Lưu trữ dữ liệu bền vững qua Named Volume độc lập."
+          ],
+          "paragraphsVi": [
+            "Trong bài học tổng kết này, chúng ta kết hợp toàn bộ các kỹ năng đã học từ Bài 1 đến Bài 7 để xây dựng một kiến trúc triển khai hoàn chỉnh cho một ứng dụng Full-Stack hiện đại gồm 5 thành phần:",
+            "1. **Reverse Proxy (Nginx)**: Tiếp nhận traffic tại port 80/443, SSL termination, route `/api` vào Backend và `/` vào Frontend.",
+            "2. **Frontend UI (Next.js)**: Chạy SSR tối ưu SEO, giao tiếp nội bộ với Backend qua mạng Docker.",
+            "3. **Backend API (.NET 10)**: Chạy Multi-Stage build, non-root user, xử lý business logic.",
+            "4. **Distributed Cache (Redis 7)**: Lưu trữ session và cache response truy vấn.",
+            "5. **Relational Database (PostgreSQL 16)**: Lưu trữ dữ liệu bền vững qua Named Volume độc lập."
+          ],
+          "codeTitle": "Kiến trúc mạng phân tầng (Tiered Network Architecture)",
+          "codeLanguage": "text",
+          "codeContent": "Internet\n   │ (Port 80/443)\n   ▼\n┌──────────────────────────────────────────────┐\n│ Nginx Gateway (Public Network)               │\n└───────┬──────────────────────────────┬───────┘\n        │ (proxy_pass)                 │ (proxy_pass)\n        ▼                              ▼\n┌─────────────────┐            ┌─────────────────┐\n│ Frontend UI     │            │ Backend API     │\n│ (Next.js:3000)  │            │ (.NET 10:8080)  │\n└─────────────────┘            └────────┬────────┘\n                                        │\n                       (Private Network)│ (Không mở port ra internet)\n                                        ▼\n                         ┌──────────────┴──────────────┐\n                         │                             │\n                         ▼                             ▼\n                 ┌───────────────┐             ┌───────────────┐\n                 │ Redis:6379    │             │ Postgres:5432 │\n                 └───────────────┘             └───────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "Mạng phân tầng bảo mật",
+          "calloutTitleVi": "Mạng phân tầng bảo mật",
+          "calloutText": "Bằng cách chia làm 2 mạng `frontend_net` và `backend_net`, container Postgres và Redis nằm trọn trong `backend_net` và hoàn toàn không thể bị truy cập trực tiếp từ Frontend hoặc Nginx, bảo vệ toàn diện dữ liệu hệ thống.",
+          "calloutTextVi": "Bằng cách chia làm 2 mạng `frontend_net` và `backend_net`, container Postgres và Redis nằm trọn trong `backend_net` và hoàn toàn không thể bị truy cập trực tiếp từ Frontend hoặc Nginx, bảo vệ toàn diện dữ liệu hệ thống."
+        },
+        {
+          "heading": "2. File docker-compose.prod.yml Chuẩn Doanh Nghiệp Hoàn Chỉnh",
+          "headingVi": "2. File docker-compose.prod.yml Chuẩn Doanh Nghiệp Hoàn Chỉnh",
+          "paragraphs": [
+            "Dưới đây là bản manifest hoàn chỉnh tích hợp sẵn cơ chế phân tầng mạng, kiểm tra healthcheck, biến môi trường và thiết lập backup volume."
+          ],
+          "paragraphsVi": [
+            "Dưới đây là bản manifest hoàn chỉnh tích hợp sẵn cơ chế phân tầng mạng, kiểm tra healthcheck, biến môi trường và thiết lập backup volume."
+          ],
+          "codeTitle": "docker-compose.prod.yml",
+          "codeLanguage": "yaml",
+          "codeContent": "services:\n  gateway:\n    image: nginx:1.27-alpine\n    restart: always\n    ports:\n      - \"80:80\"\n      - \"443:443\"\n    volumes:\n      - ./nginx.conf:/etc/nginx/nginx.conf:ro\n      - ./certs:/etc/nginx/certs:ro\n    depends_on:\n      - frontend\n      - backend\n    networks:\n      - public_net\n\n  frontend:\n    build:\n      context: ./frontend\n      dockerfile: Dockerfile\n    restart: always\n    networks:\n      - public_net\n\n  backend:\n    build:\n      context: ./backend\n      dockerfile: Dockerfile\n    restart: always\n    environment:\n      - ASPNETCORE_ENVIRONMENT=Production\n      - ConnectionStrings__Database=Host=db;Port=5432;Database=proddb;Username=app;Password=${DB_PASS}\n      - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASS}\n    depends_on:\n      db:\n        condition: service_healthy\n      redis:\n        condition: service_started\n    networks:\n      - public_net\n      - private_net\n\n  db:\n    image: postgres:16-alpine\n    restart: always\n    environment:\n      POSTGRES_DB: proddb\n      POSTGRES_USER: app\n      POSTGRES_PASSWORD: ${DB_PASS}\n    volumes:\n      - postgres_data:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U app -d proddb\"]\n      interval: 5s\n      retries: 5\n    networks:\n      - private_net\n\n  redis:\n    image: redis:7.4-alpine\n    restart: always\n    command: redis-server --requirepass ${REDIS_PASS}\n    volumes:\n      - redis_data:/data\n    networks:\n      - private_net\n\nvolumes:\n  postgres_data:\n  redis_data:\n\nnetworks:\n  public_net:\n  private_net:",
+          "calloutType": "tip",
+          "calloutTitle": "Lệnh deploy một chạm",
+          "calloutTitleVi": "Lệnh deploy một chạm",
+          "calloutText": "Trên VPS, bạn chỉ cần gõ duy nhất lệnh: `docker compose -f docker-compose.prod.yml up -d --build` để khởi tạo toàn bộ cụm dịch vụ tự động.",
+          "calloutTextVi": "Trên VPS, bạn chỉ cần gõ duy nhất lệnh: `docker compose -f docker-compose.prod.yml up -d --build` để khởi tạo toàn bộ cụm dịch vụ tự động."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "docker-bai-9-container-co-phai-vm-mini-khong",
+      "seriesId": "docker-series",
+      "lessonNumber": "Bài 9",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "Container Có Phải Là Một “VM Mini” Không? Bản Chất Phân Biệt Dưới Góc Nhìn Kernel",
+      "titleVi": "Container Có Phải Là Một “VM Mini” Không? Bản Chất Phân Biệt Dưới Góc Nhìn Kernel",
+      "readingTime": "12 phút đọc",
+      "publishedDate": "17/10/2026",
+      "summary": "Nhìn bên ngoài thì khá giống: đều có filesystem riêng, process riêng và môi trường chạy tách biệt. Nhưng khác biệt nằm ở bên dưới: VM chạy trên một hệ điều hành riêng với kernel riêng, còn Container chia sẻ kernel của host và chỉ cô lập process bằng Linux Namespaces và Cgroups. Nói container là 'VM mini' giúp người mới dễ hình dung ban đầu, nhưng về kỹ thuật thì hoàn toàn không chính xác!",
+      "summaryVi": "Nhìn bên ngoài thì khá giống: đều có filesystem riêng, process riêng và môi trường chạy tách biệt. Nhưng khác biệt nằm ở bên dưới: VM chạy trên một hệ điều hành riêng với kernel riêng, còn Container chia sẻ kernel của host và chỉ cô lập process bằng Linux Namespaces và Cgroups. Nói container là 'VM mini' giúp người mới dễ hình dung ban đầu, nhưng về kỹ thuật thì hoàn toàn không chính xác!",
+      "tags": [
+        "docker",
+        "container",
+        "virtual-machine",
+        "namespaces",
+        "cgroups",
+        "linux-kernel",
+        "architecture"
+      ],
+      "sections": [
+        {
+          "heading": "1. Ảo Giác 'VM Mini': Tại Sao Ai Cũng Tưởng Container Là Một Máy Ảo Thu Nhỏ?",
+          "headingVi": "1. Ảo Giác 'VM Mini': Tại Sao Ai Cũng Tưởng Container Là Một Máy Ảo Thu Nhỏ?",
+          "paragraphs": [
+            "Khi mới làm quen với Docker, hầu hết các lập trình viên đều được giải thích một cách trực quan: 'Container giống như một máy ảo thu nhỏ (VM mini) vậy, bên trong nó có hệ điều hành riêng, bạn thích cài gì vào đó cũng được.'",
+            "Quả thật, khi bạn gõ `docker run -it ubuntu bash` và nhảy vào bên trong container:",
+            "  • Bạn thấy một cấu trúc thư mục hoàn chỉnh (`/bin`, `/etc`, `/var`, `/usr`).",
+            "  • Bạn gõ `ps aux` và chỉ thấy đúng tiến trình `bash` của mình với PID = 1, hoàn toàn không thấy các tiến trình khác của máy chủ ngoài kia.",
+            "  • Bạn gõ `ip a` và thấy nó có địa chỉ IP riêng biệt, có card mạng ảo `eth0` riêng.",
+            "  • Bạn có thể gõ `apt-get install nginx` và khởi động một web server độc lập mà không ảnh hưởng tới máy chủ bên ngoài.",
+            "Nhìn từ bên ngoài, mọi trải nghiệm người dùng đều giống hệt một máy ảo (Virtual Machine). Nhưng đó chỉ là một ảo giác hoàn hảo mà nhân Linux tạo ra cho bạn!"
+          ],
+          "paragraphsVi": [
+            "Khi mới làm quen với Docker, hầu hết các lập trình viên đều được giải thích một cách trực quan: 'Container giống như một máy ảo thu nhỏ (VM mini) vậy, bên trong nó có hệ điều hành riêng, bạn thích cài gì vào đó cũng được.'",
+            "Quả thật, khi bạn gõ `docker run -it ubuntu bash` và nhảy vào bên trong container:",
+            "  • Bạn thấy một cấu trúc thư mục hoàn chỉnh (`/bin`, `/etc`, `/var`, `/usr`).",
+            "  • Bạn gõ `ps aux` và chỉ thấy đúng tiến trình `bash` của mình với PID = 1, hoàn toàn không thấy các tiến trình khác của máy chủ ngoài kia.",
+            "  • Bạn gõ `ip a` và thấy nó có địa chỉ IP riêng biệt, có card mạng ảo `eth0` riêng.",
+            "  • Bạn có thể gõ `apt-get install nginx` và khởi động một web server độc lập mà không ảnh hưởng tới máy chủ bên ngoài.",
+            "Nhìn từ bên ngoài, mọi trải nghiệm người dùng đều giống hệt một máy ảo (Virtual Machine). Nhưng đó chỉ là một ảo giác hoàn hảo mà nhân Linux tạo ra cho bạn!"
+          ],
+          "codeTitle": "Trải nghiệm 'giống hệt máy ảo' khi đứng từ bên trong container",
+          "codeLanguage": "bash",
+          "codeContent": "# Chạy một container Ubuntu và khám phá bên trong:\n$ docker run -it --name test-mini-vm ubuntu:24.04 bash\n\nroot@a1b2c3d4e5f6:/# ls /\nbin   dev  home  lib64  mnt  proc  run   srv  tmp  var\nboot  etc  lib   media  opt  root  sbin  sys  usr\n\nroot@a1b2c3d4e5f6:/# ps aux\nUSER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\nroot         1  0.0  0.0   4624  3840 pts/0    Ss   06:30   0:00 bash\nroot        12  0.0  0.0   7060  1536 pts/0    R+   06:31   0:00 ps aux\n\n# Trông như một hệ điều hành độc lập hoàn toàn!",
+          "calloutType": "warning",
+          "calloutTitle": "Cạm bẫy của lối suy nghĩ 'VM Mini'",
+          "calloutTitleVi": "Cạm bẫy của lối suy nghĩ 'VM Mini'",
+          "calloutText": "Nghĩ container là VM mini khiến nhiều người mắc các phản hoa văn (anti-patterns) tai hại: Cố cài systemd, cài cron service, cài OpenSSH server vào container để SSH vào như một chiếc VPS, hay chạy 5-6 tiến trình khác nhau trong cùng một Dockerfile!",
+          "calloutTextVi": "Nghĩ container là VM mini khiến nhiều người mắc các phản hoa văn (anti-patterns) tai hại: Cố cài systemd, cài cron service, cài OpenSSH server vào container để SSH vào như một chiếc VPS, hay chạy 5-6 tiến trình khác nhau trong cùng một Dockerfile!"
+        },
+        {
+          "heading": "2. Khác Biệt Nằm Ở Bên Dưới: Chia Sẻ Kernel vs Nhân HĐH Độc Lập",
+          "headingVi": "2. Khác Biệt Nằm Ở Bên Dưới: Chia Sẻ Kernel vs Nhân HĐH Độc Lập",
+          "paragraphs": [
+            "Sự khác biệt cốt lõi giữa Máy ảo (VM) và Container nằm ở Tầng nhân hệ điều hành (Kernel Level):",
+            "1. Virtual Machine (Máy Ảo):",
+            "  • Một phần mềm giám sát ảo hóa (Hypervisor như VMware, Hyper-V, KVM) giả lập toàn bộ phần cứng vật lý (CPU ảo, RAM ảo, BIOS, Card mạng ảo).",
+            "  • Trên phần cứng ảo đó, bạn phải cài đặt một Hệ điều hành khách (Guest OS) hoàn chỉnh. Guest OS này sở hữu Kernel riêng biệt, bảng phân vùng bộ nhớ riêng và bảng quản lý tiến trình riêng.",
+            "2. Docker Container:",
+            "  • Container KHÔNG CÓ KERNEL RIÊNG! Tất cả các container trên máy chủ đều dùng chung một nhân Linux Kernel duy nhất của Host OS.",
+            "  • Bản chất: Container chỉ là một tiến trình (Process) Linux bình thường, nhưng bị nhân Linux 'đeo kính râm' để cô lập góc nhìn bằng Namespaces và giới hạn tài nguyên bằng Cgroups."
+          ],
+          "paragraphsVi": [
+            "Sự khác biệt cốt lõi giữa Máy ảo (VM) và Container nằm ở Tầng nhân hệ điều hành (Kernel Level):",
+            "1. Virtual Machine (Máy Ảo):",
+            "  • Một phần mềm giám sát ảo hóa (Hypervisor như VMware, Hyper-V, KVM) giả lập toàn bộ phần cứng vật lý (CPU ảo, RAM ảo, BIOS, Card mạng ảo).",
+            "  • Trên phần cứng ảo đó, bạn phải cài đặt một Hệ điều hành khách (Guest OS) hoàn chỉnh. Guest OS này sở hữu Kernel riêng biệt, bảng phân vùng bộ nhớ riêng và bảng quản lý tiến trình riêng.",
+            "2. Docker Container:",
+            "  • Container KHÔNG CÓ KERNEL RIÊNG! Tất cả các container trên máy chủ đều dùng chung một nhân Linux Kernel duy nhất của Host OS.",
+            "  • Bản chất: Container chỉ là một tiến trình (Process) Linux bình thường, nhưng bị nhân Linux 'đeo kính râm' để cô lập góc nhìn bằng Namespaces và giới hạn tài nguyên bằng Cgroups."
+          ],
+          "codeTitle": "So sánh sơ đồ kiến trúc giữa Virtual Machine và Container",
+          "codeLanguage": "markdown",
+          "codeContent": "┌────────────────────────────────────────┐   ┌────────────────────────────────────────┐\n│           VIRTUAL MACHINE              │   │            DOCKER CONTAINER            │\n├────────────────────────────────────────┤   ├────────────────────────────────────────┤\n│ [App A]               [App B]          │   │ [App A]               [App B]          │\n│ Libraries / Bins      Libraries / Bins │   │ Libraries / Bins      Libraries / Bins │\n├────────────────────────────────────────┤   ├────────────────────────────────────────┤\n│ GUEST OS 1 (Kernel)   GUEST OS 2       │   │   (Chỉ là tiến trình cô lập - No OS)   │\n├────────────────────────────────────────┤   ├────────────────────────────────────────┤\n│   HYPERVISOR (ESXi, KVM, Hyper-V)      │   │       DOCKER ENGINE / CONTAINERD       │\n├────────────────────────────────────────┤   ├────────────────────────────────────────┤\n│         HOST OS KERNEL                 │   │         HOST OS KERNEL (DÙNG CHUNG!)   │\n├────────────────────────────────────────┤   ├────────────────────────────────────────┤\n│        PHẦN CỨNG MÁY CHỦ THỰC          │   │        PHẦN CỨNG MÁY CHỦ THỰC          │\n└────────────────────────────────────────┘   └────────────────────────────────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "Bằng chứng thực nghiệm: Container chỉ là 1 tiến trình trên Host",
+          "calloutTitleVi": "Bằng chứng thực nghiệm: Container chỉ là 1 tiến trình trên Host",
+          "calloutText": "Khi bạn chạy container `docker run -d nginx`, hãy ra ngoài terminal máy chủ Host gõ `ps aux | grep nginx`. Bạn sẽ thấy ngay tiến trình nginx đang chạy sờ sờ trên Host OS với PID thật (ví dụ PID 45892)! Nó chỉ mang PID 1 khi đứng nhìn từ bên trong namespace mà thôi.",
+          "calloutTextVi": "Khi bạn chạy container `docker run -d nginx`, hãy ra ngoài terminal máy chủ Host gõ `ps aux | grep nginx`. Bạn sẽ thấy ngay tiến trình nginx đang chạy sờ sờ trên Host OS với PID thật (ví dụ PID 45892)! Nó chỉ mang PID 1 khi đứng nhìn từ bên trong namespace mà thôi."
+        },
+        {
+          "heading": "3. Hai Vũ Khí Của Linux: Namespaces (Cô Lập Góc Nhìn) & Cgroups (Giới Hạn Tài Nguyên)",
+          "headingVi": "3. Hai Vũ Khí Của Linux: Namespaces (Cô Lập Góc Nhìn) & Cgroups (Giới Hạn Tài Nguyên)",
+          "paragraphs": [
+            "Nếu không có Hypervisor và không có máy ảo, làm sao Docker khiến cho một tiến trình tưởng rằng nó đang sở hữu cả một hệ điều hành riêng?",
+            "Câu trả lời nằm ở 2 tính năng có sẵn trong nhân Linux từ nhiều năm trước:",
+            "1. Linux Namespaces (Cô lập góc nhìn - Bạn nhìn thấy những gì?):",
+            "  • PID Namespace: Giúp tiến trình con trong container chỉ nhìn thấy chính nó và các con của nó (tiến trình chính mang PID = 1), hoàn toàn không thấy các tiến trình khác của Host.",
+            "  • NET Namespace: Cung cấp card mạng ảo riêng, bảng định tuyến IP riêng, port riêng (Port 80 trong container không đè port 80 của host).",
+            "  • MNT Namespace: Gắn kết một thư mục root filesystem (`/`) mới toanh qua lệnh `pivot_root`, che giấu toàn bộ ổ cứng thật của host.",
+            "  • UTS, IPC, USER Namespaces: Cô lập hostname, hàng đợi thông điệp liên tiến trình và ánh xạ quyền hạn người dùng.",
+            "2. Control Groups - Cgroups (Giới hạn phần cứng - Bạn được dùng bao nhiêu?):",
+            "  • Cgroups quy định: Tiến trình này và các con của nó tối đa chỉ được ngốn 1 CPU Core (`cpu.max`) và 512MB RAM (`memory.max`). Nếu vượt quá, Linux Kernel OOM Killer sẽ thẳng tay bắn hạ tiến trình đó."
+          ],
+          "paragraphsVi": [
+            "Nếu không có Hypervisor và không có máy ảo, làm sao Docker khiến cho một tiến trình tưởng rằng nó đang sở hữu cả một hệ điều hành riêng?",
+            "Câu trả lời nằm ở 2 tính năng có sẵn trong nhân Linux từ nhiều năm trước:",
+            "1. Linux Namespaces (Cô lập góc nhìn - Bạn nhìn thấy những gì?):",
+            "  • PID Namespace: Giúp tiến trình con trong container chỉ nhìn thấy chính nó và các con của nó (tiến trình chính mang PID = 1), hoàn toàn không thấy các tiến trình khác của Host.",
+            "  • NET Namespace: Cung cấp card mạng ảo riêng, bảng định tuyến IP riêng, port riêng (Port 80 trong container không đè port 80 của host).",
+            "  • MNT Namespace: Gắn kết một thư mục root filesystem (`/`) mới toanh qua lệnh `pivot_root`, che giấu toàn bộ ổ cứng thật của host.",
+            "  • UTS, IPC, USER Namespaces: Cô lập hostname, hàng đợi thông điệp liên tiến trình và ánh xạ quyền hạn người dùng.",
+            "2. Control Groups - Cgroups (Giới hạn phần cứng - Bạn được dùng bao nhiêu?):",
+            "  • Cgroups quy định: Tiến trình này và các con của nó tối đa chỉ được ngốn 1 CPU Core (`cpu.max`) và 512MB RAM (`memory.max`). Nếu vượt quá, Linux Kernel OOM Killer sẽ thẳng tay bắn hạ tiến trình đó."
+          ],
+          "codeTitle": "Lệnh Linux thuần túy tự tạo một 'Container' mà không cần cài Docker",
+          "codeLanguage": "bash",
+          "codeContent": "# Bạn có thể tự tạo một 'container' bằng đúng 1 lệnh unshare của Linux:\n$ sudo unshare --fork --pid --net --mount-proc bash\n\n# Kiểm tra bên trong:\nroot@host:/# ps aux\nPID   USER     TIME  COMMAND\n1     root     0:00  bash\n2     root     0:00  ps aux\n\n# -> Bạn vừa tạo ra một container thủ công mà không cần tới Docker Engine!",
+          "calloutType": "tip",
+          "calloutTitle": "Docker Engine thực chất là gì?",
+          "calloutTitleVi": "Docker Engine thực chất là gì?",
+          "calloutText": "Docker (và containerd / runc) thực chất chỉ là một công cụ tiện ích (Tooling) giúp bạn tải image từ Docker Hub, giải nén filesystem và gọi các hàm syscall `clone()`, `unshare()`, `setns()` của Linux Kernel một cách tự động và dễ dàng!",
+          "calloutTextVi": "Docker (và containerd / runc) thực chất chỉ là một công cụ tiện ích (Tooling) giúp bạn tải image từ Docker Hub, giải nén filesystem và gọi các hàm syscall `clone()`, `unshare()`, `setns()` của Linux Kernel một cách tự động và dễ dàng!"
+        },
+        {
+          "heading": "4. Vì Sao Container Nhẹ Hơn, Khởi Động Nhanh Hơn & Chạy Được Mật Độ Cao Hơn VM?",
+          "headingVi": "4. Vì Sao Container Nhẹ Hơn, Khởi Động Nhanh Hơn & Chạy Được Mật Độ Cao Hơn VM?",
+          "paragraphs": [
+            "Chính vì bản chất chia sẻ chung nhân Linux Kernel, Container tạo ra một cuộc cách mạng về hiệu năng phần cứng so với Máy ảo truyền thống:",
+            "  • Thời gian khởi động (Startup Time): Máy ảo mất từ 30 đến 120 giây (vì phải giả lập BIOS/UEFI, nạp kernel initrd, chạy systemd services). Container khởi động trong dưới 100 mili-giây (thực chất chỉ là một lời gọi hàm syscall `clone()` để spawn một process mới trên Host OS!).",
+            "  • Bộ nhớ RAM tiêu tốn (Memory Footprint): Máy ảo bắt buộc phải cấp phát tĩnh trước hàng GB RAM để nuôi hệ điều hành khách (Guest OS). Container chỉ ngốn đúng lượng RAM mà bản thân ứng dụng của bạn cần (chỉ vài MB đến vài chục MB).",
+            "  • Mật độ triển khai (Density): Trên một máy chủ vật lý có 32GB RAM, bạn chỉ có thể chạy tối đa 10 đến 15 máy ảo VM nếu không muốn bị tràn RAM. Nhưng với Docker, bạn có thể triển khai hàng trăm, thậm chí hơn 1.000 containers cùng lúc mượt mà!",
+            "  • Hiệu năng CPU & Đĩa (Near-Native Performance): Ứng dụng trong container gửi chỉ thị trực tiếp tới CPU vật lý của máy chủ mà không cần đi qua tầng biên dịch chỉ thị của Hypervisor, đạt hiệu năng gần như 99% so với chạy trực tiếp (Bare-Metal)."
+          ],
+          "paragraphsVi": [
+            "Chính vì bản chất chia sẻ chung nhân Linux Kernel, Container tạo ra một cuộc cách mạng về hiệu năng phần cứng so với Máy ảo truyền thống:",
+            "  • Thời gian khởi động (Startup Time): Máy ảo mất từ 30 đến 120 giây (vì phải giả lập BIOS/UEFI, nạp kernel initrd, chạy systemd services). Container khởi động trong dưới 100 mili-giây (thực chất chỉ là một lời gọi hàm syscall `clone()` để spawn một process mới trên Host OS!).",
+            "  • Bộ nhớ RAM tiêu tốn (Memory Footprint): Máy ảo bắt buộc phải cấp phát tĩnh trước hàng GB RAM để nuôi hệ điều hành khách (Guest OS). Container chỉ ngốn đúng lượng RAM mà bản thân ứng dụng của bạn cần (chỉ vài MB đến vài chục MB).",
+            "  • Mật độ triển khai (Density): Trên một máy chủ vật lý có 32GB RAM, bạn chỉ có thể chạy tối đa 10 đến 15 máy ảo VM nếu không muốn bị tràn RAM. Nhưng với Docker, bạn có thể triển khai hàng trăm, thậm chí hơn 1.000 containers cùng lúc mượt mà!",
+            "  • Hiệu năng CPU & Đĩa (Near-Native Performance): Ứng dụng trong container gửi chỉ thị trực tiếp tới CPU vật lý của máy chủ mà không cần đi qua tầng biên dịch chỉ thị của Hypervisor, đạt hiệu năng gần như 99% so với chạy trực tiếp (Bare-Metal)."
+          ],
+          "codeTitle": "Bảng đối chiếu kỹ thuật: Virtual Machine vs Docker Container",
+          "codeLanguage": "markdown",
+          "codeContent": "| Tiêu Chí So Sánh | Virtual Machine (VM) | Docker Container |\n| :--- | :--- | :--- |\n| **Cơ chế cốt lõi** | Ảo hóa phần cứng (Hardware-level) qua Hypervisor | Cô lập tiến trình cấp OS (Namespaces + Cgroups) |\n| **Hệ điều hành Kernel** | Mỗi VM có 1 Guest Kernel hoàn chỉnh độc lập | Dùng chung duy nhất một Linux Host Kernel |\n| **Thời gian khởi động** | Vài chục giây đến vài phút | Vài chục mili-giây (< 100ms) |\n| **Dung lượng lưu trữ** | Vài GB đến vài chục GB (Image OS đầy đủ) | Vài chục MB (Alpine rootfs chỉ 5MB) |\n| **Mức độ chiếm RAM** | Rất lớn (Tốn RAM nuôi Guest OS) | Cực nhỏ (Chỉ tốn RAM của bản thân process) |\n| **Mức độ cô lập (Security)** | Rất cao (Hardware Ring 0 / VT-x ranh giới cứng) | Mức tiến trình (Có nguy cơ Container Breakout) |\n| **Khả năng chạy đa OS** | Chạy bất kỳ OS nào (Linux, Windows, BSD trên 1 máy) | Chỉ chạy binaries tương thích với Host Linux Kernel |",
+          "calloutType": "tip",
+          "calloutTitle": "Kết luận cốt lõi",
+          "calloutTitleVi": "Kết luận cốt lõi",
+          "calloutText": "Nói container là 'VM mini' giúp bạn dễ hình dung ban đầu, nhưng về kỹ thuật thì hoàn toàn không chính xác. Hãy nhớ câu châm ngôn kinh điển của các kỹ sư Linux: 'Containers are not VMs, containers are just processes!'",
+          "calloutTextVi": "Nói container là 'VM mini' giúp bạn dễ hình dung ban đầu, nhưng về kỹ thuật thì hoàn toàn không chính xác. Hãy nhớ câu châm ngôn kinh điển của các kỹ sư Linux: 'Containers are not VMs, containers are just processes!'"
+        }
+      ],
+      "content": ""
+    }
+  ]
+}
