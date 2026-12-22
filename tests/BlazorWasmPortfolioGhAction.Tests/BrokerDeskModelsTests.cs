@@ -38,6 +38,27 @@ public class BrokerDeskModelsTests
     }
 
     [Fact]
+    public void RealizedPnl_uses_fifo_buy_fee_and_excludes_dividends()
+    {
+        var position = new BrokerPosition
+        {
+            Symbol = "FPT",
+            Buys =
+            [
+                new BrokerLot { Id = "b1", BoughtAt = new DateTime(2026, 1, 1), Price = 50m, Quantity = 100m, Fee = 100m },
+                new BrokerLot { Id = "b2", BoughtAt = new DateTime(2026, 1, 2), Price = 70m, Quantity = 100m }
+            ],
+            Sells = [new BrokerSell { Id = "s1", SoldAt = new DateTime(2026, 2, 1), Price = 80m, Quantity = 150m }],
+            Dividends = [new BrokerDividend { Id = "d1", ExDate = new DateTime(2026, 3, 1), AmountPerShare = 1m, Quantity = 50 }]
+        };
+
+        Assert.Equal(3_499_900m, position.RealizedPnl);
+        Assert.Equal(3_500_000m, position.RemainingCostBasis);
+        Assert.Equal(50m, position.TotalDividends);
+        Assert.Equal(3_499_900m / 8_500_100m * 100m, position.RealizedPnlPct);
+    }
+
+    [Fact]
     public void SectorBreakdown_computes_pct_against_vnd_cost_basis()
     {
         var portfolio = new BrokerPortfolio

@@ -141,9 +141,8 @@ Test  : Passed! - Failed: 0, Passed: 62, Skipped: 0, Total: 62
 
 ## 5. Ghi chú cần biết khi quay lại
 
-1. **`POST /api/toeic/progress` chưa tồn tại ở broker-api.** Nút "Đồng bộ lên Broker API" sẽ trả
-   message lỗi HTTP 404/405 nhưng **không crash** — đã xử lý graceful. Muốn dùng thật thì phải
-   thêm endpoint đó bên repo `KhoiDuc/BROKER-API`.
+1. **`POST /api/toeic/progress` đã được triển khai ở broker-api.** Nút "Đồng bộ lên Broker API"
+   lưu snapshot theo tài khoản; payload được giới hạn 1 MB và kiểm tra schema.
 2. **`toeic.json` không cache-busting** (`Toeic.razor` load không có `?v=`), khác với DevLearning có `?v={ticks}`.
 3. **Dữ liệu DevLearning hiện tại:** `dev-learning-index.json` (metadata, 42 series, 364 KB) +
    42 file `wwwroot/sample-data/dev-learning/*.json` (full sections).

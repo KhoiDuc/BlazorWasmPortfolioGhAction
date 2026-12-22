@@ -90,18 +90,26 @@ public static class TcbsPortfolioSync
 
             if (pos is not null && Take(asset.Symbol, "Khớp KL"))
             {
-                pos.Buys =
-                [
-                    new BrokerLot
+                var difference = asset.Quantity - (pos.RemainingQuantity ?? 0m);
+                if (difference > 0)
+                {
+                    pos.Buys.Add(new BrokerLot
                     {
                         BoughtAt = DateTime.Today,
                         Price = asset.AvgPrice,
-                        Quantity = asset.Quantity,
-                        Note = "KL đồng bộ từ TCBS",
-                    }
-                ];
-                pos.Sells = [];
-                pos.Status = BrokerPositionStatus.NamGiu;
+                        Quantity = difference,
+                        Note = "Điều chỉnh tăng KL từ TCBS",
+                    });
+                    pos.Status = BrokerPositionStatus.NamGiu;
+                }
+                else if (difference < 0)
+                {
+                    pos.Notes.Add(new BrokerNote
+                    {
+                        Kind = BrokerNoteKind.Self,
+                        Text = $"TCBS có {asset.Quantity:N0} cổ phiếu, thấp hơn sổ tay {pos.RemainingQuantity:N0}. Cần đối chiếu lịch sử bán; chưa tự tạo giao dịch.",
+                    });
+                }
             }
         }
 

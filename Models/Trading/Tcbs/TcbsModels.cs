@@ -138,6 +138,8 @@ public sealed class TcbsSyncRow
     public bool Selected { get; set; } = true;
 }
 
+public sealed record TcbsSyncApply(List<TcbsSyncRow> Rows, List<TcbsAsset> Assets, List<TcbsMatch> Matches);
+
 public sealed class TcbsWsTicket
 {
     public string Ticket { get; set; } = "";

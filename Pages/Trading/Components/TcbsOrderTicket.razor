@@ -115,6 +115,7 @@
     private string? _error;
     private string? _info;
     private bool _busy;
+    private string? _idemKey;
     private string _applied = "";
 
     protected override async Task OnParametersSetAsync()
@@ -191,59 +192,82 @@
         }
         var status = await Tcbs.GetStatusAsync();
         _busy = true;
-        _preview = await Tcbs.PreviewOrderAsync(new
+        try
         {
-            accountNo = status.AccountNo,
-            symbol = _symbol,
-            execType = _side,
-            priceType = _priceType,
-            price = _price,
-            quantity = _qty,
-            exchange = _exchange,
-            floorPrice = _quote?.FloorPrice,
-            ceilPrice = _quote?.CeilPrice,
-            refPrice = _quote?.RefPrice,
-        });
-        _busy = false;
-        if (_preview is null) _error = L["Trading_Tcbs_PreviewFail"];
+            _preview = await Tcbs.PreviewOrderAsync(new
+            {
+                accountNo = status.AccountNo,
+                symbol = _symbol,
+                execType = _side,
+                priceType = _priceType,
+                price = _price,
+                quantity = _qty,
+                exchange = _exchange,
+                floorPrice = _quote?.FloorPrice,
+                ceilPrice = _quote?.CeilPrice,
+                refPrice = _quote?.RefPrice,
+            });
+            if (_preview is null)
+            {
+                _error = L["Trading_Tcbs_PreviewFail"];
+                return;
+            }
+            _idemKey ??= Guid.NewGuid().ToString("N");
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task Place()
     {
         if (_preview is null) return;
         _busy = true;
-        var status = await Tcbs.GetStatusAsync();
-        if (!string.IsNullOrWhiteSpace(AmendOrderId))
+        _error = null;
+        try
         {
-            var amended = await Tcbs.SendAsync(HttpMethod.Put, $"orders/{Uri.EscapeDataString(AmendOrderId)}", new
+            var status = await Tcbs.GetStatusAsync();
+            if (!string.IsNullOrWhiteSpace(AmendOrderId))
+            {
+                var amended = await Tcbs.SendAsync(HttpMethod.Put, $"orders/{Uri.EscapeDataString(AmendOrderId)}", new
+                {
+                    confirmToken = _preview.ConfirmToken,
+                    accountNo = status.AccountNo,
+                    price = _preview.PriceVnd >= 1000 ? _preview.PriceVnd / 1000m : _preview.PriceVnd,
+                    quantity = _preview.Quantity,
+                });
+                if (!amended.Ok) { _error = amended.Error; return; }
+                _info = L["Trading_Tcbs_Amended", AmendOrderId];
+                _preview = null;
+                _idemKey = null;
+                return;
+            }
+
+            _idemKey ??= Guid.NewGuid().ToString("N");
+            var call = await Tcbs.PlaceOrderAsync(new
             {
                 confirmToken = _preview.ConfirmToken,
                 accountNo = status.AccountNo,
+                symbol = _preview.Symbol,
+                execType = _preview.ExecType,
+                priceType = _priceType,
                 price = _preview.PriceVnd >= 1000 ? _preview.PriceVnd / 1000m : _preview.PriceVnd,
                 quantity = _preview.Quantity,
-            });
-            _busy = false;
-            if (!amended.Ok) { _error = amended.Error; return; }
-            _info = L["Trading_Tcbs_Amended", AmendOrderId];
+                exchange = _preview.Exchange,
+            }, _idemKey);
+            if (!call.Ok) { _error = call.Error; return; }
+
+            var note = L["Trading_Tcbs_PlacedNote", _preview.ExecType, _preview.Symbol, _preview.Quantity, _preview.PriceVnd].Value;
+            var (noteOk, noteError) = await Store.AddNoteAsync(_preview.Symbol, new BrokerNote { Kind = BrokerNoteKind.Self, Text = note });
+            if (!noteOk) _error = L["Trading_BrokerFlash_SyncFail", noteError ?? ""];
+            _info = note;
             _preview = null;
-            return;
+            _idemKey = null;
         }
-        var call = await Tcbs.PlaceOrderAsync(new
+        finally
         {
-            confirmToken = _preview.ConfirmToken,
-            accountNo = status.AccountNo,
-            symbol = _preview.Symbol,
-            execType = _preview.ExecType,
-            priceType = _priceType,
-            price = _preview.PriceVnd >= 1000 ? _preview.PriceVnd / 1000m : _preview.PriceVnd,
-            quantity = _preview.Quantity,
-            exchange = _preview.Exchange,
-        }, Guid.NewGuid().ToString("N"));
-        _busy = false;
-        if (!call.Ok) { _error = call.Error; return; }
-        var note = L["Trading_Tcbs_PlacedNote", _preview.ExecType, _preview.Symbol, _preview.Quantity, _preview.PriceVnd].Value;
-        await Store.AddNoteAsync(_preview.Symbol, new BrokerNote { Kind = BrokerNoteKind.Self, Text = note });
-        _info = note;
-        _preview = null;
+            _busy = false;
+        }
     }
 }

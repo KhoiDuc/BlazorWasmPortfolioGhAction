@@ -38,13 +38,12 @@
 }
 
 @code {
-    [Parameter] public EventCallback<BrokerPortfolio> OnApply { get; set; }
+    [Parameter] public EventCallback<TcbsSyncApply> OnApply { get; set; }
 
     private bool _open;
     private List<TcbsSyncRow> _rows = [];
     private List<TcbsAsset> _assets = [];
     private List<TcbsMatch> _matches = [];
-    private BrokerPortfolio _source = new();
 
     public async Task<string?> Open(BrokerPortfolio portfolio)
     {
@@ -57,7 +56,6 @@
         if (!assets.Ok) return assets.Error;
         _assets = TcbsMapper.ReadAssets(assets.Json);
         _matches = matches.Ok ? TcbsMapper.ReadMatches(matches.Json) : [];
-        _source = portfolio;
         _rows = TcbsPortfolioSync.Preview(portfolio, _assets, _matches);
         _open = true;
         try { await JS.InvokeVoidAsync("tradingAuth.trapFocus", ".broker-qs-overlay"); }
@@ -79,8 +77,7 @@
 
     private async Task Apply()
     {
-        TcbsPortfolioSync.Apply(_source, _rows, _assets, _matches);
         await Close();
-        await OnApply.InvokeAsync(_source);
+        await OnApply.InvokeAsync(new TcbsSyncApply(_rows, _assets, _matches));
     }
 }

@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using BlazorWasmPortfolioGhAction.Services.Trading;
 
 namespace BlazorWasmPortfolioGhAction.Models.Trading.Broker;
@@ -115,7 +115,7 @@ public class BrokerPosition
         {
             var withQty = Buys.Where(b => b.Price > 0 && b.Quantity is > 0).ToList();
             if (withQty.Count == 0) return null;
-            return withQty.Sum(b => BrokerMoney.PositionValueVnd(b.Price, b.Quantity!.Value));
+            return withQty.Sum(b => BrokerMoney.PositionValueVnd(b.Price, b.Quantity!.Value) + (b.Fee ?? 0m));
         }
     }
 
@@ -124,10 +124,20 @@ public class BrokerPosition
     {
         get
         {
-            var rem = RemainingQuantity;
-            var avg = AvgBuy;
-            if (rem is null or <= 0 || avg is null or <= 0) return null;
-            return BrokerMoney.PositionValueVnd(avg.Value, rem.Value);
+            var lots = Buys.Where(b => b.Price > 0 && b.Quantity is > 0)
+                           .OrderBy(b => b.BoughtAt).ThenBy(b => b.Id)
+                           .Select(b => (UnitCost: BrokerMoney.PositionValueVnd(b.Price, 1m) + (b.Fee ?? 0m) / b.Quantity!.Value,
+                                         Qty: b.Quantity!.Value))
+                           .ToList();
+            var sold = SoldQuantity ?? 0m;
+            decimal remainingCost = 0m;
+            foreach (var lot in lots)
+            {
+                var consumed = Math.Min(sold, lot.Qty);
+                sold -= consumed;
+                remainingCost += (lot.Qty - consumed) * lot.UnitCost;
+            }
+            return remainingCost > 0 ? remainingCost : null;
         }
     }
 
@@ -154,7 +164,7 @@ public class BrokerPosition
             if (withQty.Count > 0)
             {
                 var qty = withQty.Sum(b => b.Quantity!.Value);
-                return qty <= 0 ? null : withQty.Sum(b => b.Price * b.Quantity!.Value) / qty;
+                return qty <= 0 ? null : (withQty.Sum(b => b.Price * b.Quantity!.Value) + withQty.Sum(b => b.Fee ?? 0m) / 1000m) / qty;
             }
             return lots.Average(b => b.Price);
         }
@@ -174,7 +184,7 @@ public class BrokerPosition
             var lots = Buys.Where(b => b.Price > 0 && b.Quantity is > 0)
                           .OrderBy(b => b.BoughtAt)
                           .ThenBy(b => b.Id)
-                          .Select(b => (Price: b.Price, Qty: b.Quantity!.Value))
+                          .Select(b => (Price: b.Price, Qty: b.Quantity!.Value, FeePerShare: (b.Fee ?? 0m) / b.Quantity!.Value))
                           .ToList();
             if (lots.Count == 0) return null;
 
@@ -190,7 +200,7 @@ public class BrokerPosition
                 while (toMatch > 0 && lotIdx < lots.Count)
                 {
                     var take = Math.Min(toMatch, lotRemaining);
-                    realized += BrokerMoney.PositionValueVnd(sell.Price - lots[lotIdx].Price, take);
+                    realized += BrokerMoney.PositionValueVnd(sell.Price - lots[lotIdx].Price, take) - lots[lotIdx].FeePerShare * take;
                     lotRemaining -= take;
                     toMatch -= take;
                     if (lotRemaining <= 0)
@@ -204,9 +214,6 @@ public class BrokerPosition
                 realized -= sell.Tax ?? 0m;
             }
 
-            // Add dividends
-            realized += Dividends?.Sum(d => d.TotalAmount) ?? 0m;
-
             return realized;
         }
     }
@@ -219,7 +226,7 @@ public class BrokerPosition
         var lots = Buys.Where(b => b.Price > 0 && b.Quantity is > 0)
                       .OrderBy(b => b.BoughtAt)
                       .ThenBy(b => b.Id)
-                      .Select(b => (Price: b.Price, Qty: b.Quantity!.Value))
+                      .Select(b => (Price: b.Price, Qty: b.Quantity!.Value, FeePerShare: (b.Fee ?? 0m) / b.Quantity!.Value))
                       .ToList();
         if (lots.Count == 0) return result;
 
@@ -235,7 +242,7 @@ public class BrokerPosition
             while (toMatch > 0 && lotIdx < lots.Count)
             {
                 var take = Math.Min(toMatch, lotRemaining);
-                sellRealized += BrokerMoney.PositionValueVnd(sell.Price - lots[lotIdx].Price, take);
+                sellRealized += BrokerMoney.PositionValueVnd(sell.Price - lots[lotIdx].Price, take) - lots[lotIdx].FeePerShare * take;
                 lotRemaining -= take;
                 toMatch -= take;
                 if (lotRemaining <= 0)
@@ -259,10 +266,21 @@ public class BrokerPosition
         {
             var pnl = RealizedPnl;
             if (pnl is null) return null;
-            var avg = AvgBuy;
             var sold = SoldQuantity;
-            if (avg is null or 0 || sold is null or 0) return null;
-            var costSold = BrokerMoney.PositionValueVnd(avg.Value, sold.Value);
+            if (sold is null or 0) return null;
+            var lots = Buys.Where(b => b.Price > 0 && b.Quantity is > 0)
+                           .OrderBy(b => b.BoughtAt).ThenBy(b => b.Id)
+                           .Select(b => (UnitCost: BrokerMoney.PositionValueVnd(b.Price, 1m) + (b.Fee ?? 0m) / b.Quantity!.Value,
+                                         Qty: b.Quantity!.Value))
+                           .ToList();
+            var toMatch = sold.Value;
+            decimal costSold = 0m;
+            foreach (var lot in lots)
+            {
+                var matched = Math.Min(toMatch, lot.Qty);
+                costSold += matched * lot.UnitCost;
+                toMatch -= matched;
+            }
             if (costSold == 0) return null;
             return pnl.Value / costSold * 100m;
         }
@@ -315,6 +333,7 @@ public class BrokerLot
     public decimal? TargetPrice { get; set; }
     public BrokerLevelInputMode? TargetPriceMode { get; set; }
     public decimal? TargetPriceInput { get; set; }
+    public decimal? Fee { get; set; }
     public string? Note { get; set; }
     public List<string> Tags { get; set; } = [];
 }
@@ -399,6 +418,16 @@ public static class BrokerCashFlowCalculator
                     Amount = -BrokerMoney.PositionValueVnd(b.Price, b.Quantity!.Value),
                     Note = b.Note
                 });
+
+                if (b.Fee is > 0)
+                    entries.Add(new BrokerCashFlowEntry
+                    {
+                        Date = b.BoughtAt,
+                        Symbol = p.Symbol,
+                        Kind = CashFlowKind.Fee,
+                        Amount = -b.Fee.Value,
+                        Note = "Trading_CashFlow_Fee"
+                    });
             }
 
             foreach (var s in p.Sells.Where(s => s.Price > 0 && s.Quantity is > 0))

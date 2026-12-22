@@ -61,6 +61,7 @@ public sealed class BrokerApiClient : IBrokerApiClient
     private readonly NavigationManager _navigation;
     private readonly ICultureService _culture;
     private readonly ILogger<BrokerApiClient> _logger;
+    private EntityTagHeaderValue? _portfolioEtag;
 
     public BrokerApiClient(
         HttpClient http,
@@ -122,6 +123,7 @@ public sealed class BrokerApiClient : IBrokerApiClient
                 return null;
             }
 
+            _portfolioEtag = resp.Headers.ETag;
             return JsonSerializer.Deserialize<BrokerPortfolio>(json, BrokerJson.Options);
         }
         catch (Exception ex)
@@ -285,13 +287,21 @@ public sealed class BrokerApiClient : IBrokerApiClient
                 return (false, _L["Trading_BrokerApi_TokenMissing"].Value);
 
             request.Content = JsonContent.Create(portfolio, options: BrokerJson.Options);
+            if (_portfolioEtag is not null)
+                request.Headers.IfMatch.Add(_portfolioEtag);
 
             using var resp = await _http.SendAsync(request, ct);
             if (await HandleUnauthorizedAsync(resp))
                 return (false, _L["Trading_BrokerApi_Unauthorized"].Value);
 
+            if (resp.StatusCode == System.Net.HttpStatusCode.PreconditionFailed)
+                return (false, "Portfolio đã thay đổi trên server. Hãy tải lại portfolio rồi thử lại.");
+
             if (resp.IsSuccessStatusCode)
+            {
+                _portfolioEtag = resp.Headers.ETag;
                 return (true, null);
+            }
 
             var body = await resp.Content.ReadAsStringAsync(ct);
             var snippet = TruncateBody(body);

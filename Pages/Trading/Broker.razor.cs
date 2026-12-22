@@ -222,7 +222,13 @@ public partial class Broker
 
         var (ok, error) = await Store.AddSellAsync(PosKey(pos), sell);
         if (ok) _dirty = false;
-        else Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+        else
+        {
+            Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+            await ReloadPortfolioSilent();
+            _quickSellPosition = null;
+            return;
+        }
 
         if (pos.RemainingQuantity is null or 0)
         {
@@ -288,6 +294,7 @@ public partial class Broker
         else
         {
             Flash(L["Trading_BrokerFlash_UndoFail", error ?? ""], error: true);
+            await ReloadPortfolioSilent();
         }
     }
 
@@ -350,7 +357,11 @@ public partial class Broker
         MarkDirty();
         var (ok, error) = await Store.UpdatePositionAsync(PosKey(pos), pos);
         if (ok) _dirty = false;
-        else Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+        else
+        {
+            Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+            await ReloadPortfolioSilent();
+        }
     }
 
     private async Task SyncArchivePosition(BrokerPosition pos, bool isArchived, BrokerPositionStatus status)
@@ -358,7 +369,11 @@ public partial class Broker
         MarkDirty();
         var (ok, error) = await Store.ArchivePositionAsync(PosKey(pos), isArchived, status);
         if (ok) _dirty = false;
-        else Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+        else
+        {
+            Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+            await ReloadPortfolioSilent();
+        }
     }
 
     private Task OnEditorSyncVoid(BrokerSyncAction action) => OnEditorSync(action);
@@ -427,11 +442,13 @@ public partial class Broker
             }
 
             Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+            await ReloadPortfolioSilent();
             return false;
         }
         catch (Exception ex)
         {
             Flash(L["Trading_BrokerFlash_SyncException", ex.GetType().Name, ex.Message], error: true);
+            await ReloadPortfolioSilent();
             return false;
         }
     }
@@ -681,7 +698,11 @@ public partial class Broker
         MarkDirty();
         var (ok, error) = await Store.DeletePositionAsync(key);
         if (ok) _dirty = false;
-        else Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+        else
+        {
+            Flash(L["Trading_BrokerFlash_SyncFail", error ?? ""], error: true);
+            await ReloadPortfolioSilent();
+        }
     }
 
     private async Task ExportJson()
@@ -769,19 +790,29 @@ public partial class Broker
                 return;
             }
 
-            _portfolio = Store.ParseJson(json);
-            _selected = null;
-
-            foreach (var p in _portfolio.Positions.Where(x => string.IsNullOrWhiteSpace(x.Sector)))
-                p.Sector = await Sectors.FindSectorAsync(p.Symbol);
-
-            await Store.SaveDraftAsync(_portfolio);
-
-            if (_portfolio.Positions.Count == 0 && (_portfolio.ClosedPositions?.Count ?? 0) == 0)
+            var imported = Store.ParseJson(json);
+            if (imported.Positions.Count == 0 && (imported.ClosedPositions?.Count ?? 0) == 0)
             {
                 Flash(L["Trading_BrokerImportNoPositions"], error: true);
                 return;
             }
+            if (!await JS.InvokeAsync<bool>("tradingAuth.confirm", L["Trading_BrokerConfirmImport"].Value))
+                return;
+
+            var current = await Store.LoadFromApiAsync();
+            if (current is null)
+            {
+                Flash(L["Trading_BrokerImportBackupFail"], error: true);
+                return;
+            }
+            await Store.DownloadJsonAsync(current);
+
+            foreach (var p in imported.Positions.Where(x => string.IsNullOrWhiteSpace(x.Sector)))
+                p.Sector = await Sectors.FindSectorAsync(p.Symbol);
+
+            _portfolio = imported;
+            _selected = null;
+            await Store.SaveDraftAsync(_portfolio);
 
             var (synced, syncError) = await Store.ImportAsync(_portfolio);
             _dirty = !synced;

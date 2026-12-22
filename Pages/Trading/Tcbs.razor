@@ -115,10 +115,18 @@
         }
     }
 
-    private async Task ApplySync(BrokerPortfolio portfolio)
+    private async Task ApplySync(TcbsSyncApply apply)
     {
-        _portfolio = portfolio;
-        var (ok, err) = await Store.ImportAsync(portfolio);
+        var fresh = await Store.LoadFromApiAsync();
+        if (fresh is null)
+        {
+            _messageError = true;
+            _message = Store.LastLoadError ?? L["Trading_BrokerReloadFailed"].Value;
+            return;
+        }
+        BlazorWasmPortfolioGhAction.Services.Trading.Tcbs.TcbsPortfolioSync.Apply(fresh, apply.Rows, apply.Assets, apply.Matches);
+        _portfolio = fresh;
+        var (ok, err) = await Store.ImportAsync(fresh);
         _messageError = !ok;
         _message = ok ? L["Trading_BrokerFlash_TcbsSynced"] : L["Trading_BrokerFlash_SyncFail", err ?? ""];
     }
