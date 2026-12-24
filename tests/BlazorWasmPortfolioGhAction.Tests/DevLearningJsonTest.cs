@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using BlazorWasmPortfolioGhAction.Pages;
 using Xunit;
@@ -87,6 +88,19 @@ public class DevLearningJsonTest
                 Assert.Equal($"Bài {i + 1}", full.Articles[i].LessonNumber);
                 Assert.NotEmpty(full.Articles[i].Sections);
             }
+        }
+    }
+
+    [Fact]
+    public void TestLevelLabelsExistAndRankable()
+    {
+        // DevLearning.razor.cs derives badge color/icon/filter from the EN level label (GetLevelRank).
+        foreach (var a in DevLearningData.LoadIndex().SeriesList.SelectMany(s => s.Articles))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(a.Level), $"{a.Id} has empty level");
+            Assert.False(string.IsNullOrWhiteSpace(a.LevelVi), $"{a.Id} has empty levelVi");
+            var l = a.Level.Trim().ToLowerInvariant();
+            Assert.Contains(l, new[] { "beginner", "low / fresher", "intermediate", "mid / middle", "advanced", "architecture", "production", "high / senior" });
         }
     }
 

@@ -222,10 +222,10 @@ public partial class DevLearning
     {
         if (_showOnlyBookmarks)
         {
-            return _data?.SeriesList.SelectMany(s => s.Articles).Count(a => _bookmarkedIds.Contains(a.Id) && a.LevelOrder == levelOrder) ?? 0;
+            return _data?.SeriesList.SelectMany(s => s.Articles).Count(a => _bookmarkedIds.Contains(a.Id) && LevelOrder(a) == levelOrder) ?? 0;
         }
         if (_selectedSeries == null) return 0;
-        return _selectedSeries.Articles.Count(a => a.LevelOrder == levelOrder);
+        return _selectedSeries.Articles.Count(a => LevelOrder(a) == levelOrder);
     }
 
     private DevSeries? GetParentSeries(string seriesId) =>
@@ -399,7 +399,7 @@ public partial class DevLearning
             // Filter by level
             if (_selectedLevelFilter.HasValue)
             {
-                list = list.Where(a => a.LevelOrder == _selectedLevelFilter.Value);
+                list = list.Where(a => LevelOrder(a) == _selectedLevelFilter.Value);
             }
 
             if (_showReadOnlyFilter)
@@ -421,7 +421,7 @@ public partial class DevLearning
             }
 
             // Order by LevelOrder then lesson
-            return list.OrderBy(a => a.LevelOrder);
+            return list.OrderBy(a => LevelOrder(a));
         }
     }
 
@@ -620,23 +620,63 @@ public partial class DevLearning
         catch { }
     }
 
-    private static string GetLevelCssClass(int levelOrder) => levelOrder switch
+    // ponytail: rank comes from the EN label because levelOrder is unreliable (56/265 index rows disagree with the label,
+    // 32 use 5-13). Interview tiers (Low/Mid/High/Architecture) are folded into the nearest of the 4 UI tiers.
+    private static int GetLevelRank(DevArticle a)
     {
-        1 => "level-beginner",
-        2 => "level-intermediate",
-        3 => "level-advanced",
-        4 => "level-production",
-        _ => "level-beginner"
+        var l = (a.Level ?? "").Trim().ToLowerInvariant();
+        if (l.StartsWith("beg") || l.StartsWith("low")) return 1;
+        if (l.Contains("intermediate") || l.Contains("mid")) return 2;
+        if (l.Contains("advanced") || l.Contains("architect")) return 3;
+        return 4; // Production, High / Senior
+    }
+
+    private string LevelLabel(DevArticle a) => CultureService.IsEnglish ? a.Level : a.LevelVi;
+
+    private string GetLevelCssClass(DevArticle a) => "level-" + GetLevelRank(a) switch
+    {
+        1 => "beginner",
+        2 => "intermediate",
+        3 => "advanced",
+        _ => "production"
     };
 
-    private static string GetLevelIcon(int levelOrder) => levelOrder switch
+    private string GetLevelIcon(DevArticle a) => GetLevelRank(a) switch
     {
         1 => "🌱",
         2 => "⚡",
         3 => "🔥",
-        4 => "🚀",
-        _ => "📌"
+        _ => "🚀"
     };
+
+    // Filter + order by the same rank the badge shows.
+    private int LevelOrder(DevArticle a)
+    {
+        var o = a.LevelOrder;
+        return o is >= 1 and <= 4 ? o : GetLevelRank(a);
+    }
+
+    private string LessonNumber(DevArticle a)
+    {
+        var n = a.LessonNumber;
+        return CultureService.IsEnglish && n.StartsWith("Bài ") && int.TryParse(n.AsSpan(4), out var i)
+            ? $"Lesson {i}"
+            : n;
+    }
+
+    private string ReadingTime(DevArticle a) =>
+        CultureService.IsEnglish ? a.ReadingTime.Replace("phút đọc", "min read") : a.ReadingTime;
+
+    private string SeriesBadge(DevSeries? s)
+    {
+        var b = s?.Badge;
+        if (string.IsNullOrWhiteSpace(b)) return T("Series", "Chuyên Đề");
+        const string suffix = "Bài Viết"; // "<n> Bài Viết" is the only localized badge shape; the rest are EN captions.
+        return b.EndsWith(suffix) && int.TryParse(b.AsSpan(0, b.Length - suffix.Length).Trim(), out var n)
+            ? $"{n} {T("Articles", "Bài Viết")}"            : b;
+    }
+
+    private string T(string en, string vi) => CultureService.IsEnglish ? en : vi;
 
     private async Task TriggerSyntaxHighlightAsync()
     {
