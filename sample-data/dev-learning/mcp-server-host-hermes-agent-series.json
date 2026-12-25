@@ -1,0 +1,1053 @@
+{
+  "id": "mcp-server-host-hermes-agent-series",
+  "category": "ai",
+  "title": "MCP Server + MCP Host with Hermes Agent: From Protocol to Production",
+  "titleVi": "MCP Server + MCP Host, Tích Hợp Hermes Agent: Từ Giao Thức đến Production",
+  "icon": "bi-plug-fill",
+  "color": "#0f766e",
+  "badge": "10 Bài Viết",
+  "description": "A production-focused MCP series: host/client/server architecture, tools/resources/prompts, stdio and Streamable HTTP, OAuth 2.1, custom servers, Hermes Agent as both MCP host and MCP server, filtering, workflows, security, observability, and evals.",
+  "descriptionVi": "Series MCP hướng production: kiến trúc host/client/server, tools/resources/prompts, stdio và Streamable HTTP, OAuth 2.1, custom server, Hermes Agent ở cả vai trò MCP host và MCP server, filtering, workflow, bảo mật, observability và eval.",
+  "articles": [
+    {
+      "id": "mhh-bai-1-roles",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "MCP Host, Client, and Server: Assign the Right Roles",
+      "titleVi": "MCP Host, Client và Server: phân đúng vai trò",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "The host coordinates the AI application, each client maintains one 1:1 server connection, and servers provide capabilities. Hermes is the host when connecting to external servers.",
+      "summaryVi": "Host điều phối ứng dụng AI, mỗi client giữ một kết nối 1:1, server cung cấp capability. Hermes là host khi kết nối server ngoài.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "roles"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "The host coordinates the AI application, each client maintains one 1:1 server connection, and servers provide capabilities. Hermes is the host when connecting to external servers.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Host điều phối ứng dụng AI, mỗi client giữ một kết nối 1:1, server cung cấp capability. Hermes là host khi kết nối server ngoài.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "[USER]\n   |\n[MCP HOST: Hermes Agent]\n   |-- [MCP Client A] 1:1 [Filesystem MCP Server]\n   |-- [MCP Client B] 1:1 [Git MCP Server]\n   '-- [MCP Client C] 1:1 [Remote API MCP Server]\n\nHost: model loop, context, approval, connection policy\nClient: one protocol session to one server\nServer: tools, resources, prompts",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "Do not call the host a client. A host contains multiple clients; each client connects to exactly one server.",
+          "calloutTextVi": "Đừng gọi host là client. Host chứa nhiều client; mỗi client nối đúng một server."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-2-server-design",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Designing MCP Servers: Tools, Resources, and Prompts",
+      "titleVi": "Thiết kế MCP Server: tools, resources và prompts",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Design clear schemas, small tools, URI-addressed resources, and reusable prompts; distinguish model-chosen actions from application-chosen data.",
+      "summaryVi": "Thiết kế schema rõ, tool nhỏ, resource có URI và prompt tái sử dụng; phân biệt hành động do model chọn với dữ liệu do ứng dụng chọn.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "server-design"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "Design clear schemas, small tools, URI-addressed resources, and reusable prompts; distinguish model-chosen actions from application-chosen data.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Thiết kế schema rõ, tool nhỏ, resource có URI và prompt tái sử dụng; phân biệt hành động do model chọn với dữ liệu do ứng dụng chọn.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "SERVER PRIMITIVES\ntools      executable actions       tools/list, tools/call\nresources  context addressed by URI resources/list, resources/read\nprompts    reusable templates       prompts/list, prompts/get\n\nTool rule: one operation, typed input, bounded output, explicit side effect\nResource rule: stable URI, MIME type, read semantics\nPrompt rule: user-invoked template, documented arguments",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "Tool descriptions and annotations come from the server and remain untrusted; the host must apply its own policy.",
+          "calloutTextVi": "Tool description và annotation đến từ server vẫn là dữ liệu không tin cậy; host phải áp policy riêng."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-3-host-design",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 3",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Building an MCP Host: Discovery, Registry, Routing, and Consent",
+      "titleVi": "Xây MCP Host: discovery, registry, routing và consent",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "A host does more than call JSON-RPC: it owns lifecycle, namespacing, context, approvals, failures, and server boundaries.",
+      "summaryVi": "Host không chỉ gọi JSON-RPC: phải quản lý lifecycle, namespace, context, approval, lỗi và ranh giới giữa các server.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "host-design"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "A host does more than call JSON-RPC: it owns lifecycle, namespacing, context, approvals, failures, and server boundaries.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Host không chỉ gọi JSON-RPC: phải quản lý lifecycle, namespace, context, approval, lỗi và ranh giới giữa các server.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "HOST STARTUP\n1. Load approved server configs\n2. Create one client per server\n3. Discover versions and capabilities\n4. Fetch allowed tool/resource/prompt schemas\n5. Namespace and register capabilities\n6. Give only relevant schemas to the model\n7. Route calls; ask consent; return bounded results\n8. Refresh on change notification or reconnect",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "Injecting thousands of schemas wastes context and harms tool selection; prefer progressive discovery or allowlists.",
+          "calloutTextVi": "Nạp hàng nghìn schema vào prompt làm tốn context và giảm chọn tool chính xác; ưu tiên progressive discovery hoặc allowlist."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-4-transport-auth",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 4",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Transport and Authorization: Stdio, Streamable HTTP, OAuth 2.1",
+      "titleVi": "Transport và authorization: stdio, Streamable HTTP, OAuth 2.1",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Use stdio for local subprocesses, Streamable HTTP for remote servers, and OAuth for user-specific data and auditing.",
+      "summaryVi": "Chọn stdio cho subprocess cục bộ; Streamable HTTP cho server từ xa; dùng OAuth cho dữ liệu theo người dùng và audit.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "transport-auth"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "Use stdio for local subprocesses, Streamable HTTP for remote servers, and OAuth for user-specific data and auditing.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Chọn stdio cho subprocess cục bộ; Streamable HTTP cho server từ xa; dùng OAuth cho dữ liệu theo người dùng và audit.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "LOCAL\nHost --stdio--> child MCP server\nCredentials: explicit environment; no network port\n\nREMOTE\nHost --Streamable HTTP--> remote MCP server\nCredentials: OAuth 2.1 / bearer / mTLS as policy permits\n\nLegacy SSE may exist in clients for compatibility.\nDo not design a new remote server around legacy SSE.",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "SSE inside Streamable HTTP is optional streaming; it is not the legacy SSE transport.",
+          "calloutTextVi": "SSE trong Streamable HTTP chỉ là tùy chọn streaming. Nó không đồng nghĩa transport SSE legacy."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-5-custom-server",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 5",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Build and Test a Custom MCP Server",
+      "titleVi": "Viết và kiểm thử custom MCP Server",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Go from contract to implementation: validate inputs, return structured results, keep logs off stdout, and test with MCP Inspector.",
+      "summaryVi": "Từ contract đến implementation: validate input, trả structured result, tách log khỏi stdout và test bằng MCP Inspector.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "custom-server"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "Go from contract to implementation: validate inputs, return structured results, keep logs off stdout, and test with MCP Inspector.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Từ contract đến implementation: validate input, trả structured result, tách log khỏi stdout và test bằng MCP Inspector.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "# Contract-first pseudo server\n@tool(name=\"tickets_get\", read_only=True)\ndef get_ticket(ticket_id: str):\n    require_valid_id(ticket_id)\n    row = db.get_ticket(ticket_id)\n    return {\"ticket\": row, \"source\": f\"ticket://{ticket_id}\"}\n\n# stdio rule\nprint(\"diagnostic\", file=sys.stderr)  # never stdout\n\n# inspect before connecting a real host\nnpx @modelcontextprotocol/inspector <server-command>",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "A working protocol does not imply safe business behavior. Test validation, authorization, timeouts, and side effects beyond the happy path.",
+          "calloutTextVi": "Protocol chạy không có nghĩa nghiệp vụ an toàn. Test validation, authorization, timeout và side effect ngoài happy path."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-6-hermes-host",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 6",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Hermes Agent as an MCP Host: Install and Connect",
+      "titleVi": "Hermes Agent làm MCP Host: cài đặt và kết nối",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Install Hermes, add stdio/HTTP servers, test with hermes mcp test, reload, and inspect registered tools.",
+      "summaryVi": "Cài Hermes, thêm stdio/HTTP server, kiểm tra bằng hermes mcp test, reload và quan sát tool được đăng ký.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "hermes-host"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "Install Hermes, add stdio/HTTP servers, test with hermes mcp test, reload, and inspect registered tools.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Cài Hermes, thêm stdio/HTTP server, kiểm tra bằng hermes mcp test, reload và quan sát tool được đăng ký.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "# Linux / macOS / WSL2\ncurl -fsSL https://hermesagent.com/install.sh | bash\n\n# Native Windows PowerShell\niex (irm https://hermesagent.com/install.ps1)\n\n# Add and verify a bounded filesystem server\nhermes mcp add project-fs --command npx --args -y \\\n  @modelcontextprotocol/server-filesystem /home/user/project\nhermes mcp test project-fs\nhermes chat\n\n# In chat after config changes\n/reload mcp",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "Hermes prefixes tool names as mcp_<server>_<tool> to avoid collisions with built-in tools.",
+          "calloutTextVi": "Hermes tự prefix tên tool dạng mcp_<server>_<tool> để tránh đụng built-in tool."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-7-hermes-advanced",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 7",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Advanced Hermes MCP: Filtering, OAuth, Secrets, and Debugging",
+      "titleVi": "Hermes MCP nâng cao: filtering, OAuth, secrets và debug",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Limit tools per server, use environment variables, OAuth, timeouts, lazy loading, and diagnose connection failures.",
+      "summaryVi": "Giới hạn tool theo server, dùng biến môi trường, OAuth, timeout, lazy loading và chẩn đoán kết nối lỗi.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "hermes-advanced"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "Limit tools per server, use environment variables, OAuth, timeouts, lazy loading, and diagnose connection failures.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Giới hạn tool theo server, dùng biến môi trường, OAuth, timeout, lazy loading và chẩn đoán kết nối lỗi.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "# ~/.hermes/config.yaml\nmcp_servers:\n  linear:\n    url: \"https://mcp.linear.app/mcp\"\n    auth: oauth\n    connect_timeout: 60\n    timeout: 120\n    tools:\n      include: [find_issues, get_issue, create_issue]\n      resources: false\n      prompts: false\n\n# Commands\nhermes mcp login linear\nhermes mcp configure linear\nhermes mcp test linear",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "Prefer include for sensitive systems. Exclude can unintentionally admit newly added tools later.",
+          "calloutTextVi": "Ưu tiên include cho hệ thống nhạy cảm. Exclude dễ vô tình cho phép tool mới xuất hiện sau này."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-8-workflows",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 8",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Production Workflows: Filesystem, Git, GitHub, and Internal APIs",
+      "titleVi": "Workflow thực chiến: filesystem, Git, GitHub và API nội bộ",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Combine multiple MCP servers without over-privileging: read a repo, inspect Git, create issues, and query an allowlisted API.",
+      "summaryVi": "Kết hợp nhiều MCP server mà không cấp quyền quá rộng: đọc repo, phân tích Git, tạo issue và truy vấn API theo allowlist.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "workflows"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "Combine multiple MCP servers without over-privileging: read a repo, inspect Git, create issues, and query an allowlisted API.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Kết hợp nhiều MCP server mà không cấp quyền quá rộng: đọc repo, phân tích Git, tạo issue và truy vấn API theo allowlist.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "mcp_servers:\n  project_fs:\n    command: npx\n    args: [-y, \"@modelcontextprotocol/server-filesystem\", \"/work/app\"]\n  git:\n    command: uvx\n    args: [mcp-server-git, --repository, /work/app]\n  company_api:\n    url: \"https://mcp.internal.example.com/mcp\"\n    headers:\n      Authorization: \"Bearer ${COMPANY_API_TOKEN}\"\n    tools:\n      include: [get_customer, list_invoices]\n      resources: false\n      prompts: false",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "Do not use MCP when a built-in Hermes tool already solves the job; another server only broadens the attack surface.",
+          "calloutTextVi": "Không dùng MCP nếu built-in Hermes tool đã giải quyết tốt; thêm server chỉ làm rộng attack surface."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-9-hermes-server",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 9",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Hermes Agent as an MCP Server with mcp-serve",
+      "titleVi": "Hermes Agent làm MCP Server với mcp-serve",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Reverse the role: install mcp-serve so Claude, Cursor, Codex, or another host can call capabilities exposed by Hermes.",
+      "summaryVi": "Đảo vai trò: cài plugin mcp-serve để Claude, Cursor, Codex hoặc host khác gọi capability được Hermes công bố.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "hermes-server"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "Reverse the role: install mcp-serve so Claude, Cursor, Codex, or another host can call capabilities exposed by Hermes.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Đảo vai trò: cài plugin mcp-serve để Claude, Cursor, Codex hoặc host khác gọi capability được Hermes công bố.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "# Hermes side\nhermes plugins install mcp-serve\n\n# Host side (Claude Desktop / Cursor / Codex-style config)\n{\n  \"mcpServers\": {\n    \"hermes\": {\n      \"command\": \"hermes\",\n      \"args\": [\"mcp-serve\"]\n    }\n  }\n}\n\n# Keep optional broad tool exposure disabled until reviewed.",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "Hermes as a server reverses the normal direction. Draw a separate trust boundary and expose only needed capabilities.",
+          "calloutTextVi": "Hermes làm server là hướng ngược với Hermes làm host. Vẽ trust boundary riêng và chỉ công bố capability cần thiết."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "mhh-bai-10-production",
+      "seriesId": "mcp-server-host-hermes-agent-series",
+      "lessonNumber": "Bài 10",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Production Hardening: Least Privilege, Injection, Audit, and Evals",
+      "titleVi": "Production hardening: least privilege, injection, audit và eval",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Close trust boundaries, confirm destructive actions, defend against prompt injection, audit tool calls, and gate rollout with evals.",
+      "summaryVi": "Đóng ranh giới tin cậy, xác nhận hành động phá hủy, chống prompt injection, audit tool call và rollout bằng eval.",
+      "tags": [
+        "MCP",
+        "MCP Server",
+        "MCP Host",
+        "Hermes Agent",
+        "production"
+      ],
+      "sections": [
+        {
+          "heading": "1. Core mental model",
+          "headingVi": "1. Mô hình tư duy cốt lõi",
+          "paragraphs": [
+            "Close trust boundaries, confirm destructive actions, defend against prompt injection, audit tool calls, and gate rollout with evals.",
+            "MCP standardizes context exchange. It does not decide how an agent reasons, which model it uses, or whether an action should be authorized."
+          ],
+          "paragraphsVi": [
+            "Đóng ranh giới tin cậy, xác nhận hành động phá hủy, chống prompt injection, audit tool call và rollout bằng eval.",
+            "MCP chuẩn hóa trao đổi context. Nó không quyết định agent suy luận thế nào, dùng model nào hoặc hành động có được phép hay không."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "PRE-RELEASE GATE\n[ ] Server source and dependency provenance reviewed\n[ ] Exact tools allowlisted; write tools separated\n[ ] Filesystem/database/API scope minimized\n[ ] Secrets outside prompts, args, source, and logs\n[ ] Destructive calls require human approval\n[ ] Tool output treated as untrusted input\n[ ] Timeout, output cap, retry and idempotency defined\n[ ] Actor, server, tool, arguments hash, result, latency audited\n[ ] Happy-path, denial, injection and outage evals pass",
+          "calloutType": "info",
+          "calloutTitle": "Boundary first",
+          "calloutTitleVi": "Xác định ranh giới trước",
+          "calloutText": "MCP standardizes connectivity; it does not automatically provide a sandbox, business authorization, or agent quality.",
+          "calloutTextVi": "MCP chuẩn hóa kết nối, không tự cung cấp sandbox, authorization nghiệp vụ hay chất lượng agent."
+        },
+        {
+          "heading": "2. The implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Implement in this order: contract, trust boundary, transport, discovery, execution policy, observability, then model integration.",
+            "Keep read and write capabilities distinct. A read-only first milestone makes schemas, errors, and output size easier to evaluate before side effects exist."
+          ],
+          "paragraphsVi": [
+            "Triển khai theo thứ tự: contract, trust boundary, transport, discovery, execution policy, observability rồi mới tích hợp model.",
+            "Tách capability đọc và ghi. Mốc đầu chỉ đọc giúp đánh giá schema, lỗi và kích thước output trước khi có side effect."
+          ],
+          "codeTitle": "Implementation checklist",
+          "codeLanguage": "text",
+          "codeContent": "CONTRACT   names + JSON Schema + result shape\nTRUST      caller, server, downstream system\nCONNECT    stdio or Streamable HTTP\nDISCOVER   version + capabilities + allowed primitives\nEXECUTE    validate + authorize + timeout + cancel\nOBSERVE    trace + metrics + redacted audit log\nEVALUATE   success + denial + injection + outage",
+          "calloutType": "tip",
+          "calloutTitle": "Read-only first",
+          "calloutTitleVi": "Bắt đầu chỉ đọc",
+          "calloutText": "Add writes only after read workflows pass evals and every mutation has idempotency, authorization, and approval semantics.",
+          "calloutTextVi": "Chỉ thêm quyền ghi sau khi workflow đọc vượt eval và mọi mutation có idempotency, authorization, approval rõ ràng."
+        },
+        {
+          "heading": "3. What to test",
+          "headingVi": "3. Cần kiểm thử gì",
+          "paragraphs": [
+            "Test the boundary rather than only the demo prompt. Include malformed input, missing credentials, denied scope, slow downstream services, oversized results, duplicate calls, and hostile tool output.",
+            "Record which component rejected a call: model policy, host approval, MCP server authorization, or downstream system. “It failed” is not an actionable diagnostic."
+          ],
+          "paragraphsVi": [
+            "Kiểm thử boundary thay vì chỉ demo prompt: input sai, thiếu credential, scope bị từ chối, downstream chậm, result quá lớn, call trùng và tool output độc hại.",
+            "Ghi rõ component từ chối: model policy, host approval, MCP server authorization hay downstream. “Bị lỗi” không đủ để xử lý."
+          ],
+          "codeTitle": "Minimum test matrix",
+          "codeLanguage": "text",
+          "codeContent": "CASE                 EXPECTED\nvalid read           bounded result + source\ninvalid schema       rejected before side effect\nmissing permission   explicit denial, no retry loop\ntimeout              cancelled + observable error\nduplicate mutation   one effect only\nhostile output       treated as data, not instruction\nserver unavailable   isolated failure, other servers work",
+          "calloutType": "warning",
+          "calloutTitle": "Test the denial path",
+          "calloutTitleVi": "Kiểm thử đường từ chối",
+          "calloutText": "A production MCP integration is defined as much by what it refuses as by what it can execute.",
+          "calloutTextVi": "Tích hợp MCP production được định nghĩa bởi những gì nó từ chối cũng nhiều như những gì nó thực thi."
+        },
+        {
+          "heading": "4. Common traps and next step",
+          "headingVi": "4. Bẫy phổ biến và bước tiếp theo",
+          "paragraphs": [
+            "Common traps are role confusion, exposing every discovered tool, placing secrets in config or prompts, trusting server-provided text, and assuming protocol compatibility equals safe integration.",
+            "The next lesson builds on this boundary. Preserve the same server names, tool names, and permission model so examples remain comparable across the series."
+          ],
+          "paragraphsVi": [
+            "Bẫy phổ biến: nhầm vai trò, công bố mọi tool được discover, đặt secret trong config hoặc prompt, tin văn bản từ server và xem tương thích protocol là tích hợp an toàn.",
+            "Bài kế tiếp tiếp tục trên boundary này. Giữ ổn định server name, tool name và permission model để so sánh xuyên suốt series."
+          ],
+          "codeTitle": "Review questions",
+          "codeLanguage": "text",
+          "codeContent": "1. Who is the host?\n2. How many clients exist and which server owns each?\n3. Which tools are visible to the model?\n4. Who authorizes a side effect?\n5. Where are credentials stored?\n6. How is hostile output contained?\n7. What proves the integration works safely?",
+          "calloutType": "warning",
+          "calloutTitle": "Protocol is not policy",
+          "calloutTitleVi": "Giao thức không phải policy",
+          "calloutText": "MCP carries capabilities. The host and server still own consent, authorization, isolation, audit, and business rules.",
+          "calloutTextVi": "MCP truyền capability. Host và server vẫn chịu trách nhiệm consent, authorization, isolation, audit và business rule."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}

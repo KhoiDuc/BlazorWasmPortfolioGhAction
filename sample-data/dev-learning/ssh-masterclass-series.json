@@ -1,0 +1,640 @@
+{
+  "id": "ssh-masterclass-series",
+  "category": "devops",
+  "title": "Mastering SSH: Protocol, Port Forwarding, Bastion & Security Hardening",
+  "titleVi": "Tất Tần Tật Về SSH: Cài SSH Thì Làm Được Gì? Nền Tảng, Port Forwarding & Bảo Mật Thực Chiến",
+  "icon": "bi-terminal-split",
+  "color": "#10b981",
+  "badge": "DevOps & SysAdmin",
+  "description": "Comprehensive guide to SSH (Secure Shell): What can you do once SSH is installed, asymmetric key cryptography (Ed25519), SSH Port Forwarding / Tunneling (Local, Remote, Dynamic SOCKS5), Jump Hosts, VPS security hardening with Fail2ban & 2FA, and remote Windows Server & IIS automation with OpenSSH and Plink.",
+  "descriptionVi": "Cẩm nang toàn diện về SSH (Secure Shell): Cài SSH thì làm được gì? Bản chất giao thức, xác thực khóa Ed25519, làm chủ Port Forwarding (Local, Remote, Dynamic SOCKS5 Proxy), xuyên Bastion Host, Hardening bảo mật VPS với Fail2ban & 2FA, và thực chiến quản trị Windows Server / IIS từ xa bằng OpenSSH & Plink.",
+  "articles": [
+    {
+      "id": "ssh-article-1-fundamentals-and-capabilities",
+      "seriesId": "ssh-masterclass-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "What is SSH & What Can You Do Once SSH is Installed? The Ultimate Guide",
+      "titleVi": "Bản Chất SSH Là Gì? Cài SSH Server Thì Làm Được Gì? Giải Mã Sức Mạnh Giao Thức Port 22",
+      "readingTime": "14 phút đọc",
+      "publishedDate": "23/10/2026",
+      "summary": "Understand the core nature of SSH (Secure Shell - Port 22), how it replaced plaintext Telnet, and answer the fundamental question: 'What can you actually do with SSH?' From remote server management, encrypted file transfers (SCP/SFTP), Git over SSH, and SSH Tunneling to personal SOCKS5 proxies and automated CI/CD deployment.",
+      "summaryVi": "Giải mã bản chất giao thức SSH (Secure Shell - Port 22), so sánh sự khác biệt một trời một vực với Telnet ngày xưa (plaintext vs encrypted tunnel). Trả lời toàn diện câu hỏi: 'Cài SSH lên Server/VPS thì làm được những gì?': từ Remote Terminal quản trị máy chủ từ xa, truyền file an toàn (SCP/SFTP), Git over SSH, đào hầm Port Forwarding, biến VPS thành SOCKS5 Proxy vượt kiểm duyệt, đến tự động hóa triển khai DevOps / Ansible.",
+      "tags": [
+        "SSH",
+        "OpenSSH",
+        "Port 22",
+        "Linux",
+        "SysAdmin",
+        "DevOps"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Pain That Breathed Life Into SSH: The Death of Telnet & Rlogin",
+          "headingVi": "1. Nỗi Đau Khai Sinh Ra SSH: Sự Diệt Vong Của Kỷ Nguyên Plaintext Telnet",
+          "paragraphs": [
+            "In 1995, Tatu Ylönen, a researcher at Helsinki University of Technology, suffered a massive password-sniffing attack on his university network. The dominant protocols at the time — Telnet, rlogin, and FTP — transmitted everything in clear plaintext: usernames, passwords, commands, and returned payloads.",
+            "Anyone with a packet sniffer (like Wireshark or tcpdump) sitting on the same local network or ISP router could easily intercept confidential root credentials. This painful incident led Ylönen to design SSH-1 (Secure Shell), followed by SSH-2 as an IETF standard.",
+            "SSH is not just a command-line tool; it is a cryptographic network protocol operating at the Application Layer (default port 22). It establishes a cryptographically secure, encrypted, and integrity-protected tunnel between an SSH Client and an SSH Server over an untrusted, hostile network (the Internet)."
+          ],
+          "paragraphsVi": [
+            "Năm 1995, Tatu Ylönen, một nhà nghiên cứu tại Đại học Công nghệ Helsinki, đã chứng kiến một cuộc tấn công đánh cắp mật khẩu quy mô lớn trên toàn mạng lưới trường học. Thời điểm đó, các giao thức thống trị thế giới quản trị mạng là Telnet, rlogin và FTP — tất cả đều truyền tải dữ liệu dưới dạng văn bản thuần túy (Plaintext): từ username, password cho đến các lệnh thực thi.",
+            "Bất kỳ ai sở hữu một công cụ bắt gói tin (như Wireshark hay tcpdump) nằm cùng mạng LAN hoặc router trung gian đều có thể đọc trọn vẹn tài khoản root của máy chủ mà không tốn một giọt mồ hôi. Nỗi đau bảo mật này đã thúc đẩy Ylönen phát minh ra SSH-1 (Secure Shell), và sau đó chuẩn hóa thành SSH-2 bởi IETF.",
+            "SSH bản chất không chỉ là một câu lệnh terminal; nó là một giao thức mạng mật mã (cryptographic network protocol) chạy ở tầng ứng dụng (mặc định Port 22). Mục tiêu cốt lõi của SSH là kiến tạo một đường hầm được mã hóa (encrypted tunnel) và kiểm tra tính toàn vẹn (integrity) giữa SSH Client và SSH Server đi qua một môi trường mạng hoàn toàn không đáng tin cậy (Internet công cộng)."
+          ],
+          "codeTitle": "Telnet vs SSH Packet Comparison (Wireshark Analogy)",
+          "codeLanguage": "text",
+          "codeContent": "[TELNET - Port 23 - INSECURE PLAINTEXT]\nPacket Frame #42:\n  Source IP: 192.168.1.50 -> Dest IP: 192.168.1.100\n  Data: \"USER root\\r\\nPASS SuperSecretP@ss123\\r\\nrm -rf /var/log\\r\\n\"\n  => Bất kỳ ai bắt gói tin đều đọc được tài khoản mật khẩu ngay lập tức!\n\n[SSH-2 - Port 22 - ENCRYPTED TUNNEL]\nPacket Frame #42:\n  Source IP: 192.168.1.50 -> Dest IP: 192.168.1.100\n  Data: 0x4f3a8b9c... [AES-256-GCM / ChaCha20-Poly1305 Ciphertext]\n  => Hacker chỉ nhìn thấy các byte ngẫu nhiên vô nghĩa, bảo vệ 100% bí mật!",
+          "calloutType": "warning",
+          "calloutTitle": "Warning: Never Use Telnet or Plain FTP on Public Networks",
+          "calloutTitleVi": "Cảnh Báo: Tuyệt Đối Không Dùng Telnet Hoặc FTP Truyền Thống Ngoài Internet",
+          "calloutText": "Telnet and FTP are ancient protocols from an era where the internet was built on academic trust. Exposing Port 23 (Telnet) or Port 21 (FTP) to the public internet today is an invitation for credential harvesting bots within seconds.",
+          "calloutTextVi": "Telnet và FTP là các giao thức cổ xưa từ thời kỳ mạng internet chỉ gồm các nhà nghiên cứu tin tưởng lẫn nhau. Việc mở Port 23 (Telnet) hoặc Port 21 (FTP) ra internet công cộng ngày nay tương đương với việc trao tặng mật khẩu máy chủ cho các botnet tự động chỉ sau vài giây."
+        },
+        {
+          "heading": "2. What Can You Do Once SSH is Installed? 7 Superpowers Unlocked",
+          "headingVi": "2. Cài SSH Xong Thì Làm Được Gì? 7 Ứng Dụng Thực Tế Quyền Lực Nhất",
+          "paragraphs": [
+            "Many developers only know SSH as 'that command to open a remote Linux terminal'. However, installing and enabling an SSH server (OpenSSH) unlocks an entire suite of networking, data transfer, and automation capabilities:",
+            "1. Remote Headless Management: Administer any Linux/Unix/Windows server remotely via CLI. You can start/stop Docker containers, inspect system metrics (top, htop), edit configuration files (vim, nano), and view live logs (journalctl, tail -f) as if sitting directly at the physical machine.",
+            "2. Secure Fast File Transfer (SCP & SFTP): Completely replaces FTP. Using SCP (Secure Copy) or SFTP (SSH File Transfer Protocol), you can upload and download files over the existing encrypted SSH port without opening extra firewall ports. You can even mount a remote directory to your local filesystem using SSHFS.",
+            "3. Git over SSH (GitHub, GitLab, Self-hosted Gitea): Push and pull code using SSH Keypair authentication (`git@github.com:...`). You never need to enter your username, password, or renew short-lived Personal Access Tokens again.",
+            "4. SSH Port Forwarding / Tunneling: Create encrypted tunnels that bypass restrictive corporate firewalls or NATs, access private remote databases (MySQL, Redis, PostgreSQL), or expose your local development server to the internet without third-party services.",
+            "5. Dynamic SOCKS5 Proxy: Turn any $5/month VPS (in Singapore, US, Germany) into your personal private VPN/proxy with a single command (`ssh -D 1080 -N user@vps`). Route browser traffic through it to bypass ISP throttling, test geo-blocking, or encrypt public Wi-Fi traffic.",
+            "6. Headless Infrastructure Automation (Ansible, CI/CD, Terraform): Ansible works 100% agentless because it connects directly via SSH. GitHub Actions or GitLab CI runners deploy production releases smoothly by running remote script payloads over SSH.",
+            "7. Remote GUI & IDE Integration (VS Code Remote - SSH): The popular 'Remote - SSH' extension in VS Code connects to your remote server, runs a lightweight language server remotely, and lets you develop inside powerful cloud VMs while keeping your local laptop cool and responsive."
+          ],
+          "paragraphsVi": [
+            "Nhiều bạn lập trình viên mới chỉ nghĩ SSH là 'câu lệnh gõ vào terminal để mở shell Linux từ xa'. Thực tế, khi cài đặt và kích hoạt OpenSSH Server trên máy chủ hoặc máy cá nhân, bạn mở khóa một hệ sinh thái tính năng mạng, truyền dữ liệu và tự động hóa cực kỳ hùng mạnh:",
+            "1. Quản Trị Máy Chủ Không Cần Màn Hình (Headless Remote CLI): Thao tác trực tiếp trên mọi server Linux/Windows từ bất kỳ đâu trên thế giới. Bạn có thể bật tắt Docker container, theo dõi tải hệ thống (htop, free -m), sửa file config (vim, nano) và đọc log realtime (tail -f, journalctl) như thể đang cắm bàn phím trực tiếp vào server.",
+            "2. Truyền File Siêu Tốc & Bảo Mật Tuyệt Đối (SCP & SFTP): Khai tử hoàn toàn FTP. Dùng lệnh `scp` hoặc giao thức SFTP để tải file lên/xuống thông qua chính Port 22 đã mã hóa mà không cần mở thêm bất kỳ port nào trên Firewall. Thậm chí dùng `sshfs` để gắn ổ đĩa của server vào File Explorer của máy local.",
+            "3. Quản Lý Source Code Bằng Git over SSH (GitHub / GitLab): Đẩy và kéo mã nguồn qua URL `git@github.com:...` bằng SSH Key. Bạn không bao giờ phải gõ username/password thủ công, cũng không phải lo token xác thực PAT bị hết hạn giữa chừng.",
+            "4. Đào Hầm Dữ Liệu (SSH Port Forwarding / Tunneling): Tạo các đường hầm bảo mật xuyên qua tường lửa công ty, kết nối an toàn vào Database nội bộ (PostgreSQL, MySQL, Redis) không mở IP public, hoặc tự làm 'Ngrok miễn phí' để bắn web local ra internet.",
+            "5. Biến VPS Thành Proxy Riêng (Dynamic SOCKS5 Proxy): Chỉ bằng 1 dòng lệnh `ssh -D 1080 -N user@vps`, bạn biến một con VPS 5$/tháng ở Singapore thành một máy chủ Proxy/VPN cá nhân. Mọi traffic của trình duyệt đi qua hầm SSH mã hóa, giúp kiểm tra hiển thị theo địa lý (Geo-IP) và an toàn tuyệt đối trên Wi-Fi quán cafe.",
+            "6. Tự Động Hóa Hạ Tầng (Ansible, CI/CD Runner, Terraform): Công cụ DevOps Ansible hoạt động hoàn toàn không cần cài agent (Agentless) vì nó dùng chính SSH để đẩy cấu hình. GitHub Actions hay GitLab CI dễ dàng deploy ứng dụng lên server thông qua SSH script.",
+            "7. Lập Trình Trực Tiếp Trên Server Bằng VS Code Remote - SSH: Extension 'Remote - SSH' của VS Code kết nối vào server qua SSH, chạy language server trên máy chủ và render giao diện lên laptop của bạn. Laptop pin yếu vẫn code được project AI/Data hàng trăm Gigabyte trên Cloud!"
+          ],
+          "codeTitle": "Practical Commands Demonstrating SSH Versatility",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. Remote Shell\nssh -p 22 ubuntu@123.45.67.89\n\n# 2. Copy a production backup file to your laptop via SCP\nscp -P 22 ubuntu@123.45.67.89:/var/backups/db.dump.gz ./local_db.dump.gz\n\n# 3. Mount remote server directory to local folder via SSHFS\nsshfs ubuntu@123.45.67.89:/var/www/my-app ~/remote-mount-app/\n\n# 4. Turn VPS into a local SOCKS5 Proxy running on port 1080\nssh -D 1080 -C -N ubuntu@123.45.67.89\n\n# 5. Execute a command on server without opening an interactive shell\nssh ubuntu@123.45.67.89 \"docker ps --format 'table {{.Names}}\\t{{.Status}}'\"",
+          "calloutType": "tip",
+          "calloutTitle": "Tip: One Port to Rule Them All",
+          "calloutTitleVi": "Mẹo: Một Port 22 Duy Nhất Giải Quyết Toàn Bộ Nhu Cầu",
+          "calloutText": "Because SSH multiplexes shell, file transfer, and network tunnels over a single TCP port (port 22 by default), you only need to allow one inbound port through AWS Security Groups or Cloudflare, significantly shrinking your server's attack surface.",
+          "calloutTextVi": "Vì SSH gom toàn bộ luồng dữ liệu (Shell terminal, chuyển file SFTP, đường hầm Port Forwarding) qua một cổng TCP duy nhất, bạn chỉ cần mở đúng 1 port trên AWS Security Group hay Cloudflare Firewall. Điều này giúp thu hẹp bề mặt tấn công của máy chủ ở mức tối đa."
+        },
+        {
+          "heading": "3. Installing & Verifying OpenSSH Server (Ubuntu, Debian, RHEL & Windows)",
+          "headingVi": "3. Cài Đặt & Khởi Động OpenSSH Server Trên Các Nền Tảng",
+          "paragraphs": [
+            "Most cloud VPS providers (AWS EC2, DigitalOcean, Hetzner, Linode) come with OpenSSH Server pre-installed. However, on fresh on-premise installations, Raspberry Pi, home labs, or local virtual machines, you need to manually install and start the service.",
+            "On Ubuntu/Debian, install the `openssh-server` package, enable it to start on boot via `systemctl enable ssh`, and configure the Uncomplicated Firewall (UFW) to allow port 22 traffic.",
+            "On Windows 10/11 or Windows Server 2022, OpenSSH Server is available as an optional Windows Feature and can be installed via PowerShell."
+          ],
+          "paragraphsVi": [
+            "Hầu hết các nhà cung cấp Cloud VPS (AWS EC2, DigitalOcean, Hetzner, Linode) đều đã cài sẵn OpenSSH Server khi bạn khởi tạo máy ảo. Tuy nhiên, nếu bạn tự dựng máy chủ vật lý, Raspberry Pi, máy chủ gia đình (HomeLab) hoặc máy ảo VMware/VirtualBox, bạn cần tự cài đặt và kích hoạt dịch vụ.",
+            "Trên hệ điều hành Ubuntu/Debian, gói phần mềm chính là `openssh-server`. Sau khi cài đặt, bạn cần kích hoạt cho dịch vụ tự khởi động cùng hệ thống bằng `systemctl enable ssh` và mở tường lửa UFW cho phép cổng SSH.",
+            "Trên Windows 10/11 hoặc Windows Server, Microsoft đã tích hợp sẵn OpenSSH Server dưới dạng Optional Feature, có thể bật nhanh chóng qua PowerShell bằng quyền Administrator."
+          ],
+          "codeTitle": "Install & Start OpenSSH Server Commands",
+          "codeLanguage": "bash",
+          "codeContent": "# === UBUNTU / DEBIAN ===\n# Update repositories and install OpenSSH server\nsudo apt update && sudo apt install -y openssh-server\n\n# Check service status\nsudo systemctl status ssh\n\n# Ensure SSH starts automatically after reboot\nsudo systemctl enable ssh\nsudo systemctl start ssh\n\n# Open firewall port 22\nsudo ufw allow 22/tcp\nsudo ufw reload\n\n# === WINDOWS (Run as Administrator in PowerShell) ===\nAdd-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0\nStart-Service sshd\nSet-Service -Name sshd -StartupType 'Automatic'\nNew-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22",
+          "calloutType": "info",
+          "calloutTitle": "Info: Checking OpenSSH Process",
+          "calloutTitleVi": "Thông Tin: Kiểm Tra Dịch Vụ Đang Lắng Nghe",
+          "calloutText": "Run `sudo ss -tulpn | grep :22` on Linux to verify that `sshd` is actively listening for incoming TCP connections on port 22.",
+          "calloutTextVi": "Chạy lệnh `sudo ss -tulpn | grep :22` trên Linux để kiểm chứng chắc chắn tiến trình `sshd` đang ở trạng thái LISTEN trên cổng 22."
+        },
+        {
+          "heading": "4. Cryptographic Underpinnings: The Handshake & Symmetric Encryption",
+          "headingVi": "4. Cơ Chế Mật Mã Cốt Lõi: Quá Trình Bắt Tay & Mã Hóa Đối Xứng",
+          "paragraphs": [
+            "How does SSH ensure eavesdroppers cannot read your communication? The connection process relies on a clever combination of Asymmetric Cryptography (for identity verification and key exchange) and Symmetric Cryptography (for high-speed bulk data transfer):",
+            "Step 1: Host Key Verification & `known_hosts`. When your client connects to a server for the first time, the server presents its public Host Key. The client computes the host fingerprint and prompts: 'The authenticity of host... cannot be established. Are you sure you want to continue connecting?' Once confirmed, this key is saved in `~/.ssh/known_hosts`. If a hacker later performs a Man-in-the-Middle (MITM) attack with a forged server, your client detects a host key mismatch and halts immediately with 'WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!'.",
+            "Step 2: Key Exchange (Diffie-Hellman / ECDH). Using the Diffie-Hellman algorithm, the client and server negotiate a shared secret (Session Key) across an open connection without either party actually transmitting the key across the wire.",
+            "Step 3: Symmetric Encryption. Once the shared session key is agreed upon, all subsequent packets (including authentication passwords or SSH keys, terminal commands, and outputs) are encrypted symmetrically using fast, rock-solid algorithms such as AES-256-GCM or ChaCha20-Poly1305."
+          ],
+          "paragraphsVi": [
+            "Làm thế nào SSH đảm bảo kẻ nghe lén trên đường truyền không thể giải mã được dữ liệu? Kết nối SSH kết hợp tinh tế giữa Mật mã bất đối xứng (Asymmetric Cryptography) để xác thực danh tính và Mật mã đối xứng (Symmetric Cryptography) để mã hóa dữ liệu với tốc độ cao:",
+            "Bước 1: Xác thực máy chủ qua Host Key & file `known_hosts`. Khi bạn kết nối tới một server lần đầu tiên, server sẽ gửi cho bạn Host Key công khai của nó. Client tính toán mã vân tay (fingerprint) và hỏi bạn có tin tưởng không. Khi bạn chọn 'yes', vân tay này sẽ được lưu vào file `~/.ssh/known_hosts`. Nếu sau này có một kẻ tấn công giả mạo IP server để đứng giữa (Man-in-the-Middle), client sẽ lập tức phát hiện Host Key bị thay đổi và ngắt kết nối với cảnh báo đỏ rực 'WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!'.",
+            "Bước 2: Trao đổi khóa Diffie-Hellman (ECDH). Client và Server sử dụng thuật toán Diffie-Hellman để cùng nhau tính toán ra một 'Session Key' (khóa phiên chung) ngay trên đường truyền công cộng mà không để lộ khóa này cho bất kỳ ai nghe lén.",
+            "Bước 3: Mã hóa đối xứng toàn bộ phiên làm việc. Khi đã có Session Key, mọi thông tin tiếp theo — bao gồm cả quá trình gửi mật khẩu đăng nhập, dữ liệu phím gõ, kết quả lệnh terminal — đều được mã hóa đối xứng bằng các thuật toán cực nhanh như AES-256-GCM hoặc ChaCha20-Poly1305."
+          ],
+          "codeTitle": "SSH Handshake Sequence Flow",
+          "codeLanguage": "text",
+          "codeContent": "[CLIENT]                                                    [SERVER]\n   |                                                           |\n   | -------- (1) TCP 3-Way Handshake (SYN -> SYN/ACK) ------> |\n   | <------- (2) SSH Protocol Version Exchange -------------> |\n   |                                                           |\n   | <------- (3) Server Host Key + DH Key Exchange Init ----- |\n   |  [Client verifies Host Key against ~/.ssh/known_hosts]    |\n   | -------- (4) Client DH Exchange Reply ------------------> |\n   |  [Both independently compute shared Symmetric SESSION KEY]|\n   |                                                           |\n   | ================== ENCRYPTED TUNNEL ACTIVE ============= |\n   | <------- (5) User Authentication Request ---------------- |\n   | -------- (6) Public Key signature or Password ----------> |\n   | <------- (7) Authentication Succeeded (Welcome!) -------- |\n   |                                                           |\n   | <====== Encrypted Terminal Shell / SFTP / Tunnel =======> |",
+          "calloutType": "tip",
+          "calloutTitle": "Key Takeaway",
+          "calloutTitleVi": "Điểm Cốt Lõi Cần Nhớ",
+          "calloutText": "SSH uses asymmetric encryption to establish trust and create a session key, then switches to symmetric encryption for speed. Next in Bài 2, we dive into replacing passwords with Ed25519 Keypairs and organizing servers with `~/.ssh/config`.",
+          "calloutTextVi": "SSH dùng mã hóa bất đối xứng để bắt tay thiết lập niềm tin và sinh ra Session Key, sau đó chuyển sang mã hóa đối xứng để truyền dữ liệu với tốc độ cao nhất. Ở Bài 2, chúng ta sẽ mổ xẻ việc vứt bỏ password, tạo cặp khóa chuẩn Ed25519 và quản lý hàng chục server bằng `~/.ssh/config`."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "ssh-article-2-keypair-ed25519-and-ssh-config",
+      "seriesId": "ssh-masterclass-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Say Goodbye to Passwords: Ed25519 Keypairs & Mastering ~/.ssh/config",
+      "titleVi": "Tạm Biệt Mật Khẩu: Cặp Khóa Ed25519, Phân Phối Khóa & Vũ Khí Quản Lý Server ~/.ssh/config",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "23/10/2026",
+      "summary": "Why you must disable password authentication. In-depth comparison of RSA vs Ed25519, generating bulletproof keypairs with passphrases, deploying public keys via ssh-copy-id, fixing file permission traps, and configuring ~/.ssh/config to manage dozens of production servers with simple aliases.",
+      "summaryVi": "Tại sao tuyệt đối không được dùng Password để SSH? So sánh chi tiết RSA vs Ed25519, hướng dẫn tạo cặp khóa mã hóa với Passphrase, phân phối Public Key lên server bằng ssh-copy-id, xử lý bẫy phân quyền (Permission trap 700/600), và bí quyết dùng file ~/.ssh/config để quản lý hàng chục máy chủ một cách nhẹ nhàng.",
+      "tags": [
+        "SSH Key",
+        "Ed25519",
+        "RSA",
+        "ssh-config",
+        "Security",
+        "DevOps"
+      ],
+      "sections": [
+        {
+          "heading": "1. Why Password Authentication is a Critical Security Flaw",
+          "headingVi": "1. Tại Sao Xác Thực Bằng Mật Khẩu Là Tử Huyệt Bảo Mật Lớn Nhất",
+          "paragraphs": [
+            "If your server listens on port 22 and permits password authentication (`PasswordAuthentication yes`), it is under non-stop attack. Automated botnets continuously sweep IPv4 ranges, attempting thousands of dictionary combinations per hour against usernames like `root`, `admin`, `test`, `user`, and `ubuntu`.",
+            "Furthermore, passwords can be shoulder-surfed, phished, keylogged, or cracked if an employee reuses a leaked corporate password. In contrast, Public Key Cryptography makes brute-force attacks mathematically impossible (it would take trillions of years to guess a private key).",
+            "In SSH Key authentication, you hold a Private Key on your laptop (which never leaves your machine), while the Server stores your Public Key inside `~/.ssh/authorized_keys`. When you connect, the server sends a random cryptographic challenge. Your client signs this challenge with your private key. The server verifies the signature using your public key. If the math checks out, you're logged in instantly without transmitting any credentials across the wire."
+          ],
+          "paragraphsVi": [
+            "Nếu máy chủ của bạn mở cổng 22 và vẫn cho phép đăng nhập bằng mật khẩu (`PasswordAuthentication yes`), nó đang bị tấn công từng giây từng phút. Các mạng lưới botnet tự động liên tục quét toàn bộ dải IP trên internet, thực hiện hàng nghìn lượt thử từ điển (dictionary attack) mỗi giờ nhắm vào các tài khoản phổ biến như `root`, `admin`, `ubuntu`, `test`.",
+            "Chưa kể, mật khẩu rất dễ bị nhìn trộm, lừa đảo (phishing), dính phần mềm gián điệp keylogger hoặc bị lộ do thói quen dùng chung mật khẩu. Ngược lại, xác thực bằng cặp khóa mật mã (Public Key Authentication) khiến cho các cuộc tấn công brute-force trở nên bất khả thi về mặt toán học.",
+            "Cơ chế hoạt động: Bạn giữ Khóa Riêng Tư (Private Key) trên máy tính cá nhân (không bao giờ gửi đi đâu), trong khi Server lưu Khóa Công Khai (Public Key) của bạn trong file `~/.ssh/authorized_keys`. Khi kết nối, server gửi một chuỗi ngẫu nhiên (challenge). Client dùng Private Key ký lên chuỗi đó rồi gửi lại chữ ký. Server dùng Public Key để kiểm chứng chữ ký. Nếu khớp, bạn được cấp quyền truy cập ngay lập tức mà không có bất kỳ mật khẩu nào bị truyền qua mạng."
+          ],
+          "codeTitle": "Visualizing SSH Key Authentication Challenge-Response",
+          "codeLanguage": "text",
+          "codeContent": "[CLIENT (Laptop)]                                         [SERVER (VPS)]\nHolds: ~/.ssh/id_ed25519 (Private)            Holds: ~/.ssh/authorized_keys (Public)\n       ~/.ssh/id_ed25519.pub (Public)\n   |                                                        |\n   | -------- (1) \"I want to log in as user ubuntu\" ------> |\n   | <------- (2) Challenge: \"Sign this random string X\" -- |\n   |                                                        |\n   | [Client uses PRIVATE KEY to sign string X]             |\n   | -------- (3) Returns Cryptographic Signature --------> |\n   |                                                        |\n   |                                  [Server checks signature with]\n   |                                  [PUBLIC KEY in authorized_keys]\n   | <------- (4) Signature VALID -> Access Granted! ------ |",
+          "calloutType": "tip",
+          "calloutTitle": "Security Rule #1",
+          "calloutTitleVi": "Quy Tắc Vàng Về Bảo Mật Khóa",
+          "calloutText": "Your Private Key (`id_ed25519`) is your digital passport. Never copy it to a server, never email it, and never commit it to Git repositories. Only the Public Key (`id_ed25519.pub`) is meant to be shared.",
+          "calloutTextVi": "Khóa riêng tư Private Key (`id_ed25519`) là hộ chiếu điện tử của bạn. Tuyệt đối không copy Private Key lên server khác, không gửi qua chat/email, và không bao giờ commit vào Git. Chỉ duy nhất Khóa công khai (`id_ed25519.pub`) mới được phép chia sẻ."
+        },
+        {
+          "heading": "2. RSA vs Ed25519: Why You Should Modernize Today",
+          "headingVi": "2. RSA vs Ed25519: Vì Sao Bạn Nên Chuyển Sang Ed25519 Ngay Hôm Nay",
+          "paragraphs": [
+            "For decades, RSA was the gold standard. However, to remain cryptographically secure today, RSA keys must be at least 3072 or 4096 bits long. Long RSA keys produce bloated files, take noticeable CPU cycles to generate, and are susceptible to potential side-channel timing attacks.",
+            "Ed25519 is an implementation of the Edwards-curve Digital Signature Algorithm (EdDSA) using Curve25519. Created by cryptographer Daniel J. Bernstein, Ed25519 offers equivalent security to a 3072-bit RSA key with only 256 bits of key length!",
+            "Benefits of Ed25519: (1) Blazing fast key generation and signature verification. (2) Compact size (fits easily on a single terminal line). (3) Naturally resilient against side-channel and cache-timing attacks."
+          ],
+          "paragraphsVi": [
+            "Trong nhiều thập kỷ, thuật toán RSA là tiêu chuẩn mặc định. Tuy nhiên, để đảm bảo an toàn trước sức mạnh tính toán hiện nay, khóa RSA bắt buộc phải có độ dài tối thiểu từ 3072 đến 4096 bits. Khóa RSA dài khiến file phình to, tốn CPU để ký/xác thực và tiềm ẩn rủi ro tấn công qua kênh phụ (side-channel timing attack).",
+            "Ed25519 là một biến thể của thuật toán EdDSA chạy trên đường cong Edwards (Curve25519) do nhà mật mã học nổi tiếng Daniel J. Bernstein phát minh. Ed25519 mang lại độ bảo mật tương đương khóa RSA 3072-bit nhưng chiều dài khóa chỉ có vỏn vẹn 256 bits!",
+            "Ưu điểm vượt trội của Ed25519: (1) Tốc độ sinh khóa và xác thực chữ ký nhanh hơn gấp nhiều lần. (2) Kích thước cực kỳ nhỏ gọn (chỉ chiếm 1 dòng ngắn trên màn hình). (3) Thiết kế chống lại các kiểu tấn công khai thác thời gian CPU (side-channel attack)."
+          ],
+          "codeTitle": "Generating Modern Ed25519 Keypair with Passphrase",
+          "codeLanguage": "bash",
+          "codeContent": "# Generate a state-of-the-art Ed25519 keypair\nssh-keygen -t ed25519 -C \"khoi.nguyen@company.com\"\n\n# Prompts you will see:\n# Enter file in which to save the key (/home/user/.ssh/id_ed25519): [Press Enter]\n# Enter passphrase (empty for no passphrase): [ENTER A STRONG PASSPHRASE!]\n# Enter same passphrase again: [ENTER AGAIN]\n\n# Check the generated files in ~/.ssh:\n# id_ed25519     -> PRIVATE KEY (Permissions must be 600)\n# id_ed25519.pub -> PUBLIC KEY (Distribute this to servers)",
+          "calloutType": "warning",
+          "calloutTitle": "Always Protect Keys with a Passphrase",
+          "calloutTitleVi": "Luôn Đặt Passphrase Để Bảo Vệ Private Key",
+          "calloutText": "If your laptop is stolen or compromised and your private key has no passphrase, an attacker gets instant root access to all your servers. A passphrase encrypts your private key with AES-256 on disk. Use `ssh-agent` so you only have to type the passphrase once per session.",
+          "calloutTextVi": "Nếu laptop của bạn bị mất cắp hoặc bị nhiễm mã độc mà Private Key không có mật khẩu Passphrase, kẻ trộm sẽ chiếm ngay quyền root toàn bộ server của bạn. Passphrase giúp mã hóa file Private Key trên ổ cứng bằng AES-256. Dùng `ssh-agent` để bạn chỉ cần gõ passphrase một lần khi mở máy."
+        },
+        {
+          "heading": "3. Distributing Keys & Resolving the Classic 'Permission Trap'",
+          "headingVi": "3. Phân Phối Khóa Lên VPS & Xử Lý 'Bẫy Phân Quyền' (Permission Trap)",
+          "paragraphs": [
+            "To authorize your key on the server, your public key content must be appended to `~/.ssh/authorized_keys` on the remote server. The easiest and safest way to do this from Linux or macOS is via the `ssh-copy-id` utility.",
+            "The Linux Permission Trap: A very common beginner bug is when you paste your key manually, but SSH keeps prompting for a password or denies access. OpenSSH enforces strict permission checks: if the `.ssh` directory or `authorized_keys` file is writable by other users or groups, `sshd` quietly refuses to use it for security reasons!",
+            "Rule of thumb permissions: `~/.ssh` directory must be `chmod 700`, `authorized_keys` must be `chmod 600`, and the user's home directory must NOT be world-writable (`chmod 755` or `chmod 750`)."
+          ],
+          "paragraphsVi": [
+            "Để cấp quyền cho khóa trên server, nội dung của file Public Key (`id_ed25519.pub`) phải được đưa vào file `~/.ssh/authorized_keys` của tài khoản trên server. Cách nhanh nhất và chuẩn nhất trên Linux/macOS là dùng công cụ `ssh-copy-id`.",
+            "Bẫy Phân Quyền (Permission Trap) kinh điển: Rất nhiều bạn copy file public key thủ công lên server nhưng khi đăng nhập, SSH vẫn đòi mật khẩu hoặc báo lỗi 'Permission denied (publickey)'. Nguyên nhân là OpenSSH có cơ chế kiểm tra quyền cực kỳ nghiêm ngặt: Nếu thư mục `.ssh` hoặc file `authorized_keys` bị mở quyền ghi cho người khác (Group hoặc Others), `sshd` sẽ âm thầm từ chối khóa để ngăn chặn nguy cơ bị can thiệp file!",
+            "Quy tắc vàng về phân quyền Linux: Thư mục `~/.ssh` bắt buộc phải là `chmod 700` (chỉ chủ sở hữu đọc/ghi/chạy), file `authorized_keys` phải là `chmod 600` (chỉ chủ sở hữu đọc/ghi), và thư mục home của user không được phép chmod 777."
+          ],
+          "codeTitle": "Copy Key & Fix Permissions on Remote Server",
+          "codeLanguage": "bash",
+          "codeContent": "# Option 1: Use ssh-copy-id (Recommended)\nssh-copy-id -i ~/.ssh/id_ed25519.pub -p 22 ubuntu@123.45.67.89\n\n# Option 2: Manual copy via SSH pipeline (if ssh-copy-id is unavailable)\ncat ~/.ssh/id_ed25519.pub | ssh -p 22 ubuntu@123.45.67.89 \"mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys\"\n\n# If you encounter permission errors on the server, run this on the server:\nchmod 700 ~/.ssh\nchmod 600 ~/.ssh/authorized_keys\nchmod 755 ~",
+          "calloutType": "info",
+          "calloutTitle": "Info: Multiple Keys in authorized_keys",
+          "calloutTitleVi": "Thông Tin: Nhiều Khóa Trong authorized_keys",
+          "calloutText": "The `authorized_keys` file can contain hundreds of lines. Each line corresponds to a distinct public key. This allows multiple team members or CI/CD systems to access the server with their individual keys.",
+          "calloutTextVi": "File `authorized_keys` có thể chứa hàng chục đến hàng trăm dòng. Mỗi dòng tương ứng với 1 Public Key riêng biệt. Điều này cho phép nhiều thành viên trong team hoặc các hệ thống CI/CD truy cập vào server bằng khóa riêng của từng người."
+        },
+        {
+          "heading": "4. Mastering ~/.ssh/config: The Senior DevOps Superpower",
+          "headingVi": "4. Làm Chủ ~/.ssh/config: Vũ Khí Quản Lý Hàng Chục Server Của Senior DevOps",
+          "paragraphs": [
+            "Are you tired of remembering long commands like: `ssh -i ~/.ssh/project_aws_key.pem -p 2222 ubuntu@54.251.18.99`? Typing this dozens of times a day is error-prone and exhausting.",
+            "The SSH client configuration file located at `~/.ssh/config` allows you to declare human-readable aliases with custom ports, hostnames, usernames, private keys, and keep-alive intervals.",
+            "Once defined, you only type `ssh prod` or `ssh staging` and SSH automatically loads all the correct flags!"
+          ],
+          "paragraphsVi": [
+            "Bạn có cảm thấy mệt mỏi khi mỗi lần kết nối server lại phải lục tìm lệnh dài ngoằng: `ssh -i ~/.ssh/company_aws_key.pem -p 2222 ubuntu@54.251.18.99`? Gõ lại lệnh này hàng ngày không chỉ tốn thời gian mà còn rất dễ nhầm lẫn giữa môi trường Staging và Production.",
+            "File cấu hình SSH client tại đường dẫn `~/.ssh/config` trên máy tính cá nhân là vũ khí bí mật giúp bạn định nghĩa các bí danh (alias) cực kỳ gọn gàng. Bạn cấu hình sẵn IP, Port, User, và đường dẫn file Private Key cho từng máy chủ.",
+            "Khi đã thiết lập xong, bạn chỉ cần mở terminal và gõ `ssh prod` hoặc `ssh dev-db`, SSH sẽ tự động nạp toàn bộ tham số chuẩn xác 100%!"
+          ],
+          "codeTitle": "Sample Production ~/.ssh/config File",
+          "codeLanguage": "bash",
+          "codeContent": "# File location: ~/.ssh/config on your local machine\n# Global settings for all hosts\nHost *\n    ServerAliveInterval 60\n    ServerAliveCountMax 3\n    AddKeysToAgent yes\n    IdentitiesOnly yes\n\n# Production Singapore Cluster\nHost prod-app\n    HostName 54.251.18.99\n    User ubuntu\n    Port 2222\n    IdentityFile ~/.ssh/prod_ed25519\n\n# Staging Environment\nHost staging\n    HostName 13.212.45.67\n    User deployer\n    Port 22\n    IdentityFile ~/.ssh/staging_ed25519\n\n# Home Lab / Raspberry Pi\nHost homelab\n    HostName 192.168.1.150\n    User pi\n    IdentityFile ~/.ssh/id_ed25519",
+          "calloutType": "tip",
+          "calloutTitle": "Tip: ServerAliveInterval Prevents Disconnects",
+          "calloutTitleVi": "Mẹo: ServerAliveInterval Chống Treo Rớt Mạng",
+          "calloutText": "Adding `ServerAliveInterval 60` sends a subtle keep-alive ping to the server every 60 seconds. This prevents NAT routers or firewalls from dropping your idle SSH sessions while you are deep in thought or attending a meeting.",
+          "calloutTextVi": "Thêm directive `ServerAliveInterval 60` sẽ tự động gửi gói tin ping giữ kết nối mỗi 60 giây. Điều này ngăn chặn triệt để tình trạng các router NAT hoặc firewall nhà mạng tự động ngắt kết nối SSH khi bạn tạm dừng gõ phím để đi họp."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "ssh-article-3-port-forwarding-and-bastion-hosts",
+      "seriesId": "ssh-masterclass-series",
+      "lessonNumber": "Bài 3",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "SSH Tunneling & Port Forwarding Mastery: Local, Remote, SOCKS5 & Bastion Jump",
+      "titleVi": "Tuyệt Kỹ SSH Tunneling & Port Forwarding: Local, Remote, SOCKS5 & Bắn Xuyên Bastion Host",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "23/10/2026",
+      "summary": "Master the most powerful networking feature of SSH: Tunneling. Clear breakdown and hands-on examples for Local Port Forwarding (-L), Remote/Reverse Port Forwarding (-R, free Ngrok replacement), Dynamic SOCKS5 Proxy (-D), and traversing isolated private subnets via Bastion Jump Hosts with ProxyJump.",
+      "summaryVi": "Đi sâu vào tính năng mạng uy lực nhất của SSH: Đào đường hầm (SSH Tunneling). Phân biệt rành mạch và thực chiến cả 3 kiểu Port Forwarding: Local (-L), Remote/Reverse (-R làm Ngrok tự chế), Dynamic SOCKS5 Proxy (-D), và giải pháp kết nối an toàn vào Database nằm sâu trong Private Subnet qua Bastion Jump Host bằng ProxyJump.",
+      "tags": [
+        "SSH Tunnel",
+        "Port Forwarding",
+        "Bastion Host",
+        "Jump Host",
+        "SOCKS5",
+        "Networking"
+      ],
+      "sections": [
+        {
+          "heading": "1. The 3 Types of SSH Port Forwarding at a Glance",
+          "headingVi": "1. Phân Biệt Rõ Ràng 3 Kiểu SSH Port Forwarding Trong Thực Tế",
+          "paragraphs": [
+            "SSH Tunneling (Port Forwarding) allows you to wrap arbitrary TCP traffic inside an encrypted SSH connection. It is the Swiss Army knife for systems engineers, backend developers, and penetration testers.",
+            "There are three distinct flavors of Port Forwarding: Local (`-L`), Remote (`-R`), and Dynamic (`-D`). Mixing them up is one of the most frequent points of confusion among developers:",
+            "Local Port Forwarding (`ssh -L local_port:target_host:target_port`): Forwards traffic from your local machine through the SSH server to a destination accessible from the server.",
+            "Remote / Reverse Port Forwarding (`ssh -R remote_port:target_host:target_port`): Forwards traffic from a port on the remote SSH server back into your local machine or local network.",
+            "Dynamic Port Forwarding (`ssh -D local_port`): Turns the SSH client into a local SOCKS5 proxy server, routing arbitrary application traffic through the remote server on-demand."
+          ],
+          "paragraphsVi": [
+            "SSH Tunneling (hay còn gọi là Đào hầm Port Forwarding) cho phép bạn đóng gói bất kỳ lưu lượng mạng TCP nào vào bên trong một kết nối SSH đã được mã hóa bảo mật. Đây được ví như 'dao pha Thụy Sĩ' của các kỹ sư hệ thống, backend developer và chuyên gia bảo mật.",
+            "Có ba kiểu Port Forwarding cốt lõi: Local (`-L`), Remote (`-R`) và Dynamic (`-D`). Rất nhiều lập trình viên thường bị nhầm lẫn luồng đi của dữ liệu giữa 3 kiểu này:",
+            "Local Port Forwarding (`ssh -L local_port:target_host:target_port`): Mở một cổng trên máy bạn, chuyển tiếp toàn bộ traffic từ máy bạn qua server SSH để đến đích mà server có thể chạm tới.",
+            "Remote / Reverse Port Forwarding (`ssh -R remote_port:target_host:target_port`): Mở một cổng trên server SSH từ xa, hút toàn bộ traffic từ internet vào cổng đó rồi bắn ngược về cổng ứng dụng đang chạy ở máy local của bạn.",
+            "Dynamic Port Forwarding (`ssh -D local_port`): Biến client của bạn thành một SOCKS5 Proxy server cục bộ, cho phép trình duyệt hoặc bất kỳ app nào định tuyến traffic linh hoạt qua máy chủ từ xa theo nhu cầu."
+          ],
+          "codeTitle": "Port Forwarding Cheat Sheet Matrix",
+          "codeLanguage": "text",
+          "codeContent": "+-----------------------+--------+------------------------------------+---------------------------------------+\n| KIỂU FORWARDING       | CỜ LỆNH| CỔNG ĐƯỢC MỞ Ở ĐÂU?                | MỤC ĐÍCH THỰC CHIẾN CHÍNH             |\n+-----------------------+--------+------------------------------------+---------------------------------------+\n| Local Forwarding      | -L     | Máy Local của bạn                  | Vào DB/Redis nội bộ của Server        |\n| Remote (Reverse)      | -R     | Máy Server từ xa (VPS)             | Expose Web local ra ngoài (như Ngrok) |\n| Dynamic (SOCKS5)      | -D     | Máy Local (chế độ Proxy SOCKS5)    | Vượt tường lửa, ẩn IP duyệt web       |\n+-----------------------+--------+------------------------------------+---------------------------------------+",
+          "calloutType": "info",
+          "calloutTitle": "Info: Flags -N and -f",
+          "calloutTitleVi": "Thông Tin: Các Cờ -N và -f Rất Hay Đi Kèm",
+          "calloutText": "When creating tunnels, add `-N` (do not execute remote command/no shell) and `-f` (send SSH process to background). Example: `ssh -N -f -L ...` runs the tunnel silently in the background.",
+          "calloutTextVi": "Khi tạo đường hầm tunnel, hãy thêm cờ `-N` (không mở shell terminal) và cờ `-f` (chạy ngầm process SSH dưới background). Ví dụ: `ssh -N -f -L ...` sẽ giữ đường hầm chạy ngầm cực kỳ tiện lợi."
+        },
+        {
+          "heading": "2. Local Port Forwarding (-L): Accessing Internal Databases Securely",
+          "headingVi": "2. Local Port Forwarding (-L): Truy Cập Database/Redis Nội Bộ Của Server",
+          "paragraphs": [
+            "Scenario: In a secure architecture, your production PostgreSQL, MySQL, or Redis databases bind exclusively to `127.0.0.1` or a private subnet. They NEVER have public IP addresses. How can a developer use GUI tools like DBeaver, TablePlus, or pgAdmin on their laptop to query the database?",
+            "Solution: Local Port Forwarding. You run `ssh -L 5433:localhost:5432 ubuntu@vps_ip`. Your laptop opens port 5433. Whenever DBeaver connects to `localhost:5433`, SSH intercepts the packets, tunnels them encrypted across port 22 to the VPS, and the VPS forwards them to `localhost:5432`.",
+            "To the database engine, the connection appears to originate locally from `127.0.0.1`, keeping the database 100% hidden from internet scanners!"
+          ],
+          "paragraphsVi": [
+            "Kịch bản thực tế: Trong kiến trúc chuẩn bảo mật, Database PostgreSQL, MySQL hoặc Redis trên server production chỉ được phép bind vào địa chỉ nội bộ `127.0.0.1`. Chúng TUYỆT ĐỐI KHÔNG mở cổng ra ngoài internet. Vậy làm thế nào để lập trình viên ngồi ở nhà mở DBeaver, TablePlus hay pgAdmin trên laptop kết nối vào xem dữ liệu?",
+            "Giải pháp: Local Port Forwarding (`-L`). Bạn chạy lệnh: `ssh -L 5433:localhost:5432 ubuntu@vps_ip`. Lúc này máy laptop của bạn mở cổng 5433. Khi DBeaver kết nối vào `localhost:5433`, SSH trên máy bạn sẽ đóng gói dữ liệu, gửi mã hóa qua cổng 22 lên VPS, và VPS chuyển tiếp trực tiếp vào `localhost:5432`.",
+            "Đối với Database, nó chỉ thấy kết nối đến từ chính `127.0.0.1` của chính nó! Bạn vừa thao tác DBeaver mượt mà, vừa giữ Database an toàn tuyệt đối trước mọi đợt tấn công từ internet."
+          ],
+          "codeTitle": "Local Port Forwarding Commands for Databases",
+          "codeLanguage": "bash",
+          "codeContent": "# Forward local port 5433 to remote server's Postgres (5432)\nssh -L 5433:localhost:5432 -N ubuntu@production-vps\n\n# Now on your laptop, configure DBeaver / psql:\n# Host: localhost\n# Port: 5433\n# Database / User / Password: as configured on remote DB\n\n# Forward local port 6380 to remote server's Redis (6379)\nssh -L 6380:127.0.0.1:6379 -N ubuntu@production-vps\n\n# Forward local port 8080 to an internal staging microservice reachable by the VPS\nssh -L 8080:10.0.1.50:80 -N ubuntu@production-vps",
+          "calloutType": "tip",
+          "calloutTitle": "Tip: Target Does Not Have to Be Localhost",
+          "calloutTitleVi": "Mẹo: Đích Đến Không Bắt Buộc Phải Là Localhost Của VPS",
+          "calloutText": "In `ssh -L local_port:target_host:target_port`, `target_host` is resolved from the perspective of the remote SSH server. If the VPS has access to an internal AWS RDS instance (`mydb.internal.aws:5432`), you can forward directly to it!",
+          "calloutTextVi": "Trong cú pháp `-L local_port:target_host:target_port`, `target_host` được phân giải theo góc nhìn của server SSH. Nếu VPS có thể chạm tới một cụm AWS RDS nội bộ (`mydb.internal.aws:5432`), bạn hoàn toàn có thể trỏ target_host về thẳng RDS đó!"
+        },
+        {
+          "heading": "3. Remote / Reverse Port Forwarding (-R): Your Free DIY Ngrok",
+          "headingVi": "3. Remote / Reverse Port Forwarding (-R): Tự Làm 'Ngrok Miễn Phí' Cho Webhook",
+          "paragraphs": [
+            "Scenario: You are developing a payment gateway integration (Stripe, VNPay, MoMo) on your local laptop (`http://localhost:3000`). The third-party payment provider needs to send a Webhook POST request to your app, but your laptop is behind your home router's NAT (CGNAT) with no public IP.",
+            "Solution: Remote Port Forwarding (`-R`). If you own any public VPS, you can run: `ssh -R 8080:localhost:3000 ubuntu@vps_ip`. The remote VPS will open port 8080. When Stripe sends a webhook to `http://vps_ip:8080/webhook`, the VPS forwards that incoming HTTP request through the SSH tunnel straight into your laptop's port 3000!",
+            "Note on `GatewayPorts`: By default, OpenSSH server only binds remote forwarded ports to the loopback interface (`127.0.0.1`) on the VPS. To allow outside internet traffic to hit that port, you must set `GatewayPorts yes` in `/etc/ssh/sshd_config` on the VPS."
+          ],
+          "paragraphsVi": [
+            "Kịch bản thực tế: Bạn đang lập trình tính năng thanh toán (Stripe, VNPay, MoMo) trên máy laptop (`http://localhost:3000`). Cổng thanh toán yêu cầu gửi một Webhook POST về ứng dụng của bạn để xác nhận đơn hàng thành công. Tuy nhiên máy laptop của bạn nằm sau mạng Wi-Fi gia đình (NAT/CGNAT), không hề có IP tĩnh công khai.",
+            "Giải pháp: Remote (Reverse) Port Forwarding (`-R`). Bạn dùng chính con VPS có IP public để làm cầu nối: `ssh -R 8080:localhost:3000 ubuntu@vps_public`. Lúc này VPS sẽ mở cổng 8080. Khi Stripe bắn webhook vào `http://vps_public:8080/webhook`, VPS sẽ đẩy ngược gói tin qua đường hầm SSH về thẳng máy laptop của bạn!",
+            "Lưu ý quan trọng về `GatewayPorts`: Mặc định OpenSSH Server trên VPS chỉ cho phép bind cổng forward vào `127.0.0.1` của chính nó. Để người dùng hoặc webhook từ ngoài internet kết nối được vào cổng 8080 đó, bạn cần bật cấu hình `GatewayPorts yes` trong file `/etc/ssh/sshd_config` trên VPS."
+          ],
+          "codeTitle": "Reverse Port Forwarding Command & Config",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. On your VPS (/etc/ssh/sshd_config), ensure this setting exists:\n# GatewayPorts yes\n# (Then reload sshd: sudo systemctl reload ssh)\n\n# 2. On your local laptop, expose local port 3000 to VPS port 8080:\nssh -R 0.0.0.0:8080:localhost:3000 -N ubuntu@your-vps-ip\n\n# Now any external service sending traffic to http://your-vps-ip:8080\n# will immediately reach your local Node/ASP.NET app running on port 3000!",
+          "calloutType": "tip",
+          "calloutTitle": "Cost-Effective Alternative",
+          "calloutTitleVi": "Giải Pháp Tiết Kiệm Chi Phí",
+          "calloutText": "Instead of paying $10-$20/month for Ngrok or Cloudflare Tunnel Pro plans with strict bandwidth limits, a single $5 VPS gives you unlimited, custom-domain reverse forwarding without any vendor lock-in.",
+          "calloutTextVi": "Thay vì trả 10$ - 20$/tháng cho các gói Ngrok bị giới hạn băng thông và đổi URL liên tục, bạn tận dụng luôn con VPS có sẵn để tạo đường hầm reverse proxy không giới hạn và gắn tên miền riêng tùy ý."
+        },
+        {
+          "heading": "4. Dynamic Port Forwarding (-D) & Piercing Private Subnets via Bastion Host",
+          "headingVi": "4. Dynamic SOCKS5 Proxy (-D) & Bắn Xuyên Bastion Host (ProxyJump)",
+          "paragraphs": [
+            "Dynamic Port Forwarding (`-D`): Unlike `-L` and `-R` which forward single predefined ports, Dynamic Port Forwarding turns the SSH client into a full SOCKS5 Proxy server (`ssh -D 1080 -N user@vps`). SOCKS5 operates at Layer 5 and can proxy HTTP, HTTPS, FTP, or DNS traffic on the fly. Point your Chrome or Firefox proxy settings to `socks5://127.0.0.1:1080`, and all your browsing traffic exits securely from your remote VPS.",
+            "Traversing Isolated Bastion Hosts: In enterprise cloud architecture (AWS VPC, GCP VPC), production databases and backend worker instances are located in a Private Subnet with zero direct internet connectivity. The only machine exposed to the internet is a hardened 'Bastion Host' (or Jump Host).",
+            "Historically, engineers had to SSH into the Bastion, and then run another SSH command from the Bastion into the private server. This was tedious and forced you to store your private keys on the Bastion.",
+            "Modern Solution: OpenSSH `ProxyJump` (or the `-J` CLI flag). You connect directly from your laptop to the private server in one step (`ssh -J user@bastion user@private-ip`). The SSH client transparently tunnels the connection through the Bastion without exposing private keys to the Bastion!"
+          ],
+          "paragraphsVi": [
+            "Dynamic Port Forwarding (`-D`): Khác với `-L` và `-R` chỉ chuyển tiếp một cổng cố định, Dynamic Port Forwarding biến SSH client thành một máy chủ SOCKS5 Proxy hoàn chỉnh (`ssh -D 1080 -N user@vps`). SOCKS5 hoạt động ở tầng 5 (Session Layer), hỗ trợ định tuyến mọi giao thức HTTP, HTTPS, FTP hay DNS. Bạn chỉ cần cấu hình trình duyệt trỏ vào `socks5://127.0.0.1:1080`, mọi lượt lướt web sẽ mang địa chỉ IP của VPS.",
+            "Vấn đề kiến trúc Bastion Host (Jump Host): Trong các hệ thống Cloud doanh nghiệp (AWS VPC), toàn bộ Database và Backend server đều nằm trong Private Subnet không có IP public. Máy chủ duy nhất có IP public để vào mạng là một con Bastion Host được khóa cổng tối đa.",
+            "Ngày xưa, kỹ sư phải SSH vào Bastion Host, rồi từ Bastion Host gõ tiếp lệnh SSH vào máy nội bộ. Cách này vừa phiền toái vừa nguy hiểm vì buộc phải để file Private Key trên máy trung gian Bastion.",
+            "Giải pháp hiện đại: Sử dụng cơ chế `ProxyJump` (cờ lệnh `-J`). Bạn kết nối từ laptop đến thẳng máy nội bộ chỉ bằng 1 dòng lệnh: `ssh -J user@bastion user@10.0.1.50`. Client của bạn tự động tạo hầm xuyên qua Bastion mà không cần lưu bất kỳ private key nào trên Bastion!"
+          ],
+          "codeTitle": "Dynamic SOCKS5 & ProxyJump Configuration",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. Create a Dynamic SOCKS5 Proxy on port 1080\nssh -D 1080 -C -N ubuntu@singapore-vps\n# Test proxy with curl:\ncurl --socks5 127.0.0.1:1080 https://api.ipify.org\n# Returns the IP of your Singapore VPS!\n\n# 2. CLI syntax to jump through a Bastion Host\nssh -J ubuntu@bastion.company.com:22 ubuntu@10.0.1.50\n\n# 3. Best Practice: Configure ProxyJump in ~/.ssh/config:\nHost bastion\n    HostName bastion.company.com\n    User ubuntu\n    IdentityFile ~/.ssh/bastion_key\n\nHost prod-internal-db\n    HostName 10.0.1.50\n    User ubuntu\n    ProxyJump bastion\n    IdentityFile ~/.ssh/internal_db_key\n\n# Now just type: ssh prod-internal-db (SSH jumps automatically!)",
+          "calloutType": "tip",
+          "calloutTitle": "Tip: Combine ProxyJump with Local Forwarding",
+          "calloutTitleVi": "Mẹo: Kết Hợp ProxyJump Với Local Forwarding",
+          "calloutText": "You can combine `-J` and `-L`! Running `ssh -J ubuntu@bastion -L 5433:10.0.1.50:5432 ubuntu@10.0.1.50 -N` lets DBeaver on your laptop connect to a private RDS instance deep inside an AWS VPC with zero public exposure.",
+          "calloutTextVi": "Bạn hoàn toàn có thể kết hợp `-J` và `-L` cùng lúc: `ssh -J ubuntu@bastion -L 5433:10.0.1.50:5432 ubuntu@10.0.1.50 -N`. DBeaver trên laptop của bạn kết nối thẳng vào database nằm sâu trong Private Subnet của AWS cực kỳ bảo mật."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "ssh-article-4-vps-security-hardening-production",
+      "seriesId": "ssh-masterclass-series",
+      "lessonNumber": "Bài 4",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "VPS Hardening Checklist: Disabling Passwords, Custom Ports, Fail2ban & 2FA",
+      "titleVi": "Hardening Bảo Mật VPS Tối Đa: Tắt Password, Đổi Port, Chống Brute-Force Bằng Fail2ban & 2FA",
+      "readingTime": "20 phút đọc",
+      "publishedDate": "23/10/2026",
+      "summary": "Transform your Linux VPS into an impenetrable fortress. Production hardening checklist for sshd_config, banning root login, eradicating password authentication, moving off port 22, configuring Fail2ban to automatically jail attackers into iptables, and integrating Google Authenticator 2FA/MFA for SSH.",
+      "summaryVi": "Biến máy chủ Linux VPS thành pháo đài bất khả xâm phạm. Check-list hardening chuẩn Production cho file sshd_config: cấm đăng nhập root, triệt tiêu 100% mật khẩu (chỉ dùng SSH Key), đổi port mặc định, cài đặt Fail2ban tự động tống giam IP botnet vào iptables, và tích hợp xác thực 2 lớp (2FA) Google Authenticator.",
+      "tags": [
+        "Security Hardening",
+        "Fail2ban",
+        "2FA",
+        "sshd_config",
+        "Linux Security",
+        "Production"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Hostile Reality of the Public Internet",
+          "headingVi": "1. Thực Trạng Chiến Trường Internet: Vừa Bật VPS Là Bị Tấn Công Ngay Lập Tức",
+          "paragraphs": [
+            "Within minutes of provisioning a fresh VPS on AWS, DigitalOcean, or Linode, check your auth log: `sudo tail -f /var/log/auth.log` (Debian/Ubuntu) or `sudo journalctl -u ssh -f`. You will be shocked by a non-stop flood of automated login attempts from botnets located across China, Russia, Brazil, and North America.",
+            "These botnets scan the entire IPv4 address space 24/7/365. If you leave password authentication enabled with a weak password, your server will be compromised within hours and turned into a cryptocurrency miner, DDoS zombie, or proxy relay.",
+            "Hardening SSH is not an optional optimization — it is the mandatory first line of defense for every production infrastructure."
+          ],
+          "paragraphsVi": [
+            "Chỉ trong vòng 5 phút sau khi bạn bấm khởi tạo một con VPS mới trên AWS, DigitalOcean hay Linode, hãy mở log xác thực: `sudo tail -f /var/log/auth.log` (Debian/Ubuntu) hoặc `sudo journalctl -u ssh -f`. Bạn sẽ chứng kiến một dòng chảy không ngừng nghỉ của các lượt thử đăng nhập thất bại từ các botnet trên toàn cầu.",
+            "Các mạng botnet này rà quét toàn bộ 4 tỷ địa chỉ IPv4 24/7/365. Nếu bạn để chế độ đăng nhập bằng mật khẩu (`PasswordAuthentication yes`) kết hợp với một mật khẩu không đủ mạnh, máy chủ của bạn sẽ bị chiếm quyền trong vài giờ và lập tức bị biến thành trâu cày tiền ảo (crypto miner) hoặc điểm phát tán tấn công DDoS.",
+            "Hardening (Gia cố bảo mật) cho SSH Server không phải là một tùy chọn thêm cho vui — đó là bước đi sinh tồn bắt buộc đầu tiên của bất kỳ kỹ sư hệ thống nào trước khi đưa server vào vận hành thực tế."
+          ],
+          "codeTitle": "Actual SSH Brute-Force Log Excerpt (/var/log/auth.log)",
+          "codeLanguage": "text",
+          "codeContent": "Oct 23 04:12:01 vps sshd[18492]: Failed password for root from 185.220.101.5 port 42112 ssh2\nOct 23 04:12:04 vps sshd[18495]: Failed password for invalid user admin from 185.220.101.5 port 42118 ssh2\nOct 23 04:12:07 vps sshd[18498]: Failed password for invalid user test from 185.220.101.5 port 42124 ssh2\nOct 23 04:12:10 vps sshd[18501]: Failed password for invalid user oracle from 185.220.101.5 port 42130 ssh2\nOct 23 04:12:13 vps sshd[18504]: Failed password for invalid user postgres from 185.220.101.5 port 42136 ssh2\n... (Hàng chục nghìn lượt thử mỗi ngày nếu không chặn!)",
+          "calloutType": "warning",
+          "calloutTitle": "Golden Safety Rule Before Changing sshd_config",
+          "calloutTitleVi": "Quy Tắc Vàng Trước Khi Sửa sshd_config: Đừng Để Tự Khóa Cửa!",
+          "calloutText": "ALWAYS keep an active, open SSH session running in one terminal window while editing `/etc/ssh/sshd_config`. Open a second terminal window to test logging in. If anything breaks, you still have the first session alive to fix it!",
+          "calloutTextVi": "LUÔN LUÔN giữ nguyên một cửa sổ terminal SSH đang kết nối thành công khi chỉnh sửa file `/etc/ssh/sshd_config`. Hãy mở một cửa sổ terminal THỨ HAI để test đăng nhập thử. Nếu lỡ cấu hình sai, bạn vẫn còn cửa sổ thứ nhất để sửa lại, tránh bị khóa cửa đứng ngoài vĩnh viễn!"
+        },
+        {
+          "heading": "2. The Golden Configuration for /etc/ssh/sshd_config",
+          "headingVi": "2. Bảng Cấu Hình Vàng Cho /etc/ssh/sshd_config Chuẩn Production",
+          "paragraphs": [
+            "OpenSSH Server is configured via `/etc/ssh/sshd_config`. Here are the essential directives that eliminate 99.9% of automated attacks:",
+            "1. `PermitRootLogin no`: Disallows direct login as the `root` superuser. Attackers always know the username `root` exists. By forcing logins through a non-root sudoer user (e.g. `ubuntu` or `deployer`), attackers must guess both the username AND possess the private key.",
+            "2. `PasswordAuthentication no`: Shuts down password authentication completely. Only cryptographic SSH keys can authenticate.",
+            "3. `PubkeyAuthentication yes`: Enables SSH public key authentication.",
+            "4. `Port 2222`: Moving SSH from the default port 22 to an arbitrary non-standard port (like 2222, 22022) does not make you immune to targeted attacks, but it immediately cuts out 98% of dumb internet noise and log clutter.",
+            "5. `MaxAuthTries 3`: Terminates the connection after 3 failed attempts, throttling attackers.",
+            "6. `X11Forwarding no`: Disables graphical forwarding unless specifically required."
+          ],
+          "paragraphsVi": [
+            "OpenSSH Server được điều khiển bởi file cấu hình `/etc/ssh/sshd_config`. Dưới đây là các chỉ thị bảo mật cốt lõi giúp triệt tiêu 99.9% các đợt rà quét botnet tự động:",
+            "1. `PermitRootLogin no`: Cấm tuyệt đối đăng nhập trực tiếp bằng tài khoản `root`. Kẻ tấn công luôn biết chắc chắn trên Linux có user tên là `root`. Buộc đăng nhập qua một user phụ có quyền sudo (ví dụ `ubuntu`, `khoinguyen`) sẽ buộc hacker phải đoán trúng cả username và phải có private key.",
+            "2. `PasswordAuthentication no`: Đóng vĩnh viễn tính năng xác thực bằng mật khẩu. Chỉ có người sở hữu SSH Key hợp lệ mới có thể vào được server.",
+            "3. `PubkeyAuthentication yes`: Bật xác thực bằng cặp khóa công khai.",
+            "4. `Port 2222`: Chuyển cổng SSH từ 22 sang một cổng phi tiêu chuẩn (ví dụ 2222 hoặc 28222). Việc này không làm server an toàn hơn về mặt mật mã học nhưng giúp loại bỏ ngay lập tức 98% các botnet quét tự động, giúp file log sạch sẽ tinh tươm.",
+            "5. `MaxAuthTries 3`: Giới hạn tối đa 3 lần thử xác thực sai trong một phiên kết nối.",
+            "6. `X11Forwarding no`: Tắt chuyển tiếp đồ họa X11 nếu không thực sự cần thiết để giảm thiểu rủi ro."
+          ],
+          "codeTitle": "Production sshd_config Snippet & Verification",
+          "codeLanguage": "bash",
+          "codeContent": "# Edit sshd configuration with root privileges\nsudo nano /etc/ssh/sshd_config\n\n# Ensure these settings are uncommented and configured:\nPort 2222\nPermitRootLogin no\nPasswordAuthentication no\nPubkeyAuthentication yes\nAuthorizedKeysFile .ssh/authorized_keys\nChallengeResponseAuthentication no\nKbdInteractiveAuthentication no\nMaxAuthTries 3\nClientAliveInterval 300\nClientAliveCountMax 2\n\n# CRITICAL STEP: Test configuration syntax BEFORE restarting service!\nsudo sshd -t\n# (If sshd -t outputs nothing, the syntax is 100% valid!)\n\n# Update firewall for new port BEFORE restarting:\nsudo ufw allow 2222/tcp\nsudo ufw reload\n\n# Reload SSH service\nsudo systemctl reload ssh",
+          "calloutType": "info",
+          "calloutTitle": "Info: Testing with sshd -t",
+          "calloutTitleVi": "Thông Tin: Luôn Chạy sshd -t Trước Khi Reload",
+          "calloutText": "Running `sshd -t` tests the configuration file for syntax errors without restarting the daemon. If you made a typo, it will report the exact line number so you can fix it safely.",
+          "calloutTextVi": "Lệnh `sshd -t` sẽ kiểm tra cú pháp của file cấu hình mà không khởi động lại dịch vụ. Nếu bạn gõ nhầm một chữ, nó sẽ báo ngay số dòng lỗi để bạn sửa, tránh làm chết tiến trình sshd."
+        },
+        {
+          "heading": "3. Fail2ban: The Automated IP Banning Shield",
+          "headingVi": "3. Cài Đặt & Cấu Hình Fail2ban: Lá Chắn Tự Động Tống Giam IP Kẻ Tấn Công",
+          "paragraphs": [
+            "Even after changing ports, persistent scanners may eventually find your new port. This is where Fail2ban comes in.",
+            "Fail2ban is an intrusion prevention framework written in Python. It monitors log files (such as `/var/log/auth.log`) for suspicious activities, such as multiple failed authentication attempts. When an IP exceeds a defined threshold (e.g. 3 failures within 5 minutes), Fail2ban automatically writes an active firewall rule into `iptables` or `nftables` to reject or drop all incoming packets from that IP for a designated ban time (e.g. 24 hours).",
+            "Best practice: Always create a local configuration file at `/etc/fail2ban/jail.local` so your custom overrides are not erased during package upgrades."
+          ],
+          "paragraphsVi": [
+            "Kể cả khi bạn đã đổi cổng, những con bot quét toàn dải port vẫn có thể tìm ra cổng SSH mới của bạn. Đây chính là lúc vũ khí Fail2ban phát huy tác dụng tối thượng.",
+            "Fail2ban là một hệ thống phòng thủ xâm nhập tự động. Nó liên tục theo dõi các file log của hệ thống (như `/var/log/auth.log`). Khi một địa chỉ IP có hành vi đáng ngờ (ví dụ nhập sai thông tin 3 lần trong vòng 5 phút), Fail2ban sẽ lập tức tạo một rule trên tường lửa `iptables` hoặc `nftables` để chặn đứng (DROP/REJECT) toàn bộ lưu lượng từ IP đó trong vòng 24 giờ.",
+            "Quy tắc chuẩn: Không sửa trực tiếp file `jail.conf`, mà hãy tạo file ghi đè `/etc/fail2ban/jail.local` để các cấu hình riêng không bị mất khi cập nhật hệ điều hành."
+          ],
+          "codeTitle": "Install & Configure Fail2ban for SSH",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. Install Fail2ban\nsudo apt install -y fail2ban\n\n# 2. Create custom jail.local configuration\nsudo nano /etc/fail2ban/jail.local\n\n# Add the following block:\n[DEFAULT]\nbantime  = 1d         # Ban malicious IP for 1 day\nfindtime = 10m        # Look back window of 10 minutes\nmaxretry = 3          # Ban after 3 failed attempts\nbanaction = ufw       # Use UFW or iptables-multiport\n\n[sshd]\nenabled = true\nport    = 2222        # Set to your customized SSH port!\nlogpath = %(sshd_log)s\nbackend = systemd\n\n# 3. Restart Fail2ban\nsudo systemctl restart fail2ban\nsudo systemctl enable fail2ban\n\n# 4. Check jail status & see banned IPs:\nsudo fail2ban-client status sshd\n\n# 5. Unban an accidental IP (e.g. your own IP):\nsudo fail2ban-client set sshd unbanip 1.2.3.4",
+          "calloutType": "tip",
+          "calloutTitle": "Tip: Whitelist Your Office/Home IP",
+          "calloutTitleVi": "Mẹo: Đưa IP Của Bạn Vào ignoreip",
+          "calloutText": "Add `ignoreip = 127.0.0.1/8 ::1 your.static.office.ip` in `/etc/fail2ban/jail.local` so Fail2ban never accidentally bans your own development machine if someone in your office mistypes a command.",
+          "calloutTextVi": "Thêm directive `ignoreip = 127.0.0.1/8 ::1 <IP_nha_ban>` vào file `jail.local` để Fail2ban không bao giờ vô tình khóa nhầm chính địa chỉ IP của bạn khi thao tác thử nghiệm."
+        },
+        {
+          "heading": "4. Ultimate Level Defense: 2FA with Google Authenticator & SSH Agent Forwarding",
+          "headingVi": "4. Nâng Cấp Tận Răng: Xác Thực 2 Lớp (2FA) Google Authenticator & SSH Agent",
+          "paragraphs": [
+            "For mission-critical production servers holding sensitive financial or customer data, you can require Two-Factor Authentication (2FA/MFA) in addition to SSH keys.",
+            "Using `libpam-google-authenticator`, an engineer logging into the server must provide BOTH: (1) Their Ed25519 Private Key from their laptop, AND (2) A time-based 6-digit OTP code (TOTP) from the Google Authenticator app on their mobile phone. Even if an attacker steals the developer's laptop and private key, they cannot access the server without the phone!",
+            "Safe Key Management with SSH Agent Forwarding (`ssh -A`): When you need to jump from Server A to Server B, never copy your private key to Server A. Instead, run `ssh-add ~/.ssh/id_ed25519` on your laptop and use Agent Forwarding (`ssh -A user@serverA`). Server A can authenticate to Server B using your local laptop's agent without Server A ever touching your actual private key file!"
+          ],
+          "paragraphsVi": [
+            "Đối với các máy chủ production quan trọng lưu trữ dữ liệu tài chính hoặc thông tin khách hàng nhạy cảm, bạn có thể triển khai Xác Thực 2 Lớp (2FA / MFA) kết hợp cùng SSH Key.",
+            "Bằng cách sử dụng module `libpam-google-authenticator`, khi đăng nhập, kỹ sư bắt buộc phải có đủ 2 yếu tố: (1) Khóa riêng tư Ed25519 trên laptop cá nhân, VÀ (2) Mã OTP 6 số biến đổi theo thời gian (TOTP) từ ứng dụng Google Authenticator trên điện thoại. Kể cả khi hacker trộm được laptop của kỹ sư, chúng vẫn hoàn toàn bất lực vì không có điện thoại!",
+            "Quản trị khóa an toàn với SSH Agent Forwarding (`ssh -A`): Khi bạn cần đứng từ Server A để clone git hoặc nhảy sang Server B, tuyệt đối không copy file Private Key lên Server A. Thay vào đó, hãy dùng `ssh-add` trên laptop và bật cờ `-A` (Agent Forwarding). Server A sẽ mượn phiên ký số từ agent trên laptop của bạn để xác thực với Server B mà bản thân Server A không hề chạm được vào file Private Key gốc!"
+          ],
+          "codeTitle": "Setting Up Google Authenticator 2FA for SSH",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. Install Google Authenticator PAM module\nsudo apt install -y libpam-google-authenticator\n\n# 2. Run initial setup for your user (generates QR code)\ngoogle-authenticator\n# Answer:\n# Do you want authentication tokens to be time-based (y/n): y\n# Scan the QR code with your phone app!\n# Save the emergency scratch codes in a secure password manager!\n# Update the .google_authenticator file (y/n): y\n# Disallow multiple uses of the same token (y/n): y\n# Increase time skew window (y/n): n\n# Rate limit to 3 logins per 30 seconds (y/n): y\n\n# 3. Configure PAM: /etc/pam.d/sshd\n# Add to the bottom of the file:\n# auth required pam_google_authenticator.so nullok\n\n# 4. Configure /etc/ssh/sshd_config:\n# KbdInteractiveAuthentication yes\n# AuthenticationMethods publickey,keyboard-interactive\n\n# 5. Reload SSH service\nsudo systemctl reload ssh",
+          "calloutType": "tip",
+          "calloutTitle": "Hardening Complete",
+          "calloutTitleVi": "Hoàn Tất Lộ Trình Hardening",
+          "calloutText": "With Ed25519 keys, password authentication disabled, custom ports, Fail2ban active, and 2FA enforced, your VPS has achieved enterprise-grade military-level security compliance.",
+          "calloutTextVi": "Với cặp khóa Ed25519, khai tử mật khẩu, đổi port, kích hoạt lá chắn Fail2ban và xác thực 2 lớp 2FA, máy chủ VPS của bạn đã đạt tiêu chuẩn an toàn bảo mật cấp độ doanh nghiệp cao nhất."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "ssh-article-5-windows-openssh-plink-iis-automation",
+      "seriesId": "ssh-masterclass-series",
+      "lessonNumber": "Bài 5",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 5,
+      "title": "Remote Windows Server & IIS Administration via OpenSSH and Plink (PuTTY Link)",
+      "titleVi": "Thực Chiến Quản Trị Windows Server & IIS Từ Xa Bằng OpenSSH Và Plink (PuTTY Link): Tự Động Hóa Không Cần RDP",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "24/10/2026",
+      "summary": "Master headless Windows Server administration without sluggish RDP: Install and configure OpenSSH Server on Windows Server, set PowerShell as the default SSH shell, leverage Plink (PuTTY Link CLI) on your client machine, manage IIS remotely (restarting web server, recycling AppPools, managing sites via appcmd & PowerShell, live W3C log streaming), and build automated 1-click deployment scripts.",
+      "summaryVi": "Cẩm nang thực chiến quản trị Windows Server từ xa không cần mở Remote Desktop (RDP) nặng nề: Hướng dẫn cài đặt OpenSSH Server trên Windows Server, đổi default shell sang PowerShell, cài đặt và sử dụng Plink (PuTTY Link CLI) từ máy client, điều khiển và 'vọc vạch' IIS (bật/tắt site, recycle AppPool, sửa web.config, soi log W3C realtime) và xây dựng script 1-click tự động hóa triển khai ứng dụng.",
+      "tags": [
+        "OpenSSH Windows",
+        "Plink",
+        "PuTTY",
+        "IIS",
+        "Windows Server",
+        "PowerShell",
+        "Automation",
+        "SysAdmin"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Pain of Remote Desktop (RDP) & The OpenSSH + Plink Solution",
+          "headingVi": "1. Nỗi Đau Remote Desktop (RDP) & Vì Sao Nên Dùng OpenSSH + Plink?",
+          "paragraphs": [
+            "For decades, the standard way to administer a Windows Server has been RDP (Remote Desktop Protocol - Port 3389). However, RDP has noticeable drawbacks: (1) Heavy and resource-intensive, consuming significant CPU, RAM, and bandwidth. (2) Highly sensitive to network latency, causing annoying cursor lag and screen freezing over slow connections. (3) Cannot be easily integrated into automated CI/CD pipelines or headless batch scripts.",
+            "Imagine you just need to restart a stuck IIS application pool or inspect the last 20 lines of a production log file. Opening RDP, waiting for user session login, loading desktop tiles, and navigating the GUI takes minutes.",
+            "The modern solution: Install OpenSSH Server directly on Windows Server, and use Plink (PuTTY Link CLI) on your client workstation or CI/CD runner. You get instantaneous command execution, rock-solid security over Port 22, and the ability to script any Windows/IIS task in seconds."
+          ],
+          "paragraphsVi": [
+            "Trong suốt nhiều năm, cách thức phổ biến nhất để quản trị một chiếc máy chủ Windows Server là mở Remote Desktop (RDP qua cổng 3389). Thế nhưng, RDP tồn tại những nỗi đau rất lớn: (1) Rất nặng nề, ngốn nhiều tài nguyên CPU, RAM và băng thông của server. (2) Phụ thuộc nhiều vào độ trễ mạng (latency), nếu mạng yếu hoặc kết nối từ xa thì chuột bị giật lag, màn hình bị xé hình rất khó chịu. (3) Hoàn toàn bất khả thi nếu muốn nhúng vào các pipeline tự động hóa CI/CD hoặc chạy script âm thầm dưới nền (headless automation).",
+            "Hãy tưởng tượng: Bạn chỉ muốn tái khởi động (recycle) một Application Pool đang bị treo RAM trên IIS, hoặc muốn liếc nhanh 20 dòng cuối của file log để xem website vừa phát sinh lỗi gì. Việc phải bật RDP lên, chờ đăng nhập phiên làm việc, load toàn bộ giao diện Desktop rồi click chuột qua từng menu là vô cùng tốn thời gian và rườm rà.",
+            "Giải pháp hiện đại và tinh gọn: Cài đặt OpenSSH Server trực tiếp lên Windows Server, và dùng Plink (PuTTY Link CLI) từ máy làm việc hoặc máy chủ build. Bạn có thể gửi lệnh điều khiển tức thì, mã hóa an toàn qua Port 22, và 'vọc vạch' tự động hóa toàn bộ hệ sinh thái Windows / IIS một cách nhẹ nhàng như mây."
+          ],
+          "codeTitle": "RDP GUI vs OpenSSH + Plink Architecture Comparison",
+          "codeLanguage": "text",
+          "codeContent": "[CÁCH TRUYỀN THỐNG: RDP (Port 3389)]\nClient Laptop ===(RDP Session: Đồ họa màn hình nặng nề, lag, chậm)===> Windows Server\n  * Phải đăng nhập màn hình đồ họa\n  * Không tự động hóa bằng script batch/CI-CD được\n  * Tốn băng thông và tài nguyên server\n\n[CÁCH HIỆN ĐẠI: OPENSSH SERVER + PLINK (Port 22)]\nClient Machine ---(Plink.exe / SSH: Payload dòng lệnh mã hóa siêu nhẹ)---> Windows Server (OpenSSH)\n  * Tốc độ phản hồi tính bằng mili-giây\n  * Điều khiển trực tiếp IIS qua PowerShell / appcmd / iisreset\n  * Nhúng thẳng vào file script .bat / .ps1 để deploy 1-click hoặc tự động hóa CI/CD!",
+          "calloutType": "tip",
+          "calloutTitle": "Tip: What is Plink?",
+          "calloutTitleVi": "Mẹo: Plink (PuTTY Link) Thực Chất Là Gì?",
+          "calloutText": "Plink (PuTTY Link) is the command-line companion tool inside the famous PuTTY suite. While PuTTY opens an interactive GUI window, Plink is a pure CLI binary (`plink.exe`) specifically engineered for running remote commands from batch scripts, PowerShell, and CI/CD automation without interactive UI prompts.",
+          "calloutTextVi": "Plink (viết tắt của PuTTY Link) là công cụ dòng lệnh (CLI) nằm trong bộ phần mềm PuTTY nổi tiếng. Trong khi PuTTY chuyên mở cửa sổ giao diện tương tác, thì Plink (`plink.exe`) được thiết kế riêng biệt để chạy các lệnh SSH trực tiếp từ Command Prompt, PowerShell hoặc script tự động hóa mà không làm bật bất kỳ cửa sổ đồ họa nào."
+        },
+        {
+          "heading": "2. Installing & Configuring OpenSSH Server on Windows Server",
+          "headingVi": "2. Cài Đặt & Cấu Hình OpenSSH Server Trên Windows Server (Server-Side)",
+          "paragraphs": [
+            "OpenSSH Server has been officially supported by Microsoft as an integrated Windows Feature since Windows Server 2019 and Windows 10/11. Installation takes only a few PowerShell commands executed with Administrator privileges.",
+            "Step 1: Check if the OpenSSH capability is present and install `OpenSSH.Server~~~~0.0.1.0`. Step 2: Start the `sshd` service and configure it to run automatically on system boot (`Set-Service -Name sshd -StartupType 'Automatic'`). Step 3: Ensure Windows Defender Firewall allows incoming TCP traffic on Port 22.",
+            "CRITICAL WINDOWS SSH TRAP #1 (Default Shell): By default, Windows OpenSSH launches `cmd.exe`. To unlock the full power of Windows Server administration, IIS automation, and object pipelines, you MUST configure PowerShell as the default SSH shell via the Windows Registry.",
+            "CRITICAL WINDOWS SSH TRAP #2 (Administrator Authorized Keys): If your SSH user belongs to the local `Administrators` group on Windows, OpenSSH will NOT read `C:\\Users\\<user>\\.ssh\\authorized_keys`! Instead, it strictly requires keys in `C:\\ProgramData\\ssh\\administrators_authorized_keys` with restricted ACL permissions (only SYSTEM and Administrators)."
+          ],
+          "paragraphsVi": [
+            "Kể từ Windows Server 2019 và Windows 10/11 trở đi, Microsoft đã tích hợp chính thức OpenSSH Server thành một tính năng (Windows Feature) có sẵn trong hệ điều hành. Việc cài đặt chỉ mất vỏn vẹn vài dòng lệnh chạy trong PowerShell với quyền Administrator.",
+            "Bước 1: Kiểm tra gói tính năng và cài đặt `OpenSSH.Server~~~~0.0.1.0`. Bước 2: Khởi động dịch vụ `sshd` và chuyển chế độ khởi động sang tự động (`Automatic`). Bước 3: Mở cổng TCP 22 trên tường lửa Windows Defender Firewall.",
+            "BẪY KINH ĐIỂN SỐ 1 TRÊN WINDOWS (Default Shell): Mặc định khi đăng nhập SSH vào Windows, bạn sẽ rơi vào Command Prompt (`cmd.exe`) rất thô sơ. Để khai thác toàn bộ sức mạnh quản trị IIS, điều khiển service và xử lý chuỗi lệnh cao cấp, bạn BẮT BUỘC phải chuyển shell mặc định của OpenSSH sang `PowerShell.exe` bằng cách thêm một khóa trong Registry.",
+            "BẪY KINH ĐIỂN SỐ 2 (authorized_keys của quyền Administrator): Trên Windows, nếu tài khoản của bạn thuộc nhóm `Administrators`, OpenSSH sẽ KHÔNG thèm đọc file `C:\\Users\\<user>\\.ssh\\authorized_keys`! Thay vào đó, nó bắt buộc phải nằm tại đường dẫn hệ thống `C:\\ProgramData\\ssh\\administrators_authorized_keys` và phải phân quyền ACL nghiêm ngặt (chỉ cho phép SYSTEM và Administrators truy cập)."
+          ],
+          "codeTitle": "Full OpenSSH Server Setup Script for Windows Server (PowerShell Admin)",
+          "codeLanguage": "powershell",
+          "codeContent": "# === CHẠY TRÊN WINDOWS SERVER BẰNG POWERSHELL ADMIN ===\n\n# 1. Kiểm tra và Cài đặt OpenSSH Server\nGet-WindowsCapability -Online | Where-Object Name -like 'OpenSSH.Server*'\nAdd-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0\n\n# 2. Khởi động dịch vụ sshd và đặt chế độ tự khởi động cùng Windows\nStart-Service sshd\nSet-Service -Name sshd -StartupType 'Automatic'\n\n# 3. Mở cổng 22 trên Windows Defender Firewall\nNew-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' \\\n    -DisplayName 'OpenSSH Server (sshd)' \\\n    -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22\n\n# 4. ĐỔI DEFAULT SHELL TỪ CMD.EXE SANG POWERSHELL.EXE (RẤT QUAN TRỌNG!)\nNew-ItemProperty -Path \"HKLM:\\SOFTWARE\\OpenSSH\" \\\n    -Name DefaultShell \\\n    -Value \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" \\\n    -PropertyType String -Force\n\n# 5. CẤU HÌNH SSH KEY CHO USER ADMINISTRATOR (NẾU DÙNG KEY THAY VÌ PASSWORD)\n$adminKeyPath = \"C:\\ProgramData\\ssh\\administrators_authorized_keys\"\nif (-not (Test-Path $adminKeyPath)) { New-Item -ItemType File -Path $adminKeyPath -Force }\n# Dán public key của bạn vào file này\n# Sửa phân quyền ACL chuẩn để OpenSSH không từ chối khóa:\nicacls.exe $adminKeyPath /inheritance:r\nicacls.exe $adminKeyPath /grant \"SYSTEM:(F)\"\nicacls.exe $adminKeyPath /grant \"BUILTIN\\Administrators:(F)\"\n\n# Khởi động lại sshd để áp dụng toàn bộ thay đổi\nRestart-Service sshd\nWrite-Host \"[SUCCESS] OpenSSH Server tren Windows Server da san sang!\" -ForegroundColor Green",
+          "calloutType": "warning",
+          "calloutTitle": "Warning: The administrators_authorized_keys Trap",
+          "calloutTitleVi": "Cảnh Báo: Bẫy Quyền ACL administrators_authorized_keys",
+          "calloutText": "If SSH rejects your public key when connecting as Administrator, check `C:\\ProgramData\\ssh\\logs\\sshd.log`. 99% of the time, it is caused by inherited Windows permissions on the `administrators_authorized_keys` file. Running the `icacls` commands above fixes it instantly.",
+          "calloutTextVi": "Nếu bạn kết nối bằng tài khoản Administrator mà SSH vẫn cứ đòi mật khẩu hoặc từ chối khóa, hãy mở log `C:\\ProgramData\\ssh\\logs\\sshd.log`. 99% nguyên nhân là file `administrators_authorized_keys` bị dính thừa kế quyền (inheritance). Chạy 3 lệnh `icacls` ở trên sẽ xử lý triệt để trong 1 giây."
+        },
+        {
+          "heading": "3. Installing & Mastering Plink (PuTTY Link) on the Client Machine",
+          "headingVi": "3. Cài Đặt & Làm Chủ Plink (PuTTY Link) Trên Máy Client (Client-Side)",
+          "paragraphs": [
+            "With OpenSSH Server running on your remote Windows Server, you need a lightweight, headless client tool on your development laptop or CI/CD machine. This is where Plink (`plink.exe`) shines.",
+            "How to install Plink on Windows: (1) Using `winget`: `winget install PuTTY.PuTTY` (which automatically places `plink.exe`, `putty.exe`, `pscp.exe` in your system PATH). (2) Using Chocolatey: `choco install putty`. (3) Or download the single portable `plink.exe` binary from the official PuTTY website.",
+            "Essential Plink command-line flags you must know: `-ssh` (specifies SSH protocol), `-pw <password>` (supplies password non-interactively for quick prototyping), `-i <private_key.ppk>` (authenticates using a PuTTY Private Key), and critically `-batch` (disables all interactive prompts, making it bulletproof for automated batch scripts).",
+            "Testing your first remote command: Run `plink -ssh user@server_ip -pw your_pass \"Get-ComputerInfo | Select-Object WindowsProductName, OsUptime\"`. Notice how the command runs remotely and prints the result right onto your local terminal without any GUI overhead!"
+          ],
+          "paragraphsVi": [
+            "Sau khi OpenSSH Server đã chạy mượt mà trên máy chủ Windows Server từ xa, bạn cần một công cụ client nhỏ gọn, không giao diện trên máy tính làm việc hoặc server CI/CD. Đó chính là sân khấu của Plink (`plink.exe`).",
+            "Cách cài đặt Plink trên máy Client: (1) Dùng lệnh Windows Package Manager: `winget install PuTTY.PuTTY` (lệnh này sẽ tự động đưa `plink.exe`, `putty.exe`, `pscp.exe` vào biến môi trường PATH của hệ thống). (2) Dùng Chocolatey: `choco install putty`. (3) Hoặc tải trực tiếp file `plink.exe` duy nhất từ trang chủ PuTTY rồi thả vào một thư mục bất kỳ.",
+            "Các cờ lệnh tối quan trọng của Plink cần nắm chắc: `-ssh` (chỉ định giao thức SSH), `-pw <password>` (truyền mật khẩu trực tiếp cho các tình huống thử nghiệm nhanh), `-i <private_key.ppk>` (xác thực bằng file khóa riêng tư của PuTTY), và đặc biệt là `-batch` (tắt toàn bộ các hộp thoại hỏi tương tác, giúp script chạy thông suốt không bao giờ bị treo chờ người dùng nhấn Enter).",
+            "Thử nghiệm câu lệnh đầu tiên: Chạy `plink -ssh user@server_ip -pw your_pass \"Get-ComputerInfo | Select-Object WindowsProductName, OsUptime\"`. Bạn sẽ thấy thông tin hệ điều hành của server từ xa hiện ra ngay lập tức trên terminal máy của bạn mà không tốn một giọt tài nguyên GUI!"
+          ],
+          "codeTitle": "Plink Practical Syntax & Remote Execution Examples",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. Kết nối thử nghiệm nhanh bằng Username & Password\nplink -ssh Administrator@192.168.1.100 -pw \"SuperSecretPass123!\" \"hostname\"\n\n# 2. Kết nối chuẩn bảo mật bằng SSH Key (.ppk) với cờ -batch (Dành cho Automation)\nplink -batch -i \"C:\\Keys\\winserver.ppk\" Administrator@192.168.1.100 \"Get-Date\"\n\n# 3. Chạy một đoạn script PowerShell kiểm tra service IIS từ máy Client:\nplink -batch -i \"C:\\Keys\\winserver.ppk\" Administrator@192.168.1.100 \"Get-Service -Name w3svc | Select-Object Name, Status, StartType\"\n\n# 4. Kiểm tra Top 5 tiến trình ngốn RAM nhiều nhất trên Windows Server:\nplink -batch -i \"C:\\Keys\\winserver.ppk\" Administrator@192.168.1.100 \"Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 5 ProcessName, @{Name='RAM (MB)';Expression={[math]::Round($_.WorkingSet64/1MB,2)}}\"",
+          "calloutType": "tip",
+          "calloutTitle": "Tip: Converting OpenSSH Key to PuTTY .ppk",
+          "calloutTitleVi": "Mẹo: Chuyển Đổi SSH Key (id_ed25519) Sang Định Dạng .ppk",
+          "calloutText": "Plink expects private keys in PuTTY's `.ppk` format. If you generated an OpenSSH keypair (`ssh-keygen`), you can easily convert your private key to `.ppk` using `puttygen.exe`: Open PuTTYgen -> Conversions -> Import Key -> Select `id_ed25519` -> Save private key as `mykey.ppk`.",
+          "calloutTextVi": "Plink sử dụng định dạng khóa riêng tư `.ppk` của PuTTY. Nếu bạn đã có cặp khóa OpenSSH tạo từ `ssh-keygen` (`id_ed25519`), bạn có thể đổi sang `.ppk` cực nhanh bằng công cụ `puttygen.exe`: Mở PuTTYgen -> Menu Conversions -> Import Key -> Chọn file `id_ed25519` -> Nhấn 'Save private key' để lưu thành `mykey.ppk`."
+        },
+        {
+          "heading": "4. Hands-on IIS Administration Recipes via Plink (No RDP Needed)",
+          "headingVi": "4. Tuyệt Kỹ 'Vọc Vạch' & Quản Trị IIS Từ Xa Bằng Plink (Không Cần RDP)",
+          "paragraphs": [
+            "Once OpenSSH and Plink are married together, IIS (Internet Information Services) administration becomes an absolute joy. You have three primary weapons at your disposal on the remote Windows Server: `iisreset.exe`, `appcmd.exe` (the robust built-in IIS CLI tool located in `C:\\Windows\\System32\\inetsrv\\`), and native PowerShell IIS cmdlets (`WebAdministration` / `IISAdministration`).",
+            "Recipe 1 - Restarting IIS & Checking Status: When the web server is unresponsive, instead of opening RDP and opening IIS Manager GUI, a single Plink command triggers `iisreset /restart` or queries `iisreset /status` in milliseconds.",
+            "Recipe 2 - Recycling Stuck Application Pools: In real-world production, .NET web applications occasionally leak memory or lock files. You can recycle a specific AppPool without affecting other websites on the server using `appcmd.exe recycle apppool /apppool.name:\"MyAppPool\"`.",
+            "Recipe 3 - Starting, Stopping & Listing Web Sites: Enumerate all configured websites with `appcmd.exe list site`, or start/stop a specific site on-demand.",
+            "Recipe 4 - Live W3C Log Streaming (The Linux tail -f equivalent on Windows!): IIS stores incoming HTTP access logs in `C:\\inetpub\\logs\\LogFiles\\W3SVC*\\`. By running `Get-Content ... -Tail 30 -Wait` over Plink, you can monitor HTTP status codes (200, 404, 500) streaming live on your client terminal!",
+            "Recipe 5 - Inspecting & Tweaking web.config: Read remote configuration keys or update connection strings without downloading the entire file."
+          ],
+          "paragraphsVi": [
+            "Khi OpenSSH Server và Plink đã được kết hợp ăn ý, việc quản trị IIS (Internet Information Services) trở thành một trải nghiệm cực kỳ sướng tay. Bạn sở hữu 3 vũ khí hủy diệt trên máy chủ từ xa: `iisreset.exe`, `appcmd.exe` (công cụ dòng lệnh chính thống siêu mạnh của IIS nằm tại `C:\\Windows\\System32\\inetsrv\\`), và các lệnh PowerShell chuyên dụng (`WebAdministration` / `IISAdministration`).",
+            "Công thức 1 - Kiểm tra trạng thái & Restart IIS: Khi web server bị đơ hoặc vừa cập nhật chứng chỉ SSL, thay vì mở RDP rồi click chuột trong IIS Manager, chỉ cần 1 câu lệnh Plink là bạn có thể thực hiện `iisreset /restart` hoặc xem `iisreset /status` trong chớp mắt.",
+            "Công thức 2 - Tái khởi động (Recycle) Application Pool: Trong môi trường thực tế, ứng dụng web .NET đôi khi bị rò rỉ RAM (memory leak) hoặc bị deadlock. Bạn có thể giải phóng bộ nhớ ngay lập tức bằng lệnh recycle riêng AppPool đó mà không hề làm gián đoạn các website khác: `appcmd.exe recycle apppool /apppool.name:\"MyAppPool\"`.",
+            "Công thức 3 - Liệt kê, Bật và Tắt Website: Lấy toàn bộ danh sách website đang chạy cùng ID và Bindings bằng `appcmd.exe list site`, hoặc bật/tắt một website cụ thể khi cần bảo trì.",
+            "Công thức 4 - Soi log IIS trực tiếp theo thời gian thực (Tính năng `tail -f` kinh điển trên Windows): IIS ghi log truy cập HTTP vào thư mục `C:\\inetpub\\logs\\LogFiles\\W3SVC*\\`. Nhờ Plink đẩy lệnh `Get-Content ... -Tail 30 -Wait`, bạn có thể ngồi tại máy cá nhân xem từng dòng request 200, 404, 500 bắn về màn hình theo thời gian thực!",
+            "Công thức 5 - Đọc và kiểm tra file cấu hình web.config từ xa: Xem nhanh nội dung các thẻ cấu hình nhạy cảm mà không cần tải cả file về máy."
+          ],
+          "codeTitle": "Practical IIS Management Recipes via Plink",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. KIỂM TRA TRẠNG THÁI VÀ RESTART TOÀN BỘ DỊCH VỤ IIS\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"iisreset /status\"\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"iisreset /restart\"\n\n# 2. LIỆT KÊ TẤT CẢ WEBSITE ĐANG CHẠY TRÊN IIS\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"C:\\Windows\\System32\\inetsrv\\appcmd.exe list site\"\n\n# 3. RECYCLE APPLICATION POOL (GIẢI PHÓNG RAM CHO SITE CỤ THỂ KHÔNG LÀM CHẾT CÁC SITE KHÁC)\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"C:\\Windows\\System32\\inetsrv\\appcmd.exe recycle apppool /apppool.name:\\\"DefaultAppPool\\\"\"\n\n# 4. STOP HOẶC START MỘT WEBSITE KHI CẦN BẢO TRÌ\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"C:\\Windows\\System32\\inetsrv\\appcmd.exe stop site /site.name:\\\"MyBlazorPortfolio\\\"\"\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"C:\\Windows\\System32\\inetsrv\\appcmd.exe start site /site.name:\\\"MyBlazorPortfolio\\\"\"\n\n# 5. SOI LOG TRUY CẬP IIS REALTIME (HTTP REQUEST LIVE STREAMING NHƯ TAIL -F)\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"Get-ChildItem -Path 'C:\\inetpub\\logs\\LogFiles\\W3SVC1' | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object { Get-Content $_.FullName -Tail 20 -Wait }\"\n\n# 6. ĐỌC NHANH NỘI DUNG WEB.CONFIG CỦA WEBSITE TỪ XA\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"Get-Content 'C:\\inetpub\\wwwroot\\MyBlazorPortfolio\\web.config' -TotalCount 40\"",
+          "calloutType": "info",
+          "calloutTitle": "Info: The Power of appcmd.exe",
+          "calloutTitleVi": "Thông Tin: Sức Mạnh Tuyệt Đối Của appcmd.exe",
+          "calloutText": "`appcmd.exe` is the native command-line management tool included with every IIS installation. It is lightning-fast and requires no special PowerShell module imports. Any operation you can perform in the graphical IIS Manager console can be executed via `appcmd`.",
+          "calloutTextVi": "`appcmd.exe` là công cụ dòng lệnh nguyên bản có sẵn trong mọi bản cài đặt IIS. Nó thực thi cực nhanh và không yêu cầu import module PowerShell rườm rà. Bất kỳ thao tác click chuột nào bạn làm được trên giao diện đồ họa IIS Manager đều có thể thực hiện chính xác bằng `appcmd`."
+        },
+        {
+          "heading": "5. Automation Mastery: 1-Click Deploy Script & SSH Tunneling into Private IIS",
+          "headingVi": "5. Tự Động Hóa Thực Chiến: Script 1-Click Deploy & Đào Hầm Tunnel Vào IIS Nội Bộ",
+          "paragraphs": [
+            "Now let's assemble everything into two high-value production workflows:",
+            "Workflow 1: The 1-Click Build, Upload & IIS Recycle Script. Instead of manually copying DLL files via Remote Desktop clipboard, you can write a simple `.bat` or `.ps1` script on your local machine. It uses `dotnet publish` to build your app, `pscp.exe` (PuTTY SCP) to securely copy the files to `C:\\inetpub\\wwwroot\\`, and `plink.exe` to recycle the AppPool and verify the site responds with HTTP 200.",
+            "Workflow 2: SSH Port Forwarding into a Private IIS Web Server. In many corporate environments, the Windows Server sits inside a private subnet (e.g. `192.168.1.100` or AWS VPC) without a public IP on port 80/443; only Port 22 SSH is accessible via a VPN or jump host. Using Plink Local Port Forwarding (`plink -N -L 8080:localhost:80 ...`), you can map the remote IIS web server directly to `http://localhost:8080` in your local laptop browser!",
+            "With OpenSSH and Plink in your toolbelt, Windows Server administration feels just as nimble, powerful, and scriptable as a Linux DevOps workflow."
+          ],
+          "paragraphsVi": [
+            "Bây giờ, hãy ghép nối tất cả các kỹ thuật trên thành hai kịch bản tự động hóa giá trị nhất trong thực tế:",
+            "Kịch bản 1: Viết Script 1-Click Build, Upload & Tái khởi động IIS. Thay vì phải copy từng file DLL qua clipboard của Remote Desktop rồi paste thủ công, bạn chỉ cần tạo 1 file script `.bat` hoặc `.ps1` ngay trên máy local. Script này sẽ tự động: Chạy `dotnet publish` để build source code -> Dùng `pscp.exe` (PuTTY SCP) bắn toàn bộ file lên thư mục `C:\\inetpub\\wwwroot\\` -> Dùng `plink.exe` để recycle AppPool và test kết quả trả về HTTP 200 OK.",
+            "Kịch bản 2: Đào hầm Port Forwarding xem Website IIS nội bộ. Rất nhiều trường hợp máy chủ Windows Server nằm sâu trong mạng LAN công ty hoặc Private Subnet (chỉ có IP nội bộ `192.168.1.100`), không mở cổng 80/443 ra ngoài mà chỉ mở duy nhất cổng 22 SSH. Nhờ tính năng Local Port Forwarding của Plink (`plink -N -L 8080:localhost:80 ...`), bạn có thể ánh xạ cổng web của IIS từ xa về thẳng `http://localhost:8080` trên trình duyệt máy tính cá nhân!",
+            "Với sự phối hợp của OpenSSH và Plink, việc quản trị Windows Server giờ đây trở nên thanh thoát, tốc độ và đậm chất DevOps không thua kém gì thế giới Linux."
+          ],
+          "codeTitle": "1-Click Deploy Script & Plink Port Forwarding Tunnel",
+          "codeLanguage": "bash",
+          "codeContent": "# ==========================================================================\n# KỊCH BẢN 1: FILE DEPLOY TỰ ĐỘNG (deploy-to-iis.bat trên máy Client)\n# ==========================================================================\n@echo off\necho [1/4] Dang build va publish ung dung Blazor / ASP.NET...\ndotnet publish -c Release -o .\\publish_output\n\necho [2/4] Uploading files len Windows Server qua pscp.exe...\npscp -batch -r -i C:\\Keys\\winserver.ppk .\\publish_output\\* Administrator@192.168.1.100:C:/inetpub/wwwroot/MyBlazorPortfolio/\n\necho [3/4] Ra lenh cho IIS recycle AppPool qua plink.exe...\nplink -batch -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100 \"C:\\Windows\\System32\\inetsrv\\appcmd.exe recycle apppool /apppool.name:\\\"MyBlazorPortfolioAppPool\\\"\"\n\necho [4/4] Kiem tra ket qua Web HTTP Response...\ncurl -I http://192.168.1.100\necho [HOAN TAT] Deploy thanh cong khong can cham vao chuot!\n\n# ==========================================================================\n# KỊCH BẢN 2: ĐÀO HẦM PORT FORWARDING XEM WEB IIS NỘI BỘ\n# ==========================================================================\n# Chay lenh duoi day tren may Client de mo cong 8080 cuc bo tro vao port 80 cua IIS Server:\nplink -ssh -N -L 8080:127.0.0.1:80 -i C:\\Keys\\winserver.ppk Administrator@192.168.1.100\n\n# Bay gio mo Chrome / Edge tren may ban go: http://localhost:8080\n# => Ban dang duyet Web IIS chay tren Windows Server tu xa thong qua duong ham SSH ma hoa 100%!",
+          "calloutType": "tip",
+          "calloutTitle": "Mastery Achieved",
+          "calloutTitleVi": "Hoàn Tất Chuyên Đề Thực Chiến",
+          "calloutText": "You have unlocked the full potential of SSH on Windows! From OpenSSH service configuration, bypassing shell traps, and mastering Plink command-line execution, to manipulating IIS AppPools, streaming logs, and tunneling private sites, you can now manage Windows Server environments with pure DevOps agility.",
+          "calloutTextVi": "Bạn đã mở khóa trọn vẹn sức mạnh của SSH trên nền tảng Windows! Từ việc thiết lập OpenSSH Server, vượt qua các bẫy phân quyền, làm chủ dòng lệnh Plink, cho đến điều khiển AppPool của IIS, xem log thời gian thực và đào hầm xem web nội bộ, bạn đã có thể quản trị toàn diện máy chủ Windows với tốc độ và sự linh hoạt chuẩn DevOps."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}

@@ -1,0 +1,1398 @@
+{
+  "id": "solution-architect-interview-series",
+  "category": "backend",
+  "title": "Solution Architect Interview Series: 40 Questions on Distributed Systems, AWS, Security & System Design",
+  "titleVi": "40 Câu Hỏi Phỏng Vấn Solution Architect: Distributed Systems, AWS, Security & System Design",
+  "icon": "bi-diagram-3-fill",
+  "color": "#6366f1",
+  "badge": "8 Bài Viết",
+  "description": "A set of 40 questions interviewers commonly use to test Solution Architect knowledge: data consistency, security, scalability, API Gateway, caching, sharding, event-driven design, Saga/Outbox, HA/DR, observability, AWS (VPC, IAM, EC2, S3, RDS), cloud cost, ADR and real system design scenarios.",
+  "descriptionVi": "Bộ 40 câu hỏi nhà tuyển dụng thường dùng để kiểm tra kiến thức Solution Architect: tính nhất quán dữ liệu, bảo mật, khả năng mở rộng, API Gateway, caching, sharding, event-driven, Saga/Outbox, HA/DR, observability, AWS (VPC, IAM, EC2, S3, RDS), chi phí cloud, ADR và các tình huống thiết kế hệ thống thực tế.",
+  "articles": [
+    {
+      "id": "sa-bai-1-distributed-consistency-cap-saga-outbox",
+      "seriesId": "solution-architect-interview-series",
+      "lessonNumber": "Bài 1",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Solution Architect Interview (Part 1): Data Consistency in Distributed Systems - CAP, Saga, Outbox, CQRS & Raft",
+      "titleVi": "Phỏng Vấn Solution Architect (Phần 1): Tính Nhất Quán Dữ Liệu Trong Hệ Thống Phân Tán - CAP, Saga, Outbox, CQRS & Raft",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "21/12/2026",
+      "summary": "Five core questions on distributed data: strong vs eventual consistency, CAP/PACELC, Saga vs 2PC, Outbox + idempotency, CQRS/Event Sourcing and Raft/Paxos consensus. Includes answer frameworks, a payment system example and the mistakes that cost candidates points.",
+      "summaryVi": "5 câu hỏi cốt lõi về distributed data: strong vs eventual consistency, CAP/PACELC, Saga so với 2PC, Outbox + Idempotency, CQRS/Event Sourcing và đồng thuận Raft/Paxos. Kèm khung trả lời, ví dụ hệ thống thanh toán và các bẫy khiến ứng viên mất điểm.",
+      "tags": [
+        "Solution Architect",
+        "Distributed Systems",
+        "Consistency",
+        "CAP",
+        "Saga",
+        "Outbox",
+        "CQRS",
+        "Raft"
+      ],
+      "sections": [
+        {
+          "heading": "What are interviewers really testing?",
+          "headingVi": "Nhà tuyển dụng thực sự muốn kiểm tra điều gì?",
+          "paragraphs": [
+            "Solution Architects need more than technology knowledge. Interviewers evaluate how you analyze requirements, choose options, explain **trade-offs** and connect technical decisions to business goals.",
+            "Across distributed systems questions, they usually look at six things:",
+            "1. Analysis of functional and non-functional requirements (NFR).\n2. Understanding of trade-offs instead of memorized technology.\n3. Handling failure scenarios: slow networks, dead nodes, duplicate messages.\n4. Security and production operations knowledge.\n5. Cost control.\n6. Communicating decisions to both engineering teams and stakeholders.",
+            "A strong answer always has four parts: **Context (requirements) - Choice - Trade-off - Recovery when it fails**."
+          ],
+          "paragraphsVi": [
+            "Solution Architect không chỉ cần biết công nghệ. Nhà tuyển dụng đánh giá khả năng phân tích yêu cầu, chọn phương án, giải thích **sự đánh đổi (trade-off)** và nối quyết định kỹ thuật với mục tiêu kinh doanh.",
+            "Qua loạt câu hỏi về hệ thống phân tán, họ thường soi 6 điểm:",
+            "1. Phân tích yêu cầu chức năng và phi chức năng (NFR).\n2. Hiểu trade-off thay vì thuộc lòng công nghệ.\n3. Xử lý failure scenario: mạng chậm, node chết, message trùng.\n4. Kiến thức bảo mật và vận hành production.\n5. Kiểm soát chi phí.\n6. Truyền đạt quyết định cho cả đội kỹ thuật lẫn stakeholder.",
+            "Một câu trả lời tốt luôn có cấu trúc 4 phần: **Bối cảnh (yêu cầu) - Lựa chọn - Đánh đổi - Cách phục hồi khi lỗi**."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "Answer formula for any architecture question",
+          "calloutTitleVi": "Công thức trả lời cho mọi câu hỏi kiến trúc",
+          "calloutText": "Do not answer with a technology name right away. Ask 2-3 clarifying questions (scale, SLA, how much data loss is acceptable), then choose a solution and state what you are giving up. Interviewers score analytical thinking higher than the \"right\" answer.",
+          "calloutTextVi": "Đừng trả lời ngay bằng tên công nghệ. Hãy hỏi lại 2-3 câu làm rõ (quy mô, SLA, mức chịu mất dữ liệu), sau đó mới chọn giải pháp và nêu rõ điều bạn đánh đổi. Người phỏng vấn chấm điểm tư duy phân tích cao hơn đáp án đúng."
+        },
+        {
+          "heading": "Q1. How do you handle data consistency and eventual consistency in a distributed system?",
+          "headingVi": "Câu 1. Bạn xử lý tính nhất quán dữ liệu và eventual consistency trong hệ thống phân tán như thế nào?",
+          "paragraphs": [
+            "There is no consistency model that fits every system. The first step is to define the business requirement for each type of data:",
+            "- Which data requires **strong consistency** (account balances, payments, low-stock inventory)?\n- Which data can accept **eventual consistency** (search index, analytics, recommendations, cache, view counts)?\n- How long can the system tolerate stale data?\n- During a network partition, do you prioritize availability or consistency?",
+            "Common models, from strongest to weakest:",
+            "- **Linearizability (strong):** every read sees the latest write; expensive in latency because nodes must coordinate.\n- **Sequential / Causal consistency:** preserves causal order (a reply always appears after the question).\n- **Read-your-writes / Monotonic reads:** guarantees the experience within a user session.\n- **Eventual consistency:** replicas converge to the same state if writes stop."
+          ],
+          "paragraphsVi": [
+            "Không có mô hình nhất quán nào phù hợp cho mọi hệ thống. Bước đầu tiên là xác định yêu cầu nghiệp vụ cho từng loại dữ liệu:",
+            "- Dữ liệu nào bắt buộc **strong consistency** (số dư tài khoản, thanh toán, tồn kho sắp hết)?\n- Dữ liệu nào chấp nhận **eventual consistency** (search index, analytics, recommendation, cache, số lượt xem)?\n- Hệ thống chịu được dữ liệu cũ (staleness) trong bao lâu?\n- Khi xảy ra network partition, ưu tiên tính sẵn sàng hay tính nhất quán?",
+            "Các mô hình thường gặp, từ mạnh đến yếu:",
+            "- **Linearizability (strong):** mọi đọc thấy ghi mới nhất; đắt về latency vì cần phối hợp giữa các node.\n- **Sequential / Causal consistency:** giữ thứ tự nhân quả (trả lời luôn xuất hiện sau câu hỏi).\n- **Read-your-writes / Monotonic reads:** đảm bảo trải nghiệm theo từng session người dùng.\n- **Eventual consistency:** các replica hội tụ về cùng trạng thái nếu ngừng ghi."
+          ],
+          "codeTitle": "Practical tools for managing consistency",
+          "codeLanguage": "text",
+          "codeContent": "TOOL                         WHEN TO USE\n---------------------------  ---------------------------------------------------\nOptimistic concurrency       Use version/ETag; UPDATE ... WHERE version = @v\n(version, ETag)              Detects lost updates without long locks.\n\nQuorum (R + W > N)           Cassandra/Dynamo: N=3, W=2, R=2 -> a read overlaps\n                             the latest write. Raise W for more safety.\n\nIdempotency key              A repeated request returns the same result, so money\n                             is not charged twice.\n\nConflict resolution          Last-Write-Wins (simple, can lose data), vector\n                             clocks, CRDTs (automatic merge, no lost updates).\n\nRead from primary            For a read right after a write, route to the primary\n                             or use session stickiness / read-your-writes.",
+          "calloutType": "warning",
+          "calloutTitle": "Common trap: Last-Write-Wins",
+          "calloutTitleVi": "Bẫy phổ biến: Last-Write-Wins",
+          "calloutText": "Last-Write-Wins relies on timestamps, but clocks across machines always drift (clock skew). Two updates close together can drop one of them with no error logged. For important data, use versions, vector clocks or CRDTs.",
+          "calloutTextVi": "Last-Write-Wins dựa vào timestamp, mà đồng hồ giữa các máy luôn lệch (clock skew). Hai cập nhật gần nhau có thể làm mất một cập nhật mà không có lỗi nào được ghi lại. Với dữ liệu quan trọng hãy dùng version, vector clock hoặc CRDT."
+        },
+        {
+          "heading": "Q2. Explain CAP and PACELC. When a network partition happens, do you choose Consistency or Availability?",
+          "headingVi": "Câu 2. Giải thích CAP và PACELC. Khi network partition xảy ra, bạn chọn Consistency hay Availability?",
+          "paragraphs": [
+            "**CAP** says that when there is a **P (Partition)**, the system must choose between **C (Consistency)** and **A (Availability)**. The key point: CAP does **not** mean you pick two out of three at all times. Partitions are unavoidable in real networks, so the real choice is CP or AP **during a partition**. When the network is healthy, you can have both C and A.",
+            "**PACELC** fills the gap: if there is a Partition, choose A or C; **Else** (normal operation), choose **Latency** or **Consistency**. This is the trade-off you face every day: synchronous replication is slower but consistent, asynchronous replication is faster but has data lag."
+          ],
+          "paragraphsVi": [
+            "**CAP** nói rằng khi có **P (Partition)**, hệ thống phải chọn giữa **C (Consistency)** và **A (Availability)**. Điểm cần nhấn mạnh: CAP **không** có nghĩa là chọn cố định 2 trong 3 ở mọi thời điểm. Partition là điều không tránh khỏi trong mạng thật, nên lựa chọn thực chất là CP hay AP **trong lúc partition**. Khi mạng bình thường, bạn có thể có cả C lẫn A.",
+            "**PACELC** bổ sung phần còn thiếu: nếu có Partition thì chọn A hay C; **Else** (bình thường) thì chọn **Latency** hay **Consistency**. Đây là trade-off bạn đối mặt hằng ngày: replicate đồng bộ thì chậm nhưng nhất quán, replicate bất đồng bộ thì nhanh nhưng có độ trễ dữ liệu."
+          ],
+          "codeTitle": "Classifying systems by CAP/PACELC (reference)",
+          "codeLanguage": "text",
+          "codeContent": "CP (prioritize consistency during a partition)\n  - ZooKeeper, etcd, Consul (Raft/ZAB), HBase, Spanner (PC/EC)\n  - Behavior: nodes in the minority reject reads/writes -> clients get errors.\n\nAP (prioritize availability during a partition)\n  - Cassandra, DynamoDB (default), Riak, CouchDB\n  - Behavior: every node keeps serving, data converges later (eventual).\n\nDecision rule:\n  Lost money / wrong figures > downtime  -> CP\n  Downtime > a few seconds of stale data -> AP"
+        },
+        {
+          "heading": "Open question: for a payment system, do you choose C or A?",
+          "headingVi": "Câu hỏi mở: Hệ thống thanh toán chọn C hay A?",
+          "paragraphs": [
+            "A strong answer does not stop at \"choose CP\". Explain it layer by layer:",
+            "- **Ledger, account balances:** CP. Rejecting a transaction is better than recording the wrong amount.\n- **Transaction history, reports, notifications:** AP, accepting data that is a few seconds late.\n- **Keeping the experience during a partition:** accept the request into a queue with status `PENDING`, tell the user \"processing\", use an **idempotency key** so the client can retry safely, and complete once the network recovers.",
+            "This shows that C and A are chosen **per data type and per flow**, not for the whole system."
+          ],
+          "paragraphsVi": [
+            "Câu trả lời mạnh không dừng ở \"chọn CP\". Hãy trình bày theo từng tầng:",
+            "- **Sổ cái (ledger), số dư:** CP. Thà từ chối giao dịch còn hơn ghi sai tiền.\n- **Hiển thị lịch sử, báo cáo, thông báo:** AP, cho phép dữ liệu trễ vài giây.\n- **Giữ trải nghiệm khi partition:** nhận lệnh vào queue ở trạng thái `PENDING`, trả về cho người dùng \"đang xử lý\", dùng **idempotency key** để client retry an toàn, hoàn tất khi mạng phục hồi.",
+            "Cách trả lời này cho thấy bạn hiểu rằng C và A được chọn **theo từng dữ liệu và từng luồng**, không phải theo cả hệ thống."
+          ]
+        },
+        {
+          "heading": "Q3. How is Saga different from Two-Phase Commit? When do you use orchestration vs choreography?",
+          "headingVi": "Câu 3. Saga khác gì Two-Phase Commit? Khi nào dùng orchestration, khi nào dùng choreography?",
+          "paragraphs": [
+            "A business process that spans several services cannot use a single ACID transaction. There are two main approaches.",
+            "**Two-Phase Commit (2PC):** a coordinator asks every participant to \"prepare\", then tells them to \"commit\". Advantage: true atomicity. Drawbacks: locks are held for the whole process, if the coordinator dies participants block, latency is high, and it does not fit microservices or third-party services that do not support XA.",
+            "**Saga:** a chain of **local transactions**, where each step has a **compensating transaction** to undo it if a later step fails. There are no distributed locks, but the system sits in intermediate states, so you only get **eventual consistency**."
+          ],
+          "paragraphsVi": [
+            "Giao dịch trải dài nhiều service không thể dùng một ACID transaction duy nhất. Có hai hướng chính.",
+            "**Two-Phase Commit (2PC):** coordinator hỏi mọi participant \"prepare\", sau đó \"commit\". Ưu điểm: atomic thật sự. Nhược điểm: giữ lock suốt quá trình, coordinator chết thì participant bị treo (blocking), latency cao, không phù hợp với microservices và dịch vụ bên thứ ba không hỗ trợ XA.",
+            "**Saga:** chuỗi **local transaction**, mỗi bước có **compensating transaction** để hoàn tác khi bước sau thất bại. Không có lock phân tán, nhưng hệ thống ở trạng thái trung gian nên chỉ đạt **eventual consistency**."
+          ],
+          "codeTitle": "Example: order Saga and compensating actions",
+          "codeLanguage": "text",
+          "codeContent": "Happy path:\n  CreateOrder -> ReserveInventory -> ChargePayment -> ConfirmOrder\n\nPayment fails, compensate in reverse order:\n  ChargePayment (FAIL)\n     -> ReleaseInventory   (compensates ReserveInventory)\n     -> CancelOrder        (compensates CreateOrder)\n\nMandatory requirements:\n  - Every step and every compensation must be IDEMPOTENT (safe to re-run).\n  - Persist the saga state (saga log) so it can resume after a crash.\n  - A compensation can also fail -> retry + manual alert (dead letter)."
+        },
+        {
+          "heading": "Q3. How is Saga different from Two-Phase Commit? When do you use orchestration vs choreography? (cont. 1)",
+          "headingVi": "Câu 3. Saga khác gì Two-Phase Commit? Khi nào dùng orchestration, khi nào dùng choreography? (tiếp 1)",
+          "paragraphs": [
+            "- **Orchestration:** a central orchestrator (Step Functions, Temporal, MassTransit state machine) drives the flow. Easy to track and debug, logic lives in one place; the drawback is that the orchestrator can become a \"god service\" and must be replicated.\n- **Choreography:** services react to each other's events. Loose coupling, no single coordination point; but the overall picture is hard to see, event loops can form, and tracking progress is difficult.",
+            "Practical rule: with roughly 3-4 steps and few branches, choreography is enough; for complex flows with many branches that need timeouts and audit, choose orchestration."
+          ],
+          "paragraphsVi": [
+            "- **Orchestration:** một orchestrator trung tâm (Step Functions, Temporal, MassTransit state machine) điều phối. Dễ theo dõi, dễ debug, logic nằm một chỗ; nhược điểm là orchestrator trở thành thành phần cần nhân bản và có nguy cơ thành \"god service\".\n- **Choreography:** các service phản ứng với event của nhau. Coupling lỏng, không có điểm điều phối đơn lẻ; nhưng khó nhìn toàn cảnh, dễ phát sinh vòng lặp event và khó theo dõi tiến trình.",
+            "Quy tắc thực dụng: dưới khoảng 3-4 bước và ít nhánh rẽ thì choreography đủ dùng; luồng nghiệp vụ phức tạp, nhiều nhánh, cần timeout và audit thì chọn orchestration."
+          ],
+          "calloutType": "info",
+          "calloutTitle": "Isolation is lost in a Saga",
+          "calloutTitleVi": "Isolation bị mất trong Saga",
+          "calloutText": "A Saga has no ACID isolation, so other transactions may see intermediate data. Common mitigations are semantic locks (marking records as `PENDING`), commutative updates, or re-reading values before the next step.",
+          "calloutTextVi": "Saga không có Isolation của ACID, nên các giao dịch khác có thể thấy dữ liệu ở trạng thái trung gian. Cách giảm thiểu gọi là semantic lock (đánh dấu `PENDING`), commutative update, hoặc reread value trước khi bước tiếp theo."
+        },
+        {
+          "heading": "Q4. How do you keep the database update and the published event in sync? Explain Outbox and idempotency.",
+          "headingVi": "Câu 4. Làm sao đảm bảo cập nhật DB và phát event không bị lệch nhau? Giải thích Outbox và Idempotency",
+          "paragraphs": [
+            "This is the **dual write** problem: writing to a database and publishing a message to a broker are two separate systems. If the process crashes between the two steps, you either lose the event or publish an event for data that was never committed.",
+            "**Transactional Outbox:** within the same database transaction, write the business data **and** a row in an `outbox` table. A relay process (polling, or CDC such as Debezium) reads that table, publishes to the broker, then marks the row as sent."
+          ],
+          "paragraphsVi": [
+            "Đây là bài toán **dual write**: ghi vào database rồi publish message lên broker là hai hệ thống riêng. Nếu process chết giữa hai bước, bạn hoặc mất event hoặc có event cho dữ liệu chưa commit.",
+            "**Transactional Outbox:** trong cùng một DB transaction, ghi dữ liệu nghiệp vụ **và** ghi một dòng vào bảng `outbox`. Một tiến trình relay (polling hoặc CDC như Debezium) đọc bảng này và publish lên broker, xong thì đánh dấu đã gửi."
+          ],
+          "codeTitle": "Outbox Pattern (C# / EF Core, simplified)",
+          "codeLanguage": "csharp",
+          "codeContent": "public async Task PlaceOrderAsync(PlaceOrder cmd, CancellationToken ct)\n{\n    await using var tx = await _db.Database.BeginTransactionAsync(ct);\n\n    var order = Order.Create(cmd);\n    _db.Orders.Add(order);\n\n    _db.Outbox.Add(new OutboxMessage\n    {\n        Id = Guid.NewGuid(),                 // used as MessageId for consumer dedupe\n        Type = nameof(OrderPlaced),\n        Payload = JsonSerializer.Serialize(new OrderPlaced(order.Id, order.Total)),\n        OccurredAt = DateTime.UtcNow\n    });\n\n    await _db.SaveChangesAsync(ct);          // 1 transaction: order + outbox\n    await tx.CommitAsync(ct);\n}\n\n// Relay: SELECT ... WHERE ProcessedAt IS NULL ORDER BY OccurredAt\n// -> publish -> UPDATE ProcessedAt. Duplicates are possible (at-least-once)."
+        },
+        {
+          "heading": "Q4. How do you keep the database update and the published event in sync? Explain Outbox and idempotency. (cont. 1)",
+          "headingVi": "Câu 4. Làm sao đảm bảo cập nhật DB và phát event không bị lệch nhau? Giải thích Outbox và Idempotency (tiếp 1)",
+          "paragraphs": [
+            "Outbox gives **at-least-once delivery**, which means consumers can receive duplicates. So the receiving side must be **idempotent**:",
+            "- Store the processed `MessageId` in an `inbox` table, or use a unique constraint to drop duplicates.\n- Design operations to set values (`SET status = PAID`) rather than accumulate them (`balance += 100`).\n- The payment API accepts an `Idempotency-Key` header, stores the first result and returns that same result for repeated requests."
+          ],
+          "paragraphsVi": [
+            "Outbox cho **at-least-once delivery**, nghĩa là consumer có thể nhận trùng. Vì vậy phía nhận phải **idempotent**:",
+            "- Lưu `MessageId` đã xử lý trong bảng `inbox` hoặc dùng unique constraint để loại trùng.\n- Thiết kế thao tác có tính đặt giá trị (`SET status = PAID`) thay vì cộng dồn (`balance += 100`).\n- API thanh toán nhận header `Idempotency-Key`, lưu kết quả lần đầu và trả lại đúng kết quả đó cho request lặp."
+          ],
+          "calloutType": "warning",
+          "calloutTitle": "There is no free \"exactly-once\"",
+          "calloutTitleVi": "Không có \"exactly-once\" miễn phí",
+          "calloutText": "Exactly-once delivery in a distributed system is in practice at-least-once plus idempotent processing. When someone says Kafka gives exactly-once, ask about the scope: it holds for Kafka-to-Kafka flows with transactions, not for external side effects such as calling a payment API or sending an email.",
+          "calloutTextVi": "Exactly-once delivery trong hệ thống phân tán thực chất là at-least-once cộng idempotent processing. Khi ai đó nói Kafka cho exactly-once, hãy hỏi phạm vi: nó chỉ đúng trong luồng Kafka-to-Kafka có transaction, không bao gồm side effect ra ngoài như gọi API thanh toán hay gửi email."
+        },
+        {
+          "heading": "Q5. CQRS, Event Sourcing and Raft/Paxos consensus: when are they needed?",
+          "headingVi": "Câu 5. CQRS, Event Sourcing và đồng thuận Raft/Paxos: khi nào cần?",
+          "paragraphs": [
+            "**CQRS (Command Query Responsibility Segregation)** separates the write model (commands) from the read model (queries). The write side keeps the business rules and consistency; the read side is a projection optimized for queries, and can live in Elasticsearch, Redis or denormalized tables.",
+            "- **Use it when:** read/write ratios are very skewed, the read model is very different from the write model, or both sides must scale independently.\n- **Avoid it when:** the system is simple CRUD. CQRS adds projection lag, extra infrastructure and operational complexity.",
+            "**Event Sourcing** stores the sequence of events instead of the current state; the state is rebuilt by replaying events. Benefits: full audit trail, time travel, rebuilding projections. Costs: harder queries, careful versioning of event schemas, slow replay (you need snapshots). The two patterns are independent: you can use CQRS without Event Sourcing.",
+            "**Raft/Paxos** are consensus protocols that let a cluster of nodes agree on one log even when some nodes fail."
+          ],
+          "paragraphsVi": [
+            "**CQRS (Command Query Responsibility Segregation)** tách mô hình ghi (command) khỏi mô hình đọc (query). Phía ghi giữ quy tắc nghiệp vụ và tính nhất quán; phía đọc là bản chiếu (projection) tối ưu cho truy vấn, có thể nằm ở Elasticsearch, Redis hoặc bảng denormalized.",
+            "- **Nên dùng khi:** tỷ lệ đọc/ghi lệch mạnh, mô hình đọc khác hẳn mô hình ghi, cần scale hai phía độc lập.\n- **Không nên dùng khi:** CRUD đơn giản. CQRS thêm độ trễ đồng bộ projection, thêm hạ tầng và thêm độ phức tạp vận hành.",
+            "**Event Sourcing** lưu chuỗi event thay vì trạng thái hiện tại; trạng thái là kết quả replay. Được: audit trail đầy đủ, time travel, dựng lại projection. Mất: truy vấn khó, schema event phải versioning cẩn thận, replay tốn thời gian (cần snapshot). Hai pattern này độc lập: có thể dùng CQRS mà không cần Event Sourcing.",
+            "**Raft/Paxos** là giao thức đồng thuận cho phép một cụm node thống nhất một chuỗi log dù có node lỗi."
+          ],
+          "codeTitle": "Raft in 30 seconds",
+          "codeLanguage": "text",
+          "codeContent": "Roles:    Leader | Follower | Candidate\nElection: a follower that stops seeing heartbeats becomes a Candidate\n          -> requests votes -> gets a majority (quorum) -> becomes Leader (new term)\nWrite:    Client -> Leader -> append log\n          -> replicate to followers -> majority acknowledges -> COMMIT -> reply to client\nQuorum:   a cluster of N nodes tolerates floor((N-1)/2) failed nodes\n          3 nodes tolerate 1 failure | 5 nodes tolerate 2 failures\n          (That is why clusters use an ODD number of nodes.)\nUsed in:  etcd (Kubernetes), Consul, CockroachDB, TiKV"
+        },
+        {
+          "heading": "Q5. CQRS, Event Sourcing and Raft/Paxos consensus: when are they needed? (cont. 1)",
+          "headingVi": "Câu 5. CQRS, Event Sourcing và đồng thuận Raft/Paxos: khi nào cần? (tiếp 1)",
+          "paragraphs": [
+            "Architects usually **do not implement Raft themselves**. They pick an existing product (etcd, ZooKeeper, Consul) for leader election, distributed locks and configuration. The real question is whether you need strong coordination badly enough to accept losing availability when a majority of nodes is gone."
+          ],
+          "paragraphsVi": [
+            "Kiến trúc sư thường **không tự cài** Raft mà chọn sản phẩm đã có (etcd, ZooKeeper, Consul) cho leader election, distributed lock và cấu hình. Câu hỏi thật sự là: bạn có cần điều phối mạnh đến mức chấp nhận mất availability khi mất đa số node hay không."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "Self-check after Part 1",
+          "calloutTitleVi": "Tự kiểm tra sau bài 1",
+          "calloutText": "Explain in your own words: (1) why 2PC does not fit microservices, (2) why Outbox still requires an idempotent consumer, (3) why a Raft cluster should have an odd number of nodes. If you can answer all three smoothly, you have the core of this group of questions.",
+          "calloutTextVi": "Hãy giải thích bằng lời của bạn: (1) vì sao 2PC không phù hợp microservices, (2) vì sao Outbox vẫn cần consumer idempotent, (3) vì sao cụm Raft nên có số node lẻ. Nếu trả lời trơn tru cả ba, bạn đã nắm phần lõi của nhóm câu hỏi này."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "sa-bai-2-security-by-design-iam-encryption-zero-trust",
+      "seriesId": "solution-architect-interview-series",
+      "lessonNumber": "Bài 2",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Solution Architect Interview (Part 2): Security by Design - Defense in Depth, IAM, KMS Encryption, Zero Trust & Compliance",
+      "titleVi": "Phỏng Vấn Solution Architect (Phần 2): Bảo Mật Trong Thiết Kế - Defense in Depth, IAM, Mã Hóa KMS, Zero Trust & Compliance",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "21/12/2026",
+      "summary": "Five security questions Solution Architects are often asked: security by design and threat modeling, envelope encryption with KMS, IAM least privilege and policy evaluation, OAuth2/OIDC for APIs, and zero trust with GDPR/PCI DSS/HIPAA compliance. Includes a checklist and a policy example.",
+      "summaryVi": "5 câu hỏi bảo mật Solution Architect hay gặp: security by design và threat modeling, mã hóa envelope với KMS, IAM least privilege và policy evaluation, OAuth2/OIDC cho API, zero trust và tuân thủ GDPR/PCI DSS/HIPAA. Có checklist và ví dụ policy.",
+      "tags": [
+        "Solution Architect",
+        "Security",
+        "IAM",
+        "Encryption",
+        "KMS",
+        "Zero Trust",
+        "OAuth2",
+        "Compliance"
+      ],
+      "sections": [
+        {
+          "heading": "Q6. How does a Solution Architect ensure security and data protection in the design?",
+          "headingVi": "Câu 6. Solution Architect đảm bảo bảo mật và an toàn dữ liệu trong thiết kế như thế nào?",
+          "paragraphs": [
+            "Security must be designed in from the start, following two principles: **security by design** and **defense in depth** (multiple layers, so losing one layer does not bring down the system). A strong answer starts from a **threat model**, not a list of tools.",
+            "Suggested process:",
+            "1. Identify the assets to protect (personal data, payment cards, source code, keys).\n2. Draw the **trust boundaries**: where the lines are between the Internet, the DMZ, the internal network and third-party services.\n3. Analyze threats with **STRIDE** (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege).\n4. Pick a control for each threat, and reduce the **blast radius** if one component is compromised."
+          ],
+          "paragraphsVi": [
+            "Bảo mật phải được thiết kế từ đầu theo hai nguyên tắc: **security by design** và **defense in depth** (nhiều lớp, mất một lớp không sụp cả hệ thống). Câu trả lời tốt đi từ **threat model** chứ không liệt kê công cụ.",
+            "Quy trình gợi ý:",
+            "1. Xác định tài sản cần bảo vệ (dữ liệu cá nhân, thẻ thanh toán, mã nguồn, khóa).\n2. Vẽ **trust boundary**: đâu là ranh giới giữa Internet, DMZ, mạng nội bộ, service bên thứ ba.\n3. Phân tích mối đe dọa bằng **STRIDE** (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege).\n4. Chọn biện pháp kiểm soát cho từng mối đe dọa và giảm **blast radius** (phạm vi thiệt hại) nếu một thành phần bị xâm nhập."
+          ],
+          "codeTitle": "Control layers (defense in depth)",
+          "codeLanguage": "text",
+          "codeContent": "LAYER            CONTROLS\n---------------  ----------------------------------------------------------------\nEdge             CDN, WAF, DDoS protection (Shield), rate limiting, bot control\nNetwork          Tiered VPC/subnets, tight Security Groups, NACL as extra layer,\n                 private endpoints\nIdentity         SSO + MFA, least privilege, temporary roles (STS), no long-lived keys\nApplication      Input validation, parameterized queries, AuthN/AuthZ on every\n                 request, CSRF/XSS protection\nData             Encryption at rest (KMS) + in transit (TLS), masking,\n                 tokenization, retention policies\nSecrets          Secret manager + rotation; never in source, images or static env\nSupply chain     Dependency scanning (SCA), image scanning, signed artifacts, SBOM\nDetection        Centralized immutable audit logs, SIEM, GuardDuty, anomaly alerts\nResponse         Runbooks, incident drills, backups in a separate account (immutable)",
+          "calloutType": "info",
+          "calloutTitle": "Security is not just adding tools",
+          "calloutTitleVi": "Bảo mật không phải thêm công cụ",
+          "calloutText": "A weak answer: \"We use a WAF, firewalls and encryption.\" A strong answer: \"The most important asset is X, an attacker can get in through Y, I reduce that risk with Z, and if Z fails the next layer limits the damage with W.\"",
+          "calloutTextVi": "Câu trả lời yếu: \"Dùng WAF, firewall, mã hóa\". Câu trả lời mạnh: \"Tài sản quan trọng nhất là X, kẻ tấn công có thể vào qua Y, tôi giảm rủi ro bằng Z, và nếu Z thất bại thì lớp tiếp theo giới hạn thiệt hại bằng W.\""
+        },
+        {
+          "heading": "Q7. Explain encryption at rest and in transit. How does envelope encryption with KMS work?",
+          "headingVi": "Câu 7. Giải thích mã hóa at-rest và in-transit. Envelope encryption với KMS hoạt động ra sao?",
+          "paragraphs": [
+            "**In transit:** use **TLS 1.2+ (prefer 1.3)** for every connection, including internal traffic between services (mTLS when mutual authentication is needed). **At rest:** encrypt disks, databases, object storage, backups and snapshots.",
+            "Encrypting large amounts of data directly with a master key held in an HSM is not practical. That is why **envelope encryption** is used:"
+          ],
+          "paragraphsVi": [
+            "**In-transit:** dùng **TLS 1.2+ (ưu tiên 1.3)** cho mọi kết nối, kể cả traffic nội bộ giữa các service (mTLS khi cần xác thực hai chiều). **At-rest:** mã hóa đĩa, database, object storage, backup, snapshot.",
+            "Mã hóa trực tiếp lượng dữ liệu lớn bằng khóa chủ (master key) trong HSM là không thực tế. Vì vậy dùng **envelope encryption**:"
+          ],
+          "codeTitle": "Envelope encryption (AWS KMS)",
+          "codeLanguage": "text",
+          "codeContent": "1. App calls KMS: GenerateDataKey(KeyId = CMK)\n2. KMS returns:  [Plaintext Data Key]  +  [Encrypted Data Key]\n3. App encrypts the data with the Plaintext Data Key (AES-256-GCM), then DELETES the plaintext key from memory\n4. Store:  [Ciphertext]  +  [Encrypted Data Key] together\n\nDecryption:\n1. App sends the Encrypted Data Key to KMS: Decrypt\n2. KMS checks the key policy / IAM -> returns the Plaintext Data Key\n3. App decrypts the data\n\nBenefits:\n  - The master key NEVER leaves KMS/HSM.\n  - Each object has its own data key -> a leaked key affects only one object.\n  - Decrypt permissions are controlled and audited through CloudTrail.\n  - Rotating the master key does not require re-encrypting all data."
+        },
+        {
+          "heading": "Q7. Explain encryption at rest and in transit. How does envelope encryption with KMS work? (cont. 1)",
+          "headingVi": "Câu 7. Giải thích mã hóa at-rest và in-transit. Envelope encryption với KMS hoạt động ra sao? (tiếp 1)",
+          "paragraphs": [
+            "Points worth adding:",
+            "- Distinguish **AWS managed keys**, **customer managed keys (CMK)** and **BYOK / external key stores** according to compliance requirements.\n- **Key policies** should separate key administration rights from key usage rights.\n- For highly sensitive data (card numbers), consider **tokenization** so real data sits in a separate vault, reducing PCI DSS scope.\n- Encryption does not replace access control: if the application can decrypt and is compromised, the attacker can still read the data."
+          ],
+          "paragraphsVi": [
+            "Các điểm nên nêu thêm:",
+            "- Phân biệt **AWS managed key**, **customer managed key (CMK)** và **BYOK/External key store** theo yêu cầu tuân thủ.\n- **Key policy** phải tách quyền quản trị khóa và quyền sử dụng khóa.\n- Với dữ liệu cực nhạy cảm (số thẻ), cân nhắc **tokenization** để dữ liệu thật nằm ở vault riêng, giảm phạm vi PCI DSS.\n- Mã hóa không thay thế kiểm soát truy cập: nếu ứng dụng có quyền giải mã và bị khai thác, kẻ tấn công vẫn đọc được dữ liệu."
+          ]
+        },
+        {
+          "heading": "Q8. How is least privilege applied in IAM? What is the policy evaluation order?",
+          "headingVi": "Câu 8. IAM: nguyên tắc least privilege được áp dụng thế nào? Thứ tự đánh giá policy ra sao?",
+          "paragraphs": [
+            "**Least privilege:** each user, service or workload has only the minimum permissions needed, for only as long as needed.",
+            "Good practice on AWS:",
+            "- Workloads use **IAM Roles** (EC2 instance profile, ECS task role, IRSA for EKS) and receive **temporary credentials** through STS; **never** embed access keys in code.\n- People sign in through **SSO (IAM Identity Center)** with MFA, and avoid long-lived IAM users.\n- Separate environments with **multiple AWS accounts** (prod, staging, security, logging) under **AWS Organizations**; use **SCPs** as organization-wide guardrails.\n- Use **Permission Boundaries** to cap the maximum permissions teams can grant themselves.\n- Use **IAM Access Analyzer** to find excess permissions and resources shared outside the organization."
+          ],
+          "paragraphsVi": [
+            "**Least privilege:** mỗi người dùng, service, workload chỉ có đúng quyền tối thiểu cần thiết, trong đúng thời gian cần thiết.",
+            "Thực hành tốt trên AWS:",
+            "- Workload dùng **IAM Role** (EC2 instance profile, ECS task role, IRSA cho EKS) nhận **credential tạm thời** qua STS; **không** nhúng access key vào code.\n- Con người đăng nhập qua **SSO (IAM Identity Center)** với MFA, không tạo IAM user dùng lâu dài.\n- Tách môi trường bằng **nhiều AWS account** (prod, staging, security, logging) trong **AWS Organizations**; dùng **SCP** làm \"hàng rào\" cấp tổ chức.\n- Dùng **Permission Boundary** để giới hạn quyền tối đa mà team có thể tự cấp.\n- Dùng **IAM Access Analyzer** để phát hiện quyền thừa và resource chia sẻ ra ngoài."
+          ],
+          "codeTitle": "Policy evaluation order and a minimal policy example",
+          "codeLanguage": "text",
+          "codeContent": "EVALUATION RULES\n  1. Default: DENY (implicit deny)\n  2. A matching Allow -> permitted\n  3. An explicit Deny (in any policy, including SCPs) -> DENIED, wins over everything\n  => Explicit Deny > Allow > Implicit Deny\n\nEXAMPLE: a service may only read one prefix of one bucket\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Effect\": \"Allow\",\n    \"Action\": [\"s3:GetObject\"],\n    \"Resource\": \"arn:aws:s3:::acme-reports/invoices/*\",\n    \"Condition\": { \"StringEquals\": { \"aws:PrincipalOrgID\": \"o-xxxxxxxx\" } }\n  }]\n}",
+          "calloutType": "warning",
+          "calloutTitle": "A code smell to point out in an interview",
+          "calloutTitleVi": "Dấu hiệu code smell trong phỏng vấn",
+          "calloutText": "Policies with \"Action\": \"*\" and \"Resource\": \"*\" are the worst sign. If you must use a wildcard, explain why and how you will narrow it down over time (start from an AWS managed policy and refine it using Access Analyzer and real access logs).",
+          "calloutTextVi": "Policy dùng \"Action\": \"*\" và \"Resource\": \"*\" là dấu hiệu tệ nhất. Nếu bạn buộc phải dùng wildcard, hãy giải thích vì sao và nêu cách thu hẹp dần (bắt đầu từ AWS managed policy rồi tinh chỉnh dựa trên Access Analyzer và log thực tế)."
+        },
+        {
+          "heading": "Q9. How do you protect APIs and authenticate users? How does OAuth2 differ from OIDC?",
+          "headingVi": "Câu 9. Bạn bảo vệ API và xác thực người dùng như thế nào? OAuth2 khác OIDC ra sao?",
+          "paragraphs": [
+            "- **OAuth 2.0** is an **authorization** framework: application A is allowed to access a user's resources at B within a limited scope.\n- **OpenID Connect (OIDC)** is an **authentication** layer built on OAuth2. It adds an **ID Token** (a JWT) containing the user's identity.",
+            "Recommended flows: **Authorization Code + PKCE** for SPAs and mobile apps; **Client Credentials** for machine-to-machine communication. **Do not use** the Implicit flow or the Resource Owner Password flow in new applications."
+          ],
+          "paragraphsVi": [
+            "- **OAuth 2.0** là khung **ủy quyền (authorization)**: ứng dụng A được phép truy cập tài nguyên của người dùng ở B với scope giới hạn.\n- **OpenID Connect (OIDC)** là lớp **xác thực (authentication)** chạy trên OAuth2, bổ sung **ID Token** (JWT) chứa danh tính người dùng.",
+            "Luồng khuyến nghị: **Authorization Code + PKCE** cho SPA và mobile; **Client Credentials** cho giao tiếp machine-to-machine. **Không dùng** Implicit flow và Resource Owner Password flow cho ứng dụng mới."
+          ],
+          "codeTitle": "API protection checklist",
+          "codeLanguage": "text",
+          "codeContent": "Authentication / authorization\n  [x] Short-lived access tokens (5-15 min) + rotating refresh tokens\n  [x] Validate JWTs: signature, iss, aud, exp, nbf; accept only the expected algorithm\n  [x] Check permissions at the SERVICE level, not only at the gateway (prevents BOLA/IDOR)\n  [x] Scopes/claims following least privilege\n\nAPI infrastructure protection\n  [x] TLS required, HSTS; strict CORS allow-list (never *)\n  [x] Rate limits + quotas per client/key; limit payload size\n  [x] Validate input schemas (OpenAPI); return errors without stack traces\n  [x] Logs carry a correlation id, NEVER tokens/passwords/card numbers\n\nReference: OWASP API Security Top 10 (BOLA, Broken Authentication, Excessive Data Exposure...)"
+        },
+        {
+          "heading": "Q9. How do you protect APIs and authenticate users? How does OAuth2 differ from OIDC? (cont. 1)",
+          "headingVi": "Câu 9. Bạn bảo vệ API và xác thực người dùng như thế nào? OAuth2 khác OIDC ra sao? (tiếp 1)",
+          "paragraphs": [
+            "Bonus point: **JWTs are hard to revoke**, so use short lifetimes, a denylist, or token introspection for sensitive actions. Also prefer an existing identity provider (Cognito, Entra ID, Keycloak, Auth0) over building your own."
+          ],
+          "paragraphsVi": [
+            "Điểm cộng: nêu rõ **JWT không thể thu hồi dễ dàng**, nên dùng thời hạn ngắn, danh sách thu hồi (denylist) hoặc token introspection cho hành động nhạy cảm; và nên dùng **identity provider** có sẵn (Cognito, Entra ID, Keycloak, Auth0) thay vì tự viết."
+          ]
+        },
+        {
+          "heading": "Q10. What is Zero Trust? How do you meet GDPR, PCI DSS and HIPAA in the architecture?",
+          "headingVi": "Câu 10. Zero Trust là gì? Làm sao đáp ứng GDPR, PCI DSS, HIPAA trong kiến trúc?",
+          "paragraphs": [
+            "**Zero Trust:** \"never trust, always verify\". Network location is not trusted by default. Every request must be authenticated, authorized and encrypted, whether it comes from inside or outside the internal network.",
+            "Three pillars: **strong identity verification** (users, devices, workloads), **least-privilege access based on context** (role, device, location, risk level), and **assume breach** (micro-segmentation, mTLS, continuous monitoring).",
+            "Compliance is an architecture requirement, not paperwork at the end of the project:"
+          ],
+          "paragraphsVi": [
+            "**Zero Trust:** \"never trust, always verify\". Không tin cậy mặc định dựa vào vị trí mạng. Mọi request đều phải được xác thực, ủy quyền và mã hóa, dù đến từ trong hay ngoài mạng nội bộ.",
+            "Ba trụ cột: **xác thực danh tính mạnh** (người dùng, thiết bị, workload), **truy cập tối thiểu theo ngữ cảnh** (vai trò, thiết bị, vị trí, mức rủi ro), và **giả định đã bị xâm nhập** (micro-segmentation, mTLS, giám sát liên tục).",
+            "Tuân thủ là yêu cầu kiến trúc, không phải thủ tục giấy tờ cuối dự án:"
+          ],
+          "codeTitle": "Compliance requirements and matching architecture decisions",
+          "codeLanguage": "text",
+          "codeContent": "GDPR (personal data of EU residents)\n  - Data residency: store data in EU regions, control cross-border transfers\n  - Right to erasure / access -> design systems that can delete data\n    including backups and logs (crypto-shredding: delete the key instead of each record)\n  - Data minimization, pseudonymization, consent records, 72-hour breach notification\n\nPCI DSS (payment cards)\n  - Reduce scope: tokenization, hosted fields from the payment provider\n  - Isolate the CDE (cardholder data environment) network, strong encryption, logging and audit\n  - Never store CVV after authorization\n\nHIPAA (health data - US)\n  - Encrypt PHI, role-based access control, complete audit trail\n  - Sign a BAA with the cloud provider; use only services on the eligible list",
+          "calloutType": "tip",
+          "calloutTitle": "Self-check after Part 2",
+          "calloutTitleVi": "Tự kiểm tra sau bài 2",
+          "calloutText": "Pick a system you have built and answer within 2 minutes: what is the most sensitive data, which trust boundaries does it cross, who and which services can decrypt it, and if one service is compromised, how much data can the attacker read?",
+          "calloutTextVi": "Chọn một hệ thống bạn đã làm và trả lời trong 2 phút: dữ liệu nhạy cảm nhất là gì, nó đi qua những trust boundary nào, ai và service nào có quyền giải mã, và nếu một service bị xâm nhập thì kẻ tấn công đọc được bao nhiêu dữ liệu?"
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "sa-bai-3-scalability-caching-database-scaling",
+      "seriesId": "solution-architect-interview-series",
+      "lessonNumber": "Bài 3",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Solution Architect Interview (Part 3): Scalability - Stateless, Cache, Replication, Sharding & Microservices vs Modular Monolith",
+      "titleVi": "Phỏng Vấn Solution Architect (Phần 3): Khả Năng Mở Rộng - Stateless, Cache, Replication, Sharding & Microservices vs Modular Monolith",
+      "readingTime": "20 phút đọc",
+      "publishedDate": "21/12/2026",
+      "summary": "Five scalability questions: finding bottlenecks before scaling, designing stateless services, cache strategies and invalidation, replication/partitioning/sharding, and deciding between microservices and a modular monolith. Includes back-of-envelope estimates and code samples.",
+      "summaryVi": "5 câu hỏi về scalability: tìm nút thắt cổ chai trước khi scale, thiết kế stateless, chiến lược cache và cache invalidation, replication/partitioning/sharding, và quyết định microservices hay modular monolith. Kèm ước lượng dung lượng (back-of-envelope) và code mẫu.",
+      "tags": [
+        "Solution Architect",
+        "Scalability",
+        "Caching",
+        "Sharding",
+        "Replication",
+        "Microservices",
+        "Modular Monolith"
+      ],
+      "sections": [
+        {
+          "heading": "Q11. How do you design a solution that can scale and adapt to growth?",
+          "headingVi": "Câu 11. Làm thế nào để thiết kế giải pháp có khả năng mở rộng và thích ứng với tăng trưởng?",
+          "paragraphs": [
+            "Do not start with \"use Kubernetes and microservices\". Start by **identifying the current limit**. Where is the system bottlenecked?",
+            "- CPU, memory, garbage collection\n- Database connection pool, lock contention, slow queries\n- Disk I/O, network bandwidth\n- External services (third-party rate limits)",
+            "Then choose the strategy:"
+          ],
+          "paragraphsVi": [
+            "Đừng bắt đầu bằng \"dùng Kubernetes và microservices\". Hãy bắt đầu bằng **xác định giới hạn hiện tại**. Hệ thống đang nghẽn ở đâu?",
+            "- CPU, bộ nhớ, garbage collection\n- Database connection pool, lock contention, query chậm\n- Disk I/O, network bandwidth\n- Dịch vụ bên ngoài (rate limit của bên thứ ba)",
+            "Sau đó mới chọn chiến lược:"
+          ],
+          "codeTitle": "Scaling levers, in the order you should try them",
+          "codeLanguage": "text",
+          "codeContent": "1. Optimize before scaling   : indexes, N+1 queries, payload compression, connection pooling\n2. Scale up (vertical)       : more CPU/RAM; fast and simple, but has a hardware ceiling\n3. Stateless + scale out     : many instances behind a Load Balancer (horizontal)\n4. Cache                     : reduce read load (CDN, Redis, local cache)\n5. Asynchronous processing   : queues take heavy work off the request path\n6. Read replicas             : increase database read capacity\n7. Partition / shard         : increase write capacity and storage\n8. Split services            : when independent scaling/deploy/ownership needs are clear"
+        },
+        {
+          "heading": "Q11. How do you design a solution that can scale and adapt to growth? (cont. 1)",
+          "headingVi": "Câu 11. Làm thế nào để thiết kế giải pháp có khả năng mở rộng và thích ứng với tăng trưởng? (tiếp 1)",
+          "paragraphs": [
+            "A quick estimate (back-of-envelope) shows architect-level thinking:"
+          ],
+          "paragraphsVi": [
+            "Một ước lượng nhanh (back-of-envelope) thể hiện tư duy kiến trúc sư:"
+          ],
+          "codeTitle": "Estimate example: URL shortening service",
+          "codeLanguage": "text",
+          "codeContent": "Assumptions: 100 million new URLs/month, read:write ratio = 100:1\n\nWrites: 100M / (30*24*3600) ~= 40 req/s average; peak x3 ~= 120 req/s\nReads:  40 * 100 = 4,000 req/s average; peak ~= 12,000 req/s\nStorage: 100M * 12 months * 5 years = 6 billion records * ~500 bytes ~= 3 TB\n=> Small writes, large reads: 1 primary DB + cache (Redis) + read replica is enough initially.\n=> No sharding yet; shard only when storage or write volume exceeds one node.",
+          "calloutType": "tip",
+          "calloutTitle": "Designing for future change",
+          "calloutTitleVi": "Kiến trúc thích ứng tương lai",
+          "calloutText": "Prefer clear module boundaries, communication through stable interfaces/contracts, technology the community has proven, and reversible decisions. Record decisions that are hard to reverse in an ADR (see Q35).",
+          "calloutTextVi": "Ưu tiên ranh giới module rõ ràng, giao tiếp qua interface/contract ổn định, công nghệ đã được cộng đồng kiểm chứng, và quyết định có thể đảo ngược (reversible). Ghi các quyết định khó đảo ngược vào ADR (xem bài 8)."
+        },
+        {
+          "heading": "Q12. Why design applications to be stateless? How do you handle sessions and file uploads?",
+          "headingVi": "Câu 12. Vì sao nên thiết kế ứng dụng stateless? Xử lý session và file upload ra sao?",
+          "paragraphs": [
+            "A **stateless** application does not keep user state in an instance's memory. Any instance can handle any request, so you can scale out, replace failed instances and deploy with rolling updates without losing data.",
+            "Move state outside the application:",
+            "- **Sessions:** use signed JWT/cookie tokens (stateless tokens) or a centralized session store (Redis, DynamoDB). Avoid **sticky sessions** because they unbalance load and make autoscaling harder.\n- **File uploads:** use object storage (S3) with **pre-signed URLs** so clients upload directly instead of passing files through the web server.\n- **Local cache:** only for immutable data or data where staleness is acceptable; use a distributed cache for data that must be consistent across instances.\n- **Background jobs:** put them in a queue and let independent workers process them, scaling by queue length."
+          ],
+          "paragraphsVi": [
+            "Ứng dụng **stateless** không giữ trạng thái người dùng trong bộ nhớ của instance. Bất kỳ instance nào cũng xử lý được bất kỳ request nào, nên có thể scale-out, thay thế instance lỗi và deploy rolling mà không mất dữ liệu.",
+            "Đưa state ra ngoài:",
+            "- **Session:** dùng JWT/cookie đã ký (stateless token) hoặc session store tập trung (Redis, DynamoDB). Tránh **sticky session** vì làm mất cân bằng tải và khó autoscale.\n- **File upload:** dùng object storage (S3) với **pre-signed URL** để client upload thẳng, không đi qua web server.\n- **Cache cục bộ:** chỉ dùng cho dữ liệu bất biến hoặc chấp nhận trễ; dùng cache phân tán cho dữ liệu cần nhất quán giữa các instance.\n- **Tác vụ nền:** đưa vào queue, worker xử lý độc lập, scale theo độ dài hàng đợi."
+          ],
+          "codeTitle": "Pre-signed URL: client uploads directly to S3",
+          "codeLanguage": "csharp",
+          "codeContent": "// The API only grants temporary permission; it does not receive the file\nvar url = _s3.GetPreSignedURL(new GetPreSignedUrlRequest\n{\n    BucketName = \"acme-uploads\",\n    Key        = $\"users/{userId}/{Guid.NewGuid()}.pdf\",\n    Verb       = HttpVerb.PUT,\n    Expires    = DateTime.UtcNow.AddMinutes(10),\n    ContentType = \"application/pdf\"\n});\nreturn Results.Ok(new { uploadUrl = url });"
+        },
+        {
+          "heading": "Q12. Why design applications to be stateless? How do you handle sessions and file uploads? (cont. 1)",
+          "headingVi": "Câu 12. Vì sao nên thiết kế ứng dụng stateless? Xử lý session và file upload ra sao? (tiếp 1)",
+          "paragraphs": [
+            "Also mention truly **stateful** components (databases, brokers): scale them with replication and partitioning, not by adding instances at random."
+          ],
+          "paragraphsVi": [
+            "Cũng cần nhắc đến **stateful** thật sự (database, broker): scale chúng bằng replication và partitioning, không phải bằng việc thêm instance ngẫu nhiên."
+          ]
+        },
+        {
+          "heading": "Q13. Which cache strategies do you know? How do you handle cache invalidation, stampede, penetration and avalanche?",
+          "headingVi": "Câu 13. Chiến lược cache nào bạn biết? Cache invalidation, cache stampede, penetration và avalanche xử lý ra sao?",
+          "paragraphs": [
+            "**Cache patterns:**",
+            "- **Cache-aside (lazy loading):** the app checks the cache and, on a miss, reads the database and writes to the cache. The most common pattern, and it tolerates cache failures well.\n- **Read-through:** the cache loads data from the source on a miss.\n- **Write-through:** writes go to cache and database synchronously; more consistent, but writes are slower.\n- **Write-behind (write-back):** write to the cache first and flush to the database asynchronously; fast, but data can be lost if the cache fails."
+          ],
+          "paragraphsVi": [
+            "**Các pattern cache:**",
+            "- **Cache-aside (lazy loading):** app kiểm tra cache, miss thì đọc DB rồi ghi vào cache. Phổ biến nhất, chịu lỗi cache tốt.\n- **Read-through:** cache tự tải dữ liệu từ nguồn khi miss.\n- **Write-through:** ghi vào cache và DB đồng bộ; nhất quán hơn, ghi chậm hơn.\n- **Write-behind (write-back):** ghi cache trước, đẩy xuống DB bất đồng bộ; nhanh nhưng có rủi ro mất dữ liệu khi cache chết."
+          ],
+          "codeTitle": "Three classic cache failures and how to prevent them",
+          "codeLanguage": "text",
+          "codeContent": "CACHE STAMPEDE (thundering herd)\n  Symptom    : a hot key expires and thousands of requests hit the DB at once\n  Prevention : lock/single-flight so only one request reloads; refresh-ahead\n               (refresh before expiry); \"stale-while-revalidate\" (serve the old value\n               while reloading)\n\nCACHE PENETRATION\n  Symptom    : repeated queries for keys that DO NOT EXIST -> always a miss -> hit the DB\n               (can be an attack)\n  Prevention : cache empty results (short TTL); Bloom filter to reject keys that\n               certainly do not exist; validate input\n\nCACHE AVALANCHE\n  Symptom    : many keys expire at the same time, or the cache node fails -> DB overload\n  Prevention : randomized TTL (jitter); multi-tier cache; replicated/clustered cache;\n               circuit breaker + rate limit to protect the DB"
+        },
+        {
+          "heading": "Q13. Which cache strategies do you know? How do you handle cache invalidation, stampede, penetration and avalanche? (cont. 1)",
+          "headingVi": "Câu 13. Chiến lược cache nào bạn biết? Cache invalidation, cache stampede, penetration và avalanche xử lý ra sao? (tiếp 1)",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Cache-aside with TTL jitter and stampede protection (C#, simplified)",
+          "codeLanguage": "csharp",
+          "codeContent": "public async Task<Product?> GetAsync(int id)\n{\n    var key = $\"product:{id}\";\n    var cached = await _cache.GetStringAsync(key);\n    if (cached is not null) return JsonSerializer.Deserialize<Product>(cached);\n\n    // Only one request reloads per key (single-flight); others wait\n    var gate = _locks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));\n    await gate.WaitAsync();\n    try\n    {\n        cached = await _cache.GetStringAsync(key);          // re-check after acquiring the lock\n        if (cached is not null) return JsonSerializer.Deserialize<Product>(cached);\n\n        var product = await _db.Products.FindAsync(id);\n        var ttl = TimeSpan.FromMinutes(10) + TimeSpan.FromSeconds(Random.Shared.Next(0, 120)); // jitter\n        await _cache.SetStringAsync(key, JsonSerializer.Serialize(product),\n            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl });\n        return product;\n    }\n    finally { gate.Release(); }\n}"
+        },
+        {
+          "heading": "Q13. Which cache strategies do you know? How do you handle cache invalidation, stampede, penetration and avalanche? (cont. 2)",
+          "headingVi": "Câu 13. Chiến lược cache nào bạn biết? Cache invalidation, cache stampede, penetration và avalanche xử lý ra sao? (tiếp 2)",
+          "paragraphs": [
+            "**Cache invalidation** is the hardest part. There are three approaches: **TTL** (simple, accepts stale data), **explicit deletion on write** (`DEL key` after the DB commit), and **event-driven invalidation** (CDC or domain events). The safe order is **write the DB first, then delete the cache**, and combine it with a TTL as a safety net for race conditions."
+          ],
+          "paragraphsVi": [
+            "**Cache invalidation** là phần khó nhất. Ba hướng: **TTL** (đơn giản, chấp nhận dữ liệu cũ), **xóa chủ động khi ghi** (`DEL key` sau khi commit DB), và **event-driven invalidation** (CDC hoặc domain event). Thứ tự an toàn: **ghi DB trước, xóa cache sau**; kết hợp TTL làm lưới an toàn cho trường hợp race condition."
+          ],
+          "calloutType": "warning",
+          "calloutTitle": "Do not cache data that needs strong consistency",
+          "calloutTitleVi": "Đừng cache dữ liệu cần nhất quán mạnh",
+          "calloutText": "Account balances, final inventory counts and access permissions should not be read from a cache with a long TTL. A cache is a performance optimization, not the source of truth.",
+          "calloutTextVi": "Số dư tài khoản, tồn kho cuối cùng, quyền truy cập là những dữ liệu không nên đọc từ cache có TTL dài. Cache là tối ưu hiệu năng, không phải nguồn sự thật (source of truth)."
+        },
+        {
+          "heading": "Q14. How do replication, partitioning and sharding differ? How do you choose a shard key?",
+          "headingVi": "Câu 14. Replication, partitioning và sharding khác nhau thế nào? Chọn shard key ra sao?",
+          "paragraphs": [
+            "- **Replication:** copies the same data to multiple nodes. Goal: **more read capacity** and **availability**. It does not increase write capacity (in leader-follower models, all writes still go through the primary).\n- **Partitioning:** splits one large table into parts (by date, by value range) within the **same database**; improves management and queries on a data subset.\n- **Sharding:** splits data across **multiple independent database nodes**; increases write capacity and storage, at the cost of complexity."
+          ],
+          "paragraphsVi": [
+            "- **Replication:** sao chép cùng dữ liệu ra nhiều node. Mục tiêu: **tăng khả năng đọc** và **tính sẵn sàng**. Không tăng năng lực ghi (mọi ghi vẫn qua primary trong mô hình leader-follower).\n- **Partitioning:** chia một bảng lớn thành nhiều phần (theo ngày, theo khoảng giá trị) trong **cùng một DB**; cải thiện quản lý và truy vấn theo vùng dữ liệu.\n- **Sharding:** chia dữ liệu ra **nhiều DB node** độc lập; tăng năng lực ghi và dung lượng, đổi lại là độ phức tạp."
+          ],
+          "codeTitle": "Sharding strategies and their trade-offs",
+          "codeLanguage": "text",
+          "codeContent": "RANGE (by value: user_id 1-1M, 1M-2M)\n  + Efficient range queries\n  - Uneven load (hot shard), e.g. the shard holding the newest data\n\nHASH (hash(user_id) % N)\n  + Even distribution\n  - Adding/removing shards moves almost all the data\n  => Use CONSISTENT HASHING (or virtual nodes) so only ~1/N of the data moves\n\nDIRECTORY (lookup table from key -> shard)\n  + Flexible, can move individual tenants\n  - The lookup table is a bottleneck/point of failure and must be replicated\n\nChoosing a good shard key:\n  - High cardinality, even distribution, present in most queries\n  - Avoid monotonically increasing keys (timestamps) that funnel all writes to the last shard\n  - Multi-tenant: tenant_id is often sensible (but watch out for \"noisy neighbors\" and very large tenants)"
+        },
+        {
+          "heading": "Q14. How do replication, partitioning and sharding differ? How do you choose a shard key? (cont. 1)",
+          "headingVi": "Câu 14. Replication, partitioning và sharding khác nhau thế nào? Chọn shard key ra sao? (tiếp 1)",
+          "paragraphs": [
+            "State the consequences of sharding clearly:",
+            "- **Cross-shard queries** (joins, aggregates) are slow and complex; you often denormalize or use a separate read table.\n- **Cross-shard transactions** need a Saga or should be avoided through design (keep related data on the same shard).\n- **Resharding** is hard and risky; plan for it from the start (for example, use many logical shards on fewer physical nodes).\n- **Replication lag:** reads from a replica can return stale data; handle it with read-your-writes or read from the primary for sensitive flows."
+          ],
+          "paragraphsVi": [
+            "Hậu quả khi shard cần nói rõ:",
+            "- **Truy vấn cross-shard** (join, aggregate) chậm và phức tạp; thường phải denormalize hoặc dùng bảng đọc riêng.\n- **Giao dịch cross-shard** cần Saga hoặc tránh bằng thiết kế (giữ dữ liệu liên quan cùng shard).\n- **Resharding** khó và rủi ro; lên kế hoạch từ đầu (ví dụ dùng nhiều logical shard trên ít physical node).\n- **Replication lag:** đọc từ replica có thể thấy dữ liệu cũ; xử lý bằng read-your-writes hoặc đọc primary cho luồng nhạy cảm."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "Pragmatic order",
+          "calloutTitleVi": "Thứ tự thực dụng",
+          "calloutText": "Indexes and query tuning, then cache, then read replicas, then table partitioning, and only at the end sharding. Sharding too early is an expensive form of over-engineering.",
+          "calloutTextVi": "Index và tối ưu query, rồi cache, rồi read replica, rồi partition bảng, và cuối cùng mới shard. Shard quá sớm là một dạng over-engineering rất đắt."
+        },
+        {
+          "heading": "Q15. Microservices or modular monolith? When should you split a service out?",
+          "headingVi": "Câu 15. Microservices hay Modular Monolith? Khi nào nên tách service?",
+          "paragraphs": [
+            "Microservices do **not** automatically solve scaling. They solve **organizational and independent deployment** problems, and the price is distributed-system costs: network latency, partial failures, distributed transactions, observability, contract versioning, infrastructure cost and operations staffing.",
+            "**Modular monolith:** one deployable unit, but split into modules by bounded context, with clear boundaries (each module owns its data and internal APIs, and does not join other modules' tables). Cheaper, easier to debug, simple transactions, and services can be extracted later."
+          ],
+          "paragraphsVi": [
+            "Microservices **không** tự động giải quyết bài toán mở rộng. Chúng giải quyết bài toán **tổ chức và triển khai độc lập**, đổi lại bằng chi phí phân tán: latency mạng, lỗi một phần, giao dịch phân tán, quan sát hệ thống, quản lý phiên bản contract, chi phí hạ tầng và nhân sự vận hành.",
+            "**Modular Monolith:** một deployable, nhưng chia module theo bounded context, ranh giới rõ (mỗi module sở hữu dữ liệu và API nội bộ riêng, không join chéo bảng của module khác). Rẻ hơn, dễ debug, transaction đơn giản, và có thể tách service sau."
+          ],
+          "codeTitle": "When to split a module into a service",
+          "codeLanguage": "text",
+          "codeContent": "SPLIT when there is AT LEAST ONE clear reason:\n  [ ] Needs independent scaling (e.g. video encoding is 50x heavier than everything else)\n  [ ] Needs independent deployment because change rhythm differs (separate team, separate release)\n  [ ] Needs a different technology/runtime (e.g. ML in Python)\n  [ ] Needs fault or security/compliance isolation (e.g. a PCI payment module)\n  [ ] Clear ownership by an independent team (Conway's Law)\n\nDO NOT SPLIT when:\n  [ ] The team is under ~10-15 engineers, with no mature CI/CD and observability\n  [ ] Business boundaries are not yet stable (wrong boundaries = distributed monolith)\n  [ ] The only reason is \"microservices are more modern\"\n\nSign of a \"distributed monolith\": services must be deployed together, share a database,\n  or call each other synchronously in long chains."
+        },
+        {
+          "heading": "Q15. Microservices or modular monolith? When should you split a service out? (cont. 1)",
+          "headingVi": "Câu 15. Microservices hay Modular Monolith? Khi nào nên tách service? (tiếp 1)",
+          "paragraphs": [
+            "When you do split, use the **Strangler Fig** approach: put a facade/gateway in front, move features to the new service gradually, sync data with CDC or events, then shut down the old part."
+          ],
+          "paragraphsVi": [
+            "Khi tách, dùng **Strangler Fig**: đặt facade/gateway phía trước, chuyển dần từng chức năng sang service mới, đồng bộ dữ liệu bằng CDC hoặc event, rồi tắt phần cũ."
+          ],
+          "calloutType": "info",
+          "calloutTitle": "An answer that scores well",
+          "calloutTitleVi": "Câu trả lời ghi điểm",
+          "calloutText": "\"I start with a modular monolith with strict module boundaries, and I check those boundaries with architecture tests. I only split when a need for independent scaling, deployment or ownership is proven with data. Because the boundaries are clear, a later split takes weeks instead of quarters.\"",
+          "calloutTextVi": "\"Tôi bắt đầu với modular monolith có ranh giới module nghiêm ngặt, kiểm tra ranh giới bằng architecture test. Chỉ tách khi có nhu cầu scale, deploy hoặc ownership độc lập được chứng minh bằng dữ liệu. Nhờ ranh giới rõ, việc tách sau này chỉ tốn vài tuần thay vì vài quý.\""
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "sa-bai-4-aws-networking-compute-vpc-ec2-elb",
+      "seriesId": "solution-architect-interview-series",
+      "lessonNumber": "Bài 4",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Solution Architect Interview (Part 4): AWS Networking & Compute - VPC, Security Group vs NACL, EC2, Load Balancers & Route 53",
+      "titleVi": "Phỏng Vấn Solution Architect (Phần 4): AWS Networking & Compute - VPC, Security Group vs NACL, EC2, Load Balancer & Route 53",
+      "readingTime": "20 phút đọc",
+      "publishedDate": "21/12/2026",
+      "summary": "Five foundational AWS questions: designing a public/private subnet VPC with NAT and VPC endpoints, Security Groups vs Network ACLs, EC2 families and purchasing options (On-Demand, Savings Plans, Spot, Graviton), ALB vs NLB vs GWLB, and Route 53 routing policies.",
+      "summaryVi": "5 câu hỏi AWS nền tảng: thiết kế VPC public/private subnet với NAT và VPC Endpoint, Security Group so với Network ACL, phân loại và mua EC2 (On-Demand, Savings Plans, Spot, Graviton), ALB vs NLB vs GWLB, và các routing policy của Route 53.",
+      "tags": [
+        "Solution Architect",
+        "AWS",
+        "VPC",
+        "Security Group",
+        "NACL",
+        "EC2",
+        "ALB",
+        "NLB",
+        "Route 53"
+      ],
+      "sections": [
+        {
+          "heading": "Q16. How do you design a VPC for a three-tier application on AWS? How do public/private subnets, NAT Gateways and VPC endpoints work?",
+          "headingVi": "Câu 16. Thiết kế VPC cho ứng dụng 3 tầng trên AWS: public/private subnet, NAT Gateway và VPC Endpoint hoạt động thế nào?",
+          "paragraphs": [
+            "A standard three-tier architecture spread across **at least 2 Availability Zones**:"
+          ],
+          "paragraphsVi": [
+            "Kiến trúc 3 tầng chuẩn, trải trên **ít nhất 2 Availability Zone**:"
+          ],
+          "codeTitle": "Three-tier VPC across 2 AZs",
+          "codeLanguage": "text",
+          "codeContent": "VPC 10.0.0.0/16\n|\n+-- AZ-a                                  +-- AZ-b\n|   Public  subnet 10.0.0.0/24            |   Public  subnet 10.0.1.0/24\n|     ALB node, NAT Gateway               |     ALB node, NAT Gateway\n|   Private subnet (app) 10.0.10.0/24     |   Private subnet (app) 10.0.11.0/24\n|     EC2/ECS/EKS tasks                   |     EC2/ECS/EKS tasks\n|   Private subnet (data) 10.0.20.0/24    |   Private subnet (data) 10.0.21.0/24\n|     RDS/Aurora primary                  |     RDS/Aurora standby\n|\nRoute table:\n  Public  : 0.0.0.0/0 -> Internet Gateway (IGW)\n  App     : 0.0.0.0/0 -> NAT Gateway (same AZ)  ; S3/DynamoDB -> Gateway Endpoint\n  Data    : no route to the Internet"
+        },
+        {
+          "heading": "Q16. How do you design a VPC for a three-tier application on AWS? How do public/private subnets, NAT Gateways and VPC endpoints work? (cont. 1)",
+          "headingVi": "Câu 16. Thiết kế VPC cho ứng dụng 3 tầng trên AWS: public/private subnet, NAT Gateway và VPC Endpoint hoạt động thế nào? (tiếp 1)",
+          "paragraphs": [
+            "- A **public subnet** is a subnet with a route to an **Internet Gateway**. Only place components that must face the Internet there (load balancers, NAT, a bastion if unavoidable).\n- A **private subnet** has no direct route to the Internet. Instances reach out through a **NAT Gateway** (outbound only, no inbound connections from outside).\n- **VPC endpoints** let you reach AWS services **without going through the Internet**:\n- **Gateway Endpoint** (S3, DynamoDB): free, adds a route to the route table.\n- **Interface Endpoint (PrivateLink):** creates an ENI in your subnet, supports many services including third-party SaaS; billed per hour and per GB processed.\n- Each AZ should have **its own NAT Gateway** to avoid cross-AZ dependency and cross-AZ data charges."
+          ],
+          "paragraphsVi": [
+            "- **Public subnet** là subnet có route tới **Internet Gateway**. Chỉ đặt thành phần cần tiếp xúc Internet (load balancer, NAT, bastion nếu bắt buộc).\n- **Private subnet** không có route trực tiếp ra Internet. Instance outbound qua **NAT Gateway** (chỉ cho chiều đi ra, không cho kết nối từ ngoài vào).\n- **VPC Endpoint** cho phép truy cập dịch vụ AWS mà **không đi qua Internet**:\n- **Gateway Endpoint** (S3, DynamoDB): miễn phí, thêm route vào route table.\n- **Interface Endpoint (PrivateLink):** tạo ENI trong subnet, hỗ trợ nhiều dịch vụ và cả dịch vụ SaaS; tính phí theo giờ và theo dung lượng.\n- Mỗi AZ nên có **NAT Gateway riêng** để tránh phụ thuộc chéo AZ và phí truyền dữ liệu giữa các AZ."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "A cost optimization often overlooked",
+          "calloutTitleVi": "Tối ưu chi phí hay bị bỏ sót",
+          "calloutText": "NAT Gateways are billed per hour and per GB processed. Heavy S3 traffic routed through NAT is expensive. A Gateway Endpoint for S3 is free and one of the lowest-risk cost optimizations.",
+          "calloutTextVi": "NAT Gateway tính phí theo giờ và theo GB xử lý. Traffic lớn tới S3 qua NAT sẽ rất đắt. Gateway Endpoint cho S3 là miễn phí và là một trong những tối ưu chi phí ít rủi ro nhất."
+        },
+        {
+          "heading": "Q16. How do you design a VPC for a three-tier application on AWS? How do public/private subnets, NAT Gateways and VPC endpoints work? (cont. 2)",
+          "headingVi": "Câu 16. Thiết kế VPC cho ứng dụng 3 tầng trên AWS: public/private subnet, NAT Gateway và VPC Endpoint hoạt động thế nào? (tiếp 2)",
+          "paragraphs": [
+            "Connecting multiple VPCs and networks: **VPC Peering** (one-to-one, not transitive), **Transit Gateway** (hub-and-spoke for many VPCs and on-premises), **Site-to-Site VPN** and **Direct Connect** (a dedicated, stable link for on-premises)."
+          ],
+          "paragraphsVi": [
+            "Kết nối nhiều VPC/mạng: **VPC Peering** (1-1, không bắc cầu), **Transit Gateway** (hub-and-spoke, nhiều VPC và on-prem), **Site-to-Site VPN** và **Direct Connect** (đường riêng băng thông ổn định cho on-prem)."
+          ]
+        },
+        {
+          "heading": "Q17. How does a Security Group differ from a Network ACL?",
+          "headingVi": "Câu 17. Security Group khác Network ACL như thế nào?",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Security Group vs Network ACL comparison",
+          "codeLanguage": "text",
+          "codeContent": "CRITERIA         SECURITY GROUP                      NETWORK ACL\n---------------  ----------------------------------  ------------------------------------\nScope            ENI / resource (instance, RDS...)   Subnet (applies to every resource in it)\nState            STATEFUL: return traffic is         STATELESS: you need rules for both\n                 automatically allowed               directions\nRule types       ALLOW only                          ALLOW and DENY\nEvaluation       All rules evaluated; any allow      Rules evaluated by number, lowest first;\n                 lets traffic through                first match wins\nDefault          Blocks inbound, allows outbound     Default NACL: allows all;\n                                                     custom NACL: denies all\nSource/target    Can reference another SG            CIDR blocks only\nRole             Primary, fine-grained control       Secondary, coarse subnet-level guardrail"
+        },
+        {
+          "heading": "Q17. How does a Security Group differ from a Network ACL? (cont. 1)",
+          "headingVi": "Câu 17. Security Group khác Network ACL như thế nào? (tiếp 1)",
+          "paragraphs": [
+            "An example to remember: if an EC2 instance allows inbound TCP 443 through its Security Group, the response traffic is allowed automatically. With a NACL you must allow inbound 443 **and** outbound on the **ephemeral port range 1024-65535** for the return traffic, otherwise connections hang.",
+            "Common SG pattern: the database SG allows inbound 5432 **from the app tier's SG** instead of a CIDR. When the app scales out, no rule changes are needed."
+          ],
+          "paragraphsVi": [
+            "Ví dụ cần nhớ: EC2 cho phép inbound TCP 443 qua Security Group thì phản hồi tự động ra được. Với NACL, bạn phải mở inbound 443 **và** outbound dải **ephemeral port 1024-65535** cho chiều trả về, nếu không kết nối sẽ bị treo.",
+            "Pattern tham chiếu SG: SG của DB chỉ cho phép inbound 5432 **từ SG của app tier**, thay vì dùng CIDR. Khi app scale-out, không cần sửa rule."
+          ],
+          "calloutType": "info",
+          "calloutTitle": "When do you use a NACL?",
+          "calloutTitleVi": "Khi nào dùng NACL?",
+          "calloutText": "A NACL fits when you need an **explicit deny** (block a malicious IP range at the subnet level) or when compliance requires a second layer of control. Most of the time, Security Groups are enough and much easier to operate.",
+          "calloutTextVi": "NACL phù hợp khi bạn cần **deny rõ ràng** (chặn một dải IP độc hại ở cấp subnet) hoặc có yêu cầu compliance về lớp kiểm soát thứ hai. Phần lớn thời gian, Security Group là đủ và dễ vận hành hơn nhiều."
+        },
+        {
+          "heading": "Q18. How are EC2 instance families classified? How do you choose an instance and a purchase model?",
+          "headingVi": "Câu 18. Các nhóm EC2 instance được phân loại thế nào? Chọn instance và mô hình mua ra sao?",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Instance families and suitable workloads",
+          "codeLanguage": "text",
+          "codeContent": "FAMILY                Examples       SUITABLE FOR\n--------------------  -------------  ---------------------------------------------------\nGeneral Purpose       M, T, Mac      Web/app servers, dev/test; balanced CPU and RAM\n                      (T = burstable: accumulates credits, suits low load with spikes)\nCompute Optimized     C              Batch, game servers, media encoding, HPC, high-performance web\nMemory Optimized      R, X, U, Z     In-memory DBs (Redis), real-time analytics, SAP HANA\n                      (U: High Memory, up to tens of TB of RAM)\nStorage Optimized     I, D, H        NoSQL, data warehouses, search; high local IOPS/throughput\nAccelerated Computing P, G, Inf, Trn, F   ML training/inference, graphics, FPGA"
+        },
+        {
+          "heading": "Q18. How are EC2 instance families classified? How do you choose an instance and a purchase model? (cont. 1)",
+          "headingVi": "Câu 18. Các nhóm EC2 instance được phân loại thế nào? Chọn instance và mô hình mua ra sao? (tiếp 1)",
+          "paragraphs": [
+            "Suffixes to know: `g` = Graviton (ARM), `a` = AMD, `i` = Intel, `n` = enhanced networking, `d` = local NVMe storage. For example `m7g.large` is generation 7, ARM Graviton, general purpose.",
+            "**Purchase models:**",
+            "- **On-Demand:** pay per second, no commitment. Use for unpredictable workloads.\n- **Savings Plans / Reserved Instances:** a 1- or 3-year commitment for steady baseline load at much lower prices. Compute Savings Plans are flexible across families, regions and services.\n- **Spot:** uses spare capacity at large discounts (up to about 90%), but AWS can reclaim it with a **2-minute warning**. Suits batch jobs, CI, data processing and stateless workers.\n- **Dedicated Host/Instance:** required for licensing or compliance."
+          ],
+          "paragraphsVi": [
+            "Ký hiệu hậu tố cần biết: `g` = Graviton (ARM), `a` = AMD, `i` = Intel, `n` = network tăng cường, `d` = có NVMe local. Ví dụ `m7g.large` là thế hệ 7, ARM Graviton, họ general purpose.",
+            "**Mô hình mua:**",
+            "- **On-Demand:** trả theo giây, không cam kết. Dùng cho tải khó đoán.\n- **Savings Plans / Reserved Instances:** cam kết 1 hoặc 3 năm để giảm giá mạnh cho tải nền ổn định. Compute Savings Plans linh hoạt theo họ/region/dịch vụ.\n- **Spot:** dùng công suất dư với mức giảm giá lớn (có thể tới ~90%), nhưng AWS có thể thu hồi với **cảnh báo 2 phút**. Phù hợp batch, CI, xử lý dữ liệu, worker không trạng thái.\n- **Dedicated Host/Instance:** yêu cầu license hoặc compliance."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "Choose based on measurements",
+          "calloutTitleVi": "Lựa chọn dựa trên đo đạc",
+          "calloutText": "Do not choose instances based on CPU and RAM alone. Consider network bandwidth, EBS bandwidth, CPU architecture (x86 or ARM) and software compatibility. Benchmark with your real workload, use AWS Compute Optimizer for rightsizing, and try Graviton, which often gives roughly 20-40% better price/performance if your software supports ARM.",
+          "calloutTextVi": "Đừng chọn instance chỉ dựa vào CPU và RAM. Hãy xét network bandwidth, EBS bandwidth, hệ kiến trúc (x86 hay ARM) và khả năng tương thích phần mềm. Benchmark bằng workload thực, dùng AWS Compute Optimizer để rightsizing, và thử Graviton vì thường cho giá/hiệu năng tốt hơn khoảng 20-40% nếu phần mềm hỗ trợ ARM."
+        },
+        {
+          "heading": "Q19. How do ALB, NLB and Gateway Load Balancer differ?",
+          "headingVi": "Câu 19. ALB, NLB và Gateway Load Balancer khác nhau ra sao?",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Choosing a load balancer",
+          "codeLanguage": "text",
+          "codeContent": "ALB (Application LB, Layer 7)\n  - Routing by path/host/header/query, redirects, fixed responses\n  - Supports HTTP/2, WebSocket, gRPC, OIDC/Cognito authentication, WAF integration\n  - Targets: instances, IPs, Lambda, ECS/EKS\n  => Default choice for web and APIs\n\nNLB (Network LB, Layer 4)\n  - TCP/UDP/TLS, millions of requests per second, very low latency\n  - STATIC IP / Elastic IP per AZ, preserves the client's source IP\n  - Supports PrivateLink (expose a service to other VPCs)\n  => Non-HTTP protocols, need static IPs, extreme load\n\nGWLB (Gateway LB, Layer 3)\n  - Inserts third-party security appliances (firewalls, IDS/IPS) into the traffic path\n  - Uses the GENEVE protocol"
+        },
+        {
+          "heading": "Q19. How do ALB, NLB and Gateway Load Balancer differ? (cont. 1)",
+          "headingVi": "Câu 19. ALB, NLB và Gateway Load Balancer khác nhau ra sao? (tiếp 1)",
+          "paragraphs": [
+            "Related concepts you should be able to explain:",
+            "- **Health checks:** remove failed instances from the pool; set sensible thresholds to avoid flapping.\n- **Cross-zone load balancing:** spreads traffic evenly across AZs; enabled by default on ALB, disabled by default on NLB (enabling it can incur cross-AZ data charges).\n- **Connection draining (deregistration delay):** lets in-flight requests finish before a target is removed.\n- **Autoscaling:** target tracking (for example keeping CPU at 50% or `RequestCountPerTarget`), combined with ELB health checks to replace broken instances."
+          ],
+          "paragraphsVi": [
+            "Các khái niệm đi kèm cần trả lời được:",
+            "- **Health check:** loại instance lỗi khỏi pool; đặt ngưỡng hợp lý để tránh \"flapping\".\n- **Cross-zone load balancing:** phân phối đều giữa các AZ; ALB bật mặc định, NLB mặc định tắt (bật thì có thể phát sinh phí truyền dữ liệu giữa AZ).\n- **Connection draining (deregistration delay):** cho request đang chạy hoàn tất trước khi gỡ target.\n- **Autoscaling:** target tracking (vd giữ CPU 50% hoặc `RequestCountPerTarget`), kết hợp health check của ELB để thay instance hỏng."
+          ]
+        },
+        {
+          "heading": "Q20. What are the Route 53 routing policies, and when do you use each?",
+          "headingVi": "Câu 20. Các routing policy của Route 53 và khi nào dùng?",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Route 53 routing policies",
+          "codeLanguage": "text",
+          "codeContent": "POLICY            USE WHEN\n----------------  ------------------------------------------------------------\nSimple            A single resource, no health check logic needed\nWeighted          Canary/blue-green: send 5% of traffic to the new version; A/B tests\nLatency-based     Return the region with the lowest latency for the user (multi-region)\nFailover          Active-passive: when the primary fails its health check, switch to secondary\nGeolocation       By country/continent: local content, legal requirements\nGeoproximity      By geographic distance, with an adjustable bias\nMultivalue answer Return several healthy IPs (simple DNS-based load distribution)"
+        },
+        {
+          "heading": "Q20. What are the Route 53 routing policies, and when do you use each? (cont. 1)",
+          "headingVi": "Câu 20. Các routing policy của Route 53 và khi nào dùng? (tiếp 1)",
+          "paragraphs": [
+            "Important caveat: DNS has a **TTL** and is cached at many layers, so DNS failover is **not instant**. For very low RTO requirements, combine it with **AWS Global Accelerator** (anycast IPs, fast health-based rerouting, not dependent on DNS caches) or put **CloudFront** in front."
+          ],
+          "paragraphsVi": [
+            "Lưu ý quan trọng: DNS có **TTL** và cache ở nhiều tầng, nên failover bằng DNS **không tức thời**. Với yêu cầu RTO rất thấp, kết hợp **AWS Global Accelerator** (IP anycast, chuyển hướng nhanh theo health check, không phụ thuộc cache DNS) hoặc **CloudFront** phía trước."
+          ],
+          "calloutType": "info",
+          "calloutTitle": "Self-check after Part 4",
+          "calloutTitleVi": "Tự kiểm tra sau bài 4",
+          "calloutText": "Redraw the three-tier VPC diagram from memory, with the route table of each subnet. Then explain why an instance in a private subnet can call S3 but nobody on the Internet can reach it.",
+          "calloutTextVi": "Hãy vẽ lại sơ đồ VPC 3 tầng từ trí nhớ, ghi rõ route table của từng subnet. Sau đó giải thích vì sao instance trong private subnet gọi được S3 nhưng không ai từ Internet gọi được vào nó."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "sa-bai-5-integration-api-gateway-messaging-resilience",
+      "seriesId": "solution-architect-interview-series",
+      "lessonNumber": "Bài 5",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Solution Architect Interview (Part 5): System Integration - API Gateway, Service Mesh, Event-Driven, Kafka vs SQS, Resilience",
+      "titleVi": "Phỏng Vấn Solution Architect (Phần 5): Tích Hợp Hệ Thống - API Gateway, Service Mesh, Event-Driven, Kafka vs SQS & Resilience",
+      "readingTime": "20 phút đọc",
+      "publishedDate": "21/12/2026",
+      "summary": "Five questions on integration and resilience: API Gateway vs Load Balancer vs Service Mesh, synchronous vs asynchronous communication, Kafka vs SQS vs SNS vs EventBridge, resilience patterns (timeout, retry, circuit breaker, bulkhead), and API versioning with backward compatibility.",
+      "summaryVi": "5 câu hỏi về tích hợp và độ bền: API Gateway vs Load Balancer vs Service Mesh, đồng bộ hay bất đồng bộ, Kafka vs SQS vs SNS vs EventBridge, các pattern resilience (timeout, retry, circuit breaker, bulkhead) và versioning API / backward compatibility.",
+      "tags": [
+        "Solution Architect",
+        "API Gateway",
+        "Service Mesh",
+        "Kafka",
+        "SQS",
+        "Event-Driven",
+        "Circuit Breaker",
+        "Resilience"
+      ],
+      "sections": [
+        {
+          "heading": "Q21. How do API Gateways, Load Balancers and Service Meshes differ? When do you need each?",
+          "headingVi": "Câu 21. API Gateway, Load Balancer và Service Mesh khác nhau thế nào? Khi nào cần từng loại?",
+          "paragraphs": [
+            "These three are often confused because they all \"route traffic\", but they solve different problems:"
+          ],
+          "paragraphsVi": [
+            "Ba thành phần này hay bị nhầm vì cùng \"định tuyến traffic\", nhưng giải quyết ba bài toán khác nhau:"
+          ],
+          "codeTitle": "Roles and positions",
+          "codeLanguage": "text",
+          "codeContent": "                   API GATEWAY                  LOAD BALANCER              SERVICE MESH\n-----------------  ---------------------------  -------------------------  ---------------------------\nTraffic direction  North-South (client -> the   North-South / East-West    East-West (service -> service)\n                   system)\nLayer              L7, understands APIs and     L4 or L7                   L7 (sidecar/ambient)\n                   business context\nMain jobs          AuthN/AuthZ, rate limiting,  Traffic distribution,      mTLS by default, retries/timeouts,\n                   quotas, transformation, API  health checks, failover    circuit breaking, traffic splitting,\n                   versioning, API keys, cache                             telemetry (no code changes)\nExamples           AWS API Gateway, Kong,       ALB, NLB, NGINX, HAProxy   Istio, Linkerd, AWS App Mesh,\n                   Apigee, Azure APIM, YARP                                Cilium"
+        },
+        {
+          "heading": "Q21. How do API Gateways, Load Balancers and Service Meshes differ? When do you need each? (cont. 1)",
+          "headingVi": "Câu 21. API Gateway, Load Balancer và Service Mesh khác nhau thế nào? Khi nào cần từng loại? (tiếp 1)",
+          "paragraphs": [
+            "A typical layout: Internet -> CDN/WAF -> **API Gateway** (authentication, rate limiting) -> **Load Balancer** -> services. Between services, use a **service mesh** once the number of services is large enough to need uniform mTLS and observability.",
+            "Watch out for the **BFF (Backend for Frontend)** pattern: each client type (web, mobile) may need its own gateway layer to aggregate and shape data, which avoids one oversized gateway full of business logic."
+          ],
+          "paragraphsVi": [
+            "Cách trình bày kiến trúc điển hình: Internet -> CDN/WAF -> **API Gateway** (xác thực, rate limit) -> **Load Balancer** -> các service; giữa các service dùng **service mesh** nếu số service đủ lớn để cần mTLS và quan sát đồng nhất.",
+            "Cẩn trọng về **BFF (Backend for Frontend)**: mỗi loại client (web, mobile) có thể cần một lớp gateway riêng để gộp và định hình dữ liệu, tránh một gateway \"to đùng\" chứa logic nghiệp vụ."
+          ],
+          "calloutType": "warning",
+          "calloutTitle": "Do not put business logic in the gateway",
+          "calloutTitleVi": "Đừng đặt logic nghiệp vụ vào gateway",
+          "calloutText": "A gateway should only handle cross-cutting concerns. When it contains business logic, it becomes a bottleneck for every team's changes and an organizational single point of failure.",
+          "calloutTextVi": "Gateway chỉ nên xử lý các mối quan tâm cắt ngang (cross-cutting concerns). Khi gateway chứa logic nghiệp vụ, nó trở thành điểm nghẽn thay đổi cho mọi team và là single point of failure về mặt tổ chức."
+        },
+        {
+          "heading": "Q21. How do API Gateways, Load Balancers and Service Meshes differ? When do you need each? (cont. 2)",
+          "headingVi": "Câu 21. API Gateway, Load Balancer và Service Mesh khác nhau thế nào? Khi nào cần từng loại? (tiếp 2)",
+          "paragraphs": [
+            "A service mesh is not free: sidecars consume CPU/RAM, add a few milliseconds of latency and add operational complexity. With fewer than roughly 10-20 services, shared libraries (Polly, Resilience4j) plus infrastructure-level mTLS are usually enough."
+          ],
+          "paragraphsVi": [
+            "Service mesh không miễn phí: thêm sidecar tiêu tốn CPU/RAM, thêm độ trễ vài ms, thêm độ phức tạp vận hành. Với dưới khoảng 10-20 service, thư viện chung (Polly, Resilience4j) kết hợp mTLS ở mức hạ tầng thường đủ."
+          ]
+        },
+        {
+          "heading": "Q22. When should you use synchronous communication, and when asynchronous?",
+          "headingVi": "Câu 22. Khi nào dùng giao tiếp đồng bộ, khi nào bất đồng bộ?",
+          "paragraphs": [
+            "- **Synchronous (REST, gRPC):** you need the result to continue; simple and easy to understand, but it creates **temporal coupling** (both sides must be alive at the same time) and spreads failures along the call chain.\n- **Asynchronous (queues, events):** decouples producer and consumer in time; absorbs traffic spikes (buffering), makes retries easy, and lets consumers scale independently; the trade-off is eventual consistency and harder debugging."
+          ],
+          "paragraphsVi": [
+            "- **Đồng bộ (REST, gRPC):** cần kết quả ngay để tiếp tục; đơn giản, dễ hiểu, nhưng tạo **temporal coupling** (cả hai phía phải sống cùng lúc) và lan truyền lỗi theo chuỗi.\n- **Bất đồng bộ (queue, event):** tách thời gian giữa producer và consumer; chịu tải đột biến (buffering), retry dễ, mở rộng consumer độc lập; đổi lại là eventual consistency và khó debug."
+          ],
+          "codeTitle": "Selection rules",
+          "codeLanguage": "text",
+          "codeContent": "USE SYNCHRONOUS when:\n  - Reading data to show immediately\n  - An immediate confirmation is needed (check the account has enough funds before accepting an order)\n  - The flow is short, 1-2 hops\n\nUSE ASYNCHRONOUS when:\n  - Work is heavy or slow: sending emails, generating reports, processing images/video\n  - One event triggers several reactions (OrderPlaced -> inventory, email, analytics)\n  - You need to smooth out peak load (the queue acts as a buffer)\n  - The two sides have different SLAs or availability\n\nCommon hybrid: the API accepts the request -> returns 202 Accepted + operationId\n  -> processes in the background -> client polls /operations/{id} or receives a webhook/SSE"
+        },
+        {
+          "heading": "Q22. When should you use synchronous communication, and when asynchronous? (cont. 1)",
+          "headingVi": "Câu 22. Khi nào dùng giao tiếp đồng bộ, khi nào bất đồng bộ? (tiếp 1)",
+          "paragraphs": [
+            "On protocols: REST for public, widely compatible APIs; **gRPC** (HTTP/2 + Protobuf) for internal services that need performance and strict contracts; **GraphQL** when clients need flexible field selection (watch out for N+1 and query cost); **WebSocket/SSE** for real-time push."
+          ],
+          "paragraphsVi": [
+            "Về giao thức: REST cho API công khai và dễ tương thích; **gRPC** (HTTP/2 + Protobuf) cho service nội bộ cần hiệu năng và hợp đồng chặt; **GraphQL** khi client cần linh hoạt chọn trường (cẩn thận N+1 và chi phí truy vấn); **WebSocket/SSE** cho đẩy dữ liệu realtime."
+          ]
+        },
+        {
+          "heading": "Q23. How do Kafka, SQS, SNS and EventBridge differ? When do you choose each?",
+          "headingVi": "Câu 23. Kafka, SQS, SNS và EventBridge khác nhau ra sao? Khi nào chọn cái nào?",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Quick comparison",
+          "codeLanguage": "text",
+          "codeContent": "SQS (queue)\n  - Model: point-to-point, consumers pull, message deleted after processing\n  - Near-unlimited throughput, fully managed, DLQ, visibility timeout\n  - FIFO queue: ordered by MessageGroupId + deduplication, lower throughput\n  => Task queues, decoupling and smoothing load\n\nSNS (pub/sub)\n  - One message -> many subscribers (SQS, Lambda, HTTP, email, SMS)\n  - Fan-out: SNS + several SQS queues (each consumer has its own queue + DLQ)\n\nEventBridge (event bus)\n  - Routes by event content (rules/patterns), integrates SaaS and AWS services\n  - Schema registry, archive & replay, scheduler\n  => Integrating events across domains/accounts, loose coupling\n\nKAFKA / MSK / Kinesis (distributed log)\n  - Events are DURABLY STORED over time; consumers read by offset and can REPLAY\n  - Ordering is guaranteed WITHIN a partition; many consumer groups read independently\n  - Very high throughput, stream processing, event sourcing, CDC\n  => Data streaming, when replay and multiple readers of the same stream are needed"
+        },
+        {
+          "heading": "Q23. How do Kafka, SQS, SNS and EventBridge differ? When do you choose each? (cont. 1)",
+          "headingVi": "Câu 23. Kafka, SQS, SNS và EventBridge khác nhau ra sao? Khi nào chọn cái nào? (tiếp 1)",
+          "paragraphs": [
+            "Concepts to know when pressed:",
+            "- **Delivery semantics:** at-most-once, at-least-once (most common), exactly-once (in practice at-least-once + idempotent processing).\n- **Dead Letter Queue (DLQ):** repeatedly failing messages are moved aside for investigation so they do not block the queue (poison messages).\n- **Ordering:** only guaranteed within a partition/message group; choose a **key** (for example `orderId`) so events for the same entity land in the same partition.\n- **Backpressure and consumer lag:** monitor consumer lag; scale consumers based on lag."
+          ],
+          "paragraphsVi": [
+            "Khái niệm cần biết khi bị hỏi sâu:",
+            "- **Delivery semantics:** at-most-once, at-least-once (phổ biến nhất), exactly-once (thực chất là at-least-once + idempotent).\n- **Dead Letter Queue (DLQ):** message lỗi lặp lại được chuyển đi để điều tra, tránh làm kẹt hàng đợi (poison message).\n- **Thứ tự:** chỉ đảm bảo trong phạm vi partition/message group; chọn **key** (ví dụ `orderId`) để các event của cùng một thực thể vào cùng partition.\n- **Backpressure và consumer lag:** theo dõi độ trễ consumer; tự scale consumer theo lag."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "The closing question",
+          "calloutTitleVi": "Câu hỏi chốt",
+          "calloutText": "\"What if a consumer is down for 2 hours?\" With SQS, messages stay in the queue until the retention period ends. With Kafka, the offset stays where it was and the consumer resumes when it recovers. With plain SNS (no queue), messages can be lost if the endpoint is unavailable. That is why SNS + SQS is common.",
+          "calloutTextVi": "\"Nếu consumer chết 2 giờ thì sao?\" Với SQS, message vẫn nằm trong queue đến hết thời gian lưu giữ. Với Kafka, offset dừng lại và consumer đọc tiếp khi hồi phục. Với SNS thuần (không queue), message có thể mất. Vì vậy hay dùng SNS + SQS."
+        },
+        {
+          "heading": "Q24. Resilience patterns: timeout, retry, circuit breaker, bulkhead, rate limiting",
+          "headingVi": "Câu 24. Các pattern resilience: timeout, retry, circuit breaker, bulkhead, rate limiting",
+          "paragraphs": [
+            "In distributed systems, **partial failure is normal**. The goal is to stop failures from cascading."
+          ],
+          "paragraphsVi": [
+            "Trong hệ thống phân tán, **lỗi một phần là bình thường**. Mục tiêu là ngăn lỗi lan truyền (cascading failure)."
+          ],
+          "codeTitle": "Resilience pattern set",
+          "codeLanguage": "text",
+          "codeContent": "TIMEOUT          Every outbound call must have a timeout. No timeout = threads/connections\n                 hang forever.\n                 The total timeout of a chain must be shorter than the caller's timeout\n                 (deadline propagation).\n\nRETRY            Retry only transient errors (5xx, timeouts, 429), NOT business 4xx errors.\n                 Use exponential backoff + JITTER, with a bounded number of attempts.\n                 Retry only IDEMPOTENT operations (or ones with an idempotency key).\n\nCIRCUIT BREAKER  Closed -> (errors exceed threshold) -> Open (fail fast, no calls) ->\n                 after a while -> Half-open (try a few requests) -> Closed/Open.\n                 Protects a weakened dependency from extra load.\n\nBULKHEAD         Isolate resources (separate thread pool/connection pool per dependency)\n                 so one slow dependency cannot exhaust the whole service.\n\nRATE LIMIT /     Limit the speed and volume of incoming load (token bucket); drop excess\nLOAD SHEDDING    requests early under overload instead of crashing completely.\n\nFALLBACK         Controlled degradation: return cached data, default values,\n                 or disable non-essential features (graceful degradation)."
+        },
+        {
+          "heading": "Q24. Resilience patterns: timeout, retry, circuit breaker, bulkhead, rate limiting (cont. 1)",
+          "headingVi": "Câu 24. Các pattern resilience: timeout, retry, circuit breaker, bulkhead, rate limiting (tiếp 1)",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Retry + circuit breaker with Polly (C#)",
+          "codeLanguage": "csharp",
+          "codeContent": "builder.Services.AddHttpClient<PaymentClient>()\n    .AddResilienceHandler(\"payment\", pipeline =>\n    {\n        pipeline.AddTimeout(TimeSpan.FromSeconds(3));                    // timeout per call\n        pipeline.AddRetry(new HttpRetryStrategyOptions\n        {\n            MaxRetryAttempts = 3,\n            BackoffType = DelayBackoffType.Exponential,\n            UseJitter = true,                                            // avoid synchronized retries\n            Delay = TimeSpan.FromMilliseconds(200)\n        });\n        pipeline.AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions\n        {\n            FailureRatio = 0.5, MinimumThroughput = 20,\n            SamplingDuration = TimeSpan.FromSeconds(30),\n            BreakDuration = TimeSpan.FromSeconds(15)\n        });\n    });",
+          "calloutType": "warning",
+          "calloutTitle": "Retry storm",
+          "calloutTitleVi": "Retry storm",
+          "calloutText": "If three service layers each retry 3 times, a single failure at the last layer can multiply into 27 requests. Retry at one layer only (usually closest to the client), use a retry budget, and combine it with a circuit breaker.",
+          "calloutTextVi": "Nếu 3 tầng service đều retry 3 lần, một lỗi ở tầng cuối có thể nhân thành 27 request. Chỉ retry ở một tầng (thường gần client nhất) và dùng retry budget, kết hợp circuit breaker."
+        },
+        {
+          "heading": "Q25. How do you manage API versions and backward compatibility?",
+          "headingVi": "Câu 25. Bạn quản lý phiên bản API và backward compatibility như thế nào?",
+          "paragraphs": [
+            "Principle: **avoid breaking changes**; when unavoidable, let old and new clients coexist for a while."
+          ],
+          "paragraphsVi": [
+            "Nguyên tắc: **tránh breaking change**; khi không tránh được thì cho phép client cũ và mới cùng sống một thời gian."
+          ],
+          "codeTitle": "Safe changes vs breaking changes",
+          "codeLanguage": "text",
+          "codeContent": "SAFE (backward compatible)\n  + Add optional fields to a response\n  + Add new endpoints, add enum values (if clients handle \"unknown\")\n  + Relax validation\n\nBREAKING\n  - Remove or rename fields, change types, change meaning\n  - Add a REQUIRED field to a request\n  - Tighten validation, change error codes/error format\n\nVERSIONING STRATEGIES\n  URL path     /v1/orders       simple, easy to cache and route (most common)\n  Header       Accept: application/vnd.acme.v2+json   clean URLs, hard to test in a browser\n  Query        /orders?api-version=2   easy to use, easy to forget"
+        },
+        {
+          "heading": "Q25. How do you manage API versions and backward compatibility? (cont. 1)",
+          "headingVi": "Câu 25. Bạn quản lý phiên bản API và backward compatibility như thế nào? (tiếp 1)",
+          "paragraphs": [
+            "Related practices:",
+            "- Follow the **Tolerant Reader** principle: clients ignore unknown fields.\n- **Consumer-driven contract tests** (Pact) show who uses which fields before you change them.\n- A **deprecation** process: announce it, use `Deprecation`/`Sunset` headers, track calls to the old version, then switch it off.\n- For events and messages, use a **schema registry** and compatibility rules (backward/forward) for Avro/Protobuf/JSON Schema.\n- For databases: **Expand and Contract** (add the new column, write to both, backfill data, switch reads, then drop the old column) so migrations need no downtime."
+          ],
+          "paragraphsVi": [
+            "Các thực hành đi kèm:",
+            "- Tuân thủ **Tolerant Reader**: client bỏ qua trường lạ.\n- **Consumer-driven contract test** (Pact) để biết ai đang dùng trường nào trước khi sửa.\n- Quy trình **deprecation**: thông báo, header `Deprecation`/`Sunset`, theo dõi lượng gọi phiên bản cũ rồi mới tắt.\n- Với event và message, dùng **schema registry** và quy tắc tương thích (backward/forward) cho Avro/Protobuf/JSON Schema.\n- Với DB: **Expand and Contract** (thêm cột mới, ghi đôi, di chuyển dữ liệu, chuyển đọc, rồi mới xóa cột cũ) để migration không downtime."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "Self-check after Part 5",
+          "calloutTitleVi": "Tự kiểm tra sau bài 5",
+          "calloutText": "Explain why SNS + SQS is better than SNS calling an HTTP endpoint directly, and why retrying without idempotency is dangerous in a payment system.",
+          "calloutTextVi": "Giải thích vì sao SNS + SQS tốt hơn SNS gọi trực tiếp HTTP endpoint, và vì sao retry không có idempotency là nguy hiểm trong hệ thống thanh toán."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "sa-bai-6-data-storage-database-selection-aws",
+      "seriesId": "solution-architect-interview-series",
+      "lessonNumber": "Bài 6",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Solution Architect Interview (Part 6): Storage & Databases - S3, EBS/EFS, RDS vs Aurora vs DynamoDB, SQL vs NoSQL",
+      "titleVi": "Phỏng Vấn Solution Architect (Phần 6): Lưu Trữ & Cơ Sở Dữ Liệu - S3, EBS/EFS, RDS vs Aurora vs DynamoDB, SQL vs NoSQL",
+      "readingTime": "20 phút đọc",
+      "publishedDate": "21/12/2026",
+      "summary": "Five data questions: S3 storage classes and lifecycle, EBS vs EFS vs Instance Store, Multi-AZ vs read replicas, choosing SQL or NoSQL (RDS, Aurora, DynamoDB, Redis, OpenSearch), and designing DynamoDB around access patterns.",
+      "summaryVi": "5 câu hỏi về dữ liệu: các lớp lưu trữ S3 và vòng đời dữ liệu, EBS vs EFS vs Instance Store, Multi-AZ vs Read Replica, chọn SQL hay NoSQL (RDS, Aurora, DynamoDB, Redis, OpenSearch) và thiết kế DynamoDB theo access pattern.",
+      "tags": [
+        "Solution Architect",
+        "AWS",
+        "S3",
+        "EBS",
+        "RDS",
+        "Aurora",
+        "DynamoDB",
+        "Database Selection",
+        "Polyglot Persistence"
+      ],
+      "sections": [
+        {
+          "heading": "Q26. How do the S3 storage classes differ? How do you design lifecycle rules and security for a bucket?",
+          "headingVi": "Câu 26. Các lớp lưu trữ S3 khác nhau thế nào? Thiết kế lifecycle và bảo mật cho bucket ra sao?",
+          "paragraphs": [
+            "**S3** is object storage with **11 nines (99.999999999%)** of durability. Choose the storage class based on access frequency and retrieval needs."
+          ],
+          "paragraphsVi": [
+            "**S3** là object storage với độ bền **11 số 9 (99.999999999%)**. Chọn lớp lưu trữ theo tần suất truy cập và yêu cầu truy xuất."
+          ],
+          "codeTitle": "S3 storage classes",
+          "codeLanguage": "text",
+          "codeContent": "CLASS                         CHARACTERISTICS                                    USE FOR\n----------------------------  -------------------------------------------------  -------------------------\nS3 Standard                   Frequent access, millisecond latency               Hot data\nS3 Intelligent-Tiering        Moves objects between tiers by access pattern,     Unpredictable access\n                              monitoring fee applies\nS3 Standard-IA                Infrequent access, retrieval fee, 30-day minimum   Backups, occasionally read data\nS3 One Zone-IA                Like IA but in 1 AZ (cheaper, less resilient       Re-creatable data\n                              if an AZ is lost)\nS3 Glacier Instant Retrieval  Long-term storage, still millisecond retrieval     Archives rarely read but needed fast\nS3 Glacier Flexible Retrieval Retrieval in minutes to hours                      Archives\nS3 Glacier Deep Archive       Cheapest, retrieval in about 12-48 hours           Multi-year legal retention"
+        },
+        {
+          "heading": "Q26. How do the S3 storage classes differ? How do you design lifecycle rules and security for a bucket? (cont. 1)",
+          "headingVi": "Câu 26. Các lớp lưu trữ S3 khác nhau thế nào? Thiết kế lifecycle và bảo mật cho bucket ra sao? (tiếp 1)",
+          "paragraphs": [
+            "Lifecycle design example: Standard -> IA after 30 days -> Glacier after 90 days -> delete after 7 years. Also clean up **incomplete multipart uploads** and **old versions** to avoid hidden charges."
+          ],
+          "paragraphsVi": [
+            "Thiết kế lifecycle: chuyển Standard -> IA sau 30 ngày -> Glacier sau 90 ngày -> xóa sau 7 năm; dọn **multipart upload dang dở** và **phiên bản cũ** để tránh phí ẩn."
+          ],
+          "codeTitle": "Bucket security and durability checklist",
+          "codeLanguage": "text",
+          "codeContent": "  [x] Enable S3 Block Public Access at the account level\n  [x] Default encryption with SSE-S3 or SSE-KMS (KMS when you need audit or your own keys)\n  [x] Bucket policy that enforces HTTPS (aws:SecureTransport) and restricts access to a VPC endpoint/Org\n  [x] Versioning + MFA Delete for important data\n  [x] Object Lock (WORM) for data that must not be changed or deleted (compliance)\n  [x] Cross-Region Replication for DR; Same-Region Replication for separating accounts\n  [x] Access logs / CloudTrail data events; alerts for unusual access (Macie for PII)\n  [x] Short-lived presigned URLs instead of making objects public",
+          "calloutType": "info",
+          "calloutTitle": "A commonly asked point: S3 consistency",
+          "calloutTitleVi": "Điểm hay bị hỏi: tính nhất quán của S3",
+          "calloutText": "Since December 2020, S3 provides **strong read-after-write consistency** for new PUTs, DELETEs and overwrites. A candidate who still talks about \"S3 eventual consistency\" is using outdated knowledge.",
+          "calloutTextVi": "Từ tháng 12/2020, S3 cung cấp **strong read-after-write consistency** cho PUT/DELETE mới và ghi đè. Ứng viên còn nhắc \"S3 eventual consistency\" là đang dùng kiến thức cũ."
+        },
+        {
+          "heading": "Q27. EBS, EFS, FSx and Instance Store: which one do you choose?",
+          "headingVi": "Câu 27. EBS, EFS, FSx và Instance Store: chọn loại nào?",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Block, file and object storage",
+          "codeLanguage": "text",
+          "codeContent": "EBS  (Block)       Attached to one EC2 instance in the same AZ (some types support Multi-Attach). Works like a disk.\n                   gp3: general-purpose SSD, IOPS and throughput configured independently (prefer over gp2)\n                   io2 / io2 Block Express: high IOPS, critical databases\n                   st1/sc1: throughput HDD, rarely used\n                   Snapshots are stored in S3, incremental, can be copied cross-region\n\nEFS  (File, NFS)   Shared by many EC2 instances/containers, across multiple AZs, storage grows automatically\n                   Linux; suits shared content and CMS; costs more per GB than EBS\n\nFSx                Windows File Server (SMB, AD), Lustre (HPC, ML), NetApp ONTAP, OpenZFS\n\nINSTANCE STORE     NVMe disk physically attached to the host: very fast, BUT DATA IS LOST on stop/terminate\n                   Use for cache, buffers, temporary data that can be regenerated"
+        },
+        {
+          "heading": "Q27. EBS, EFS, FSx and Instance Store: which one do you choose? (cont. 1)",
+          "headingVi": "Câu 27. EBS, EFS, FSx và Instance Store: chọn loại nào? (tiếp 1)",
+          "paragraphs": [
+            "The key point: **EBS is tied to one AZ**. To move it to another AZ, snapshot it and restore. To share data across instances in many AZs, choose EFS or S3."
+          ],
+          "paragraphsVi": [
+            "Điểm cần nhấn mạnh: **EBS bị ràng buộc theo AZ**. Muốn di chuyển sang AZ khác, tạo snapshot rồi khôi phục. Muốn dùng chung giữa nhiều instance qua nhiều AZ thì chọn EFS hoặc S3."
+          ]
+        },
+        {
+          "heading": "Q28. How does RDS Multi-AZ differ from a Read Replica? How is Aurora different from RDS?",
+          "headingVi": "Câu 28. RDS Multi-AZ khác Read Replica thế nào? Aurora khác RDS ở đâu?",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Multi-AZ vs Read Replica",
+          "codeLanguage": "text",
+          "codeContent": "                 MULTI-AZ                          READ REPLICA\n---------------  --------------------------------  ---------------------------------\nGoal             High availability (HA)            Scaling READS (and cross-region DR)\nReplication      SYNCHRONOUS (within the region)   ASYNCHRONOUS (has replication lag)\nAccess           The standby does NOT serve reads  Serves reads, has its own endpoint\n                 (for Multi-AZ instance deployments)\nFailover         Automatic (~60-120 seconds), DNS  Not automatic (can be promoted manually)\n                 switches\nUse for          Every production database         Reporting, heavy read load, DR in another region"
+        },
+        {
+          "heading": "Q28. How does RDS Multi-AZ differ from a Read Replica? How is Aurora different from RDS? (cont. 1)",
+          "headingVi": "Câu 28. RDS Multi-AZ khác Read Replica thế nào? Aurora khác RDS ở đâu? (tiếp 1)",
+          "paragraphs": [
+            "**Aurora** separates the compute layer from a distributed storage layer: data is stored as **6 copies across 3 AZs**, storage grows automatically up to tens of TB, up to 15 read replicas with lag usually under 100 ms, and failover typically under 30 seconds. **Aurora Serverless v2** scales in ACUs for variable load; **Aurora Global Database** supports cross-region DR with replication lag under 1 second."
+          ],
+          "paragraphsVi": [
+            "**Aurora** tách tầng tính toán khỏi tầng lưu trữ phân tán: dữ liệu được lưu **6 bản trên 3 AZ**, tự co giãn dung lượng đến hàng chục TB, tối đa 15 read replica với lag thường dưới 100ms, failover thường dưới 30 giây. **Aurora Serverless v2** co giãn theo ACU cho tải biến động; **Aurora Global Database** hỗ trợ DR liên region với độ trễ dưới 1 giây."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "An answer that avoids a common mistake",
+          "calloutTitleVi": "Câu trả lời nhận diện sai lầm phổ biến",
+          "calloutText": "\"Multi-AZ does not improve read performance. If I need more reads, I add read replicas, and if I need both, I combine them. For critical production workloads, I consider Aurora because failover is faster and replicas share the same storage.\"",
+          "calloutTextVi": "\"Multi-AZ không giúp tăng hiệu năng đọc. Nếu cần tăng đọc tôi dùng read replica, và nếu cần cả hai thì kết hợp cả hai. Với tải production quan trọng tôi cân nhắc Aurora vì failover nhanh và replica dùng chung storage.\""
+        },
+        {
+          "heading": "Q29. How do you choose SQL or NoSQL? How do you combine several databases (polyglot persistence)?",
+          "headingVi": "Câu 29. Chọn SQL hay NoSQL? Kết hợp nhiều loại database (polyglot persistence) thế nào?",
+          "paragraphs": [
+            "Do not choose based on trends. Start from the **access patterns, data model, consistency requirements and scale**."
+          ],
+          "paragraphsVi": [
+            "Đừng chọn theo xu hướng. Hãy đi từ **access pattern, mô hình dữ liệu, yêu cầu nhất quán và quy mô**."
+          ],
+          "codeTitle": "Database selection map",
+          "codeLanguage": "text",
+          "codeContent": "RELATIONAL (PostgreSQL, MySQL, SQL Server, Aurora)\n  When: relational data, ACID needed, joins, ad-hoc queries, reporting, a clear schema\n  Good default for most business systems; a few TB and tens of thousands of QPS are manageable\n\nKEY-VALUE / WIDE-COLUMN (DynamoDB, Cassandra)\n  When: access by key, stable millisecond latency at very large scale, heavy write load\n  Trade-off: you must design around access patterns; ad-hoc queries are weak\n\nDOCUMENT (MongoDB, DocumentDB)\n  When: nested document data, flexible schema, reading/writing whole documents\n\nIN-MEMORY (Redis/ElastiCache, MemoryDB)\n  When: caching, sessions, leaderboards, rate limiting, distributed locks, light pub/sub\n\nSEARCH (OpenSearch/Elasticsearch)\n  When: full-text search, filtering/faceting, log analytics\n\nGRAPH (Neptune, Neo4j)\n  When: multi-level relationships are central (friend suggestions, fraud detection)\n\nTIME-SERIES (Timestream, InfluxDB, TimescaleDB)\n  When: metrics, IoT, time-based data with retention/downsampling\n\nDATA WAREHOUSE (Redshift, Snowflake, BigQuery)\n  When: OLAP analytics, column scans over very large datasets"
+        },
+        {
+          "heading": "Q29. How do you choose SQL or NoSQL? How do you combine several databases (polyglot persistence)? (cont. 1)",
+          "headingVi": "Câu 29. Chọn SQL hay NoSQL? Kết hợp nhiều loại database (polyglot persistence) thế nào? (tiếp 1)",
+          "paragraphs": [
+            "**Polyglot persistence:** each service chooses the store that fits its needs. The cost is keeping data synchronized across stores (CDC, events), operating several technologies and handling eventual consistency. A guardrail: keep **one source of truth** per type of data; other stores (search, cache, analytics) are projections that can be rebuilt."
+          ],
+          "paragraphsVi": [
+            "**Polyglot persistence:** mỗi service chọn kho dữ liệu hợp với nhu cầu. Cái giá là phải đồng bộ dữ liệu giữa các kho (CDC, event), vận hành nhiều công nghệ và xử lý nhất quán cuối cùng. Quy tắc giữ kiểm soát: **một nguồn sự thật (source of truth) cho mỗi loại dữ liệu**; các kho khác (search, cache, analytics) chỉ là bản chiếu có thể xây lại."
+          ],
+          "calloutType": "warning",
+          "calloutTitle": "Do not ignore operational cost",
+          "calloutTitleVi": "Đừng bỏ qua chi phí vận hành",
+          "calloutText": "Every extra storage technology adds backups, monitoring, upgrades, security and skills the team must have. If PostgreSQL with a few extensions (full-text search, JSONB) meets the need, it is often the cheapest option in total cost of ownership.",
+          "calloutTextVi": "Mỗi công nghệ lưu trữ thêm vào là thêm backup, giám sát, nâng cấp, bảo mật và kỹ năng cần thiết cho đội. Nếu PostgreSQL với một vài extension (full-text search, JSONB) đáp ứng được, đó thường là lựa chọn rẻ nhất về tổng chi phí sở hữu."
+        },
+        {
+          "heading": "Q30. How do you design DynamoDB: partition keys, hot partitions and single-table design?",
+          "headingVi": "Câu 30. Thiết kế DynamoDB: partition key, hot partition và single-table design",
+          "paragraphs": [
+            "DynamoDB distributes data by the **partition key** (a hash). Stable performance depends on spreading traffic evenly."
+          ],
+          "paragraphsVi": [
+            "DynamoDB phân phối dữ liệu theo **partition key** (hash). Hiệu năng ổn định phụ thuộc vào việc tải được phân tán đều."
+          ],
+          "codeTitle": "Design around access patterns (example: orders)",
+          "codeLanguage": "text",
+          "codeContent": "STEP 1: list the access patterns BEFORE drawing the schema\n  AP1: get an order by orderId\n  AP2: list a customer's orders, newest first\n  AP3: list \"PENDING\" orders that need processing\n\nSTEP 2: map them to keys\n  Table:  PK = ORDER#<orderId>            SK = META\n  GSI1:   PK = CUSTOMER#<customerId>      SK = <createdAt>#<orderId>      (AP2)\n  GSI2:   PK = STATUS#<status>#<shard>    SK = <createdAt>                (AP3, shard 0..9)\n\nHOT PARTITION - signs and fixes\n  - One key receives most of the traffic (e.g. PK = \"STATUS#PENDING\") -> throttling\n  - Fix: write sharding (add a random suffix 0..N), choose a high-cardinality key,\n         use a cache (DAX) for hot reads, enable on-demand to absorb spikes"
+        },
+        {
+          "heading": "Q30. How do you design DynamoDB: partition keys, hot partitions and single-table design? (cont. 1)",
+          "headingVi": "Câu 30. Thiết kế DynamoDB: partition key, hot partition và single-table design (tiếp 1)",
+          "paragraphs": [
+            "Points to remember when pressed:",
+            "- Use **Query** (by key), and avoid **Scan** on large tables.\n- **Capacity mode:** On-Demand (unpredictable, pay per request) or Provisioned + Auto Scaling (steady, cheaper).\n- **Consistency:** reads are eventually consistent by default; you can request strongly consistent reads (available on the table/LSIs, at twice the RCU cost). **Transactions** provide ACID across multiple items.\n- **DynamoDB Streams** + Lambda to update projections (Outbox/CDC), **TTL** to delete expired data automatically, **Global Tables** for multi-region active-active (last-writer-wins).\n- Limits: items up to 400 KB, limited ad-hoc query flexibility; if access patterns keep changing, consider a relational database."
+          ],
+          "paragraphsVi": [
+            "Các điểm cần nhớ khi bị hỏi sâu:",
+            "- Dùng **Query** (theo khóa), tránh **Scan** trên bảng lớn.\n- **Mô hình dung lượng:** On-Demand (khó đoán, trả theo request) hoặc Provisioned + Auto Scaling (ổn định, rẻ hơn).\n- **Tính nhất quán:** mặc định eventually consistent read; có thể chọn strongly consistent read (chỉ trên table/LSI, tốn gấp đôi RCU). **Transactions** hỗ trợ ACID trong phạm vi nhiều item.\n- **DynamoDB Streams** + Lambda để cập nhật bản chiếu (Outbox/CDC), **TTL** để tự xóa dữ liệu hết hạn, **Global Tables** cho multi-region active-active (last-writer-wins).\n- Giới hạn: item tối đa 400 KB, hỗ trợ truy vấn linh hoạt hạn chế; nếu access pattern còn thay đổi liên tục, cân nhắc database quan hệ."
+          ],
+          "calloutType": "tip",
+          "calloutTitle": "Self-check after Part 6",
+          "calloutTitleVi": "Tự kiểm tra sau bài 6",
+          "calloutText": "For an e-commerce system, choose a store for: product catalog, shopping cart, orders, product search, recommendations, revenue reports. Explain the source of truth and how the other stores stay in sync.",
+          "calloutTextVi": "Cho một hệ thống thương mại điện tử, hãy chọn kho dữ liệu cho: danh mục sản phẩm, giỏ hàng, đơn hàng, tìm kiếm sản phẩm, gợi ý, báo cáo doanh thu. Giải thích source of truth và cách đồng bộ sang các kho còn lại."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "sa-bai-7-ha-dr-observability-cost-adr",
+      "seriesId": "solution-architect-interview-series",
+      "lessonNumber": "Bài 7",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Solution Architect Interview (Part 7): Production Operations - HA, Disaster Recovery, Observability, Cloud Cost & ADR",
+      "titleVi": "Phỏng Vấn Solution Architect (Phần 7): Vận Hành Production - HA, Disaster Recovery, Observability, Chi Phí Cloud & ADR",
+      "readingTime": "22 phút đọc",
+      "publishedDate": "21/12/2026",
+      "summary": "Five operations questions: calculating availability and designing High Availability, four Disaster Recovery strategies with RTO/RPO, observability (metrics, logs, traces, SLOs), cloud cost optimization (FinOps), and how to write an Architecture Decision Record, with the Well-Architected framework.",
+      "summaryVi": "5 câu hỏi vận hành: tính toán availability và thiết kế High Availability, 4 chiến lược DR với RTO/RPO, observability (metrics, logs, traces, SLO), tối ưu chi phí cloud (FinOps) và cách viết Architecture Decision Record, kèm khung Well-Architected.",
+      "tags": [
+        "Solution Architect",
+        "High Availability",
+        "Disaster Recovery",
+        "RTO",
+        "RPO",
+        "Observability",
+        "FinOps",
+        "ADR",
+        "Well-Architected"
+      ],
+      "sections": [
+        {
+          "heading": "Q31. What is the difference between 99.9% and 99.99% availability? How do you design High Availability?",
+          "headingVi": "Câu 31. Availability 99.9% và 99.99% khác nhau thế nào? Thiết kế High Availability ra sao?",
+          "paragraphs": [
+            "Availability is the share of time the system is working. The \"nines\" translate to allowed downtime:"
+          ],
+          "paragraphsVi": [
+            "Availability tính bằng tỷ lệ thời gian hệ thống hoạt động. Các \"số chín\" quy ra thời gian ngừng cho phép:"
+          ],
+          "codeTitle": "Nines and allowed downtime",
+          "codeLanguage": "text",
+          "codeContent": "99%      ->  3.65 days / year    ->  7.2 hours / month\n99.9%    ->  8.76 hours / year   ->  43.8 minutes / month\n99.95%   ->  4.38 hours / year   ->  21.9 minutes / month\n99.99%   ->  52.6 minutes / year ->  4.38 minutes / month\n99.999%  ->  5.26 minutes / year ->  26 seconds / month\n\nOverall availability of components in SERIES (dependent) = product of availabilities:\n  App 99.95% x DB 99.95% x Queue 99.9% = ~99.8%   (lower than each component!)\nComponents in PARALLEL (redundant): A = 1 - (1 - a)^n\n  2 instances, each 99% -> 1 - 0.01^2 = 99.99%"
+        },
+        {
+          "heading": "Q31. What is the difference between 99.9% and 99.99% availability? How do you design High Availability? (cont. 1)",
+          "headingVi": "Câu 31. Availability 99.9% và 99.99% khác nhau thế nào? Thiết kế High Availability ra sao? (tiếp 1)",
+          "paragraphs": [
+            "HA design principles:",
+            "- **Remove single points of failure** at every tier: multiple instances, multiple AZs, multi-AZ load balancers, Multi-AZ databases.\n- **Health checks and self-healing:** an autoscaling group replaces failed instances, an orchestrator restarts containers.\n- **Zero-downtime deployments:** rolling, blue/green, canary, feature flags, fast rollback.\n- **Graceful degradation** instead of a full outage when one dependency fails.\n- **Reduce blast radius:** cell-based architecture, shuffle sharding, separation by tenant/region.\n- **Verify by testing:** chaos engineering, game days, simulated AZ failures."
+          ],
+          "paragraphsVi": [
+            "Nguyên tắc thiết kế HA:",
+            "- **Loại bỏ single point of failure** ở mọi tầng: nhiều instance, nhiều AZ, LB đa AZ, DB Multi-AZ.\n- **Health check + tự phục hồi:** autoscaling group thay instance lỗi, orchestrator khởi động lại container.\n- **Triển khai không downtime:** rolling, blue/green, canary, feature flag, rollback nhanh.\n- **Suy giảm có kiểm soát** (graceful degradation) thay vì sập toàn bộ khi một dependency lỗi.\n- **Giảm blast radius:** cell-based architecture, shuffle sharding, tách theo tenant/region.\n- **Kiểm chứng bằng thử nghiệm:** chaos engineering, game day, kill AZ thử."
+          ],
+          "calloutType": "warning",
+          "calloutTitle": "Dependencies decide availability",
+          "calloutTitleVi": "Dependency quyết định availability",
+          "calloutText": "If your service synchronously calls a dependency with 99.9% availability, your availability cannot exceed 99.9% unless you have a fallback, a cache or asynchronous processing. This is why synchronous vs asynchronous choices must be made carefully (see Q22).",
+          "calloutTextVi": "Nếu dịch vụ của bạn gọi đồng bộ một dependency 99,9%, availability của bạn không thể vượt quá 99,9% trừ khi bạn có fallback, cache hoặc xử lý bất đồng bộ. Đây là lý do phải chọn đồng bộ/bất đồng bộ cẩn thận (xem bài 5)."
+        },
+        {
+          "heading": "Q32. What are RTO and RPO? What are the four Disaster Recovery strategies on AWS?",
+          "headingVi": "Câu 32. RTO và RPO là gì? Bốn chiến lược Disaster Recovery trên AWS?",
+          "paragraphs": [
+            "- **RPO (Recovery Point Objective):** the maximum amount of data you can afford to lose, measured in time (RPO of 15 minutes = at most 15 minutes of data lost).\n- **RTO (Recovery Time Objective):** the maximum time to restore service after an incident.",
+            "RTO and RPO are **business requirements** with a price tag, not technical choices. Ask: how much does one hour of downtime cost?"
+          ],
+          "paragraphsVi": [
+            "- **RPO (Recovery Point Objective):** lượng dữ liệu tối đa chấp nhận mất, tính bằng thời gian (RPO 15 phút = mất tối đa 15 phút dữ liệu).\n- **RTO (Recovery Time Objective):** thời gian tối đa để khôi phục dịch vụ sau sự cố.",
+            "RTO/RPO là **yêu cầu kinh doanh** (có giá tiền), không phải lựa chọn kỹ thuật. Hãy hỏi: mỗi giờ downtime gây thiệt hại bao nhiêu?"
+          ],
+          "codeTitle": "Four DR strategies (cheapest/slowest to most expensive/fastest)",
+          "codeLanguage": "text",
+          "codeContent": "BACKUP & RESTORE    RPO: hours    RTO: hours to days\n  Regular backups copied to another region; rebuild when a disaster happens. Cheapest.\n\nPILOT LIGHT         RPO: minutes  RTO: tens of minutes to hours\n  Data (the DB) is continuously replicated; compute components are OFF or at minimum,\n  started when needed.\n\nWARM STANDBY        RPO: seconds to minutes  RTO: minutes\n  A scaled-down copy of the system always runs in the secondary region and scales up on failover.\n\nMULTI-SITE ACTIVE/ACTIVE   RPO: near zero    RTO: near zero (seconds to minutes)\n  Several regions serve traffic at the same time. Most expensive, most complex (data sync, conflicts, routing)."
+        },
+        {
+          "heading": "Q32. What are RTO and RPO? What are the four Disaster Recovery strategies on AWS? (cont. 1)",
+          "headingVi": "Câu 32. RTO và RPO là gì? Bốn chiến lược Disaster Recovery trên AWS? (tiếp 1)",
+          "paragraphs": [
+            "Points to add for depth:",
+            "- **A backup is not DR until you have restored from it.** Schedule restore drills and measure the real RTO.\n- **Immutable backups in a separate account** (S3 Object Lock, AWS Backup vault lock) protect against ransomware and accidental deletion.\n- **Data is the hardest part:** synchronous cross-region replication increases latency; asynchronous replication increases RPO. Aurora Global Database, DynamoDB Global Tables and S3 CRR are common tools.\n- **Failover needs automation and clear runbooks**; failback (returning to the primary) must also be designed.\n- Do not forget the components outside the application: DNS, certificates, secrets, IAM, configuration, and infrastructure as code (IaC) so you can rebuild quickly."
+          ],
+          "paragraphsVi": [
+            "Các điểm cần nêu thêm để thể hiện chiều sâu:",
+            "- **Backup chưa phải DR nếu chưa từng restore thử.** Lên lịch diễn tập khôi phục và đo RTO thực tế.\n- **Backup bất biến, tách tài khoản** (S3 Object Lock, AWS Backup vault lock) để chống ransomware và xóa nhầm.\n- **Dữ liệu là phần khó nhất:** replication đồng bộ cross-region làm tăng latency, bất đồng bộ làm tăng RPO. Aurora Global Database, DynamoDB Global Tables, S3 CRR là các công cụ phổ biến.\n- **Failover cần tự động hóa và runbook rõ ràng**; failback (quay lại) cũng phải được thiết kế.\n- Đừng quên các thành phần \"ngoài ứng dụng\": DNS, chứng chỉ, secret, IAM, cấu hình, hạ tầng dưới dạng code (IaC) để dựng lại nhanh."
+          ],
+          "calloutType": "info",
+          "calloutTitle": "Multi-AZ vs Multi-Region",
+          "calloutTitleVi": "Multi-AZ vs Multi-Region",
+          "calloutText": "Multi-AZ protects against the failure of one data center and is the minimum for production. Multi-Region protects against the loss of a whole region, wide-scale service failures or legal requirements; its cost and complexity are much higher, so use it only where RTO/RPO demand it.",
+          "calloutTextVi": "Multi-AZ bảo vệ trước sự cố của một trung tâm dữ liệu và là mức tối thiểu cho production. Multi-Region bảo vệ trước sự cố cả vùng, lỗi dịch vụ diện rộng hoặc yêu cầu pháp lý; chi phí và độ phức tạp cao hơn nhiều nên chỉ dùng cho hệ thống mà RTO/RPO bắt buộc."
+        },
+        {
+          "heading": "Q33. What is observability? How does it differ from monitoring? How are SLIs, SLOs and error budgets used?",
+          "headingVi": "Câu 33. Observability là gì? Khác gì monitoring? SLI, SLO và error budget dùng ra sao?",
+          "paragraphs": [
+            "**Monitoring** answers \"is the system failing in ways we already know about?\". **Observability** lets you ask **questions you did not anticipate** about system behavior, using the data it emits.",
+            "Three pillars:",
+            "- **Metrics:** aggregated numbers over time (cheap, good for alerts and trends). Examples: Prometheus, CloudWatch.\n- **Logs:** detailed event records; use **structured logs (JSON)** with `traceId`, `userId`, `tenantId`.\n- **Traces:** follow one request across several services (OpenTelemetry, X-Ray, Jaeger); find bottlenecks and cross-service errors."
+          ],
+          "paragraphsVi": [
+            "**Monitoring** trả lời \"hệ thống có đang hỏng theo cách ta đã biết không?\". **Observability** cho phép đặt câu hỏi **chưa biết trước** về hành vi hệ thống từ dữ liệu đầu ra của nó.",
+            "Ba trụ cột:",
+            "- **Metrics:** số liệu tổng hợp theo thời gian (rẻ, tốt cho cảnh báo, xu hướng). Ví dụ Prometheus, CloudWatch.\n- **Logs:** bản ghi sự kiện chi tiết; nên **structured log (JSON)** có `traceId`, `userId`, `tenantId`.\n- **Traces:** theo dõi một request đi qua nhiều service (OpenTelemetry, X-Ray, Jaeger); tìm nút thắt và lỗi liên service."
+          ],
+          "codeTitle": "Four golden signals and SLOs",
+          "codeLanguage": "text",
+          "codeContent": "FOUR GOLDEN SIGNALS (Google SRE)\n  Latency     - time to serve a request (separate latency of failed and successful requests;\n                look at p95/p99, not only the average)\n  Traffic     - request volume\n  Errors      - error rate\n  Saturation  - how \"full\" resources are (CPU, queue depth, connection pool)\n\nSLI  (what you measure)     : share of requests that succeed in under 300 ms\nSLO  (internal target)      : 99.9% of requests succeed over 30 days\nSLA  (contract with customers): 99.5%, breaches come with compensation (always lower than the internal SLO)\nERROR BUDGET                : 100% - 99.9% = 0.1% ~ 43 minutes of \"allowed\" failure per month\n  - Budget left  -> keep shipping features\n  - Budget spent -> freeze features, prioritize stability\n\nGOOD ALERTS: based on SLO burn rate and user impact, with a runbook attached\nBAD ALERTS : \"CPU at 80%\" with no action attached -> alert fatigue"
+        },
+        {
+          "heading": "Q33. What is observability? How does it differ from monitoring? How are SLIs, SLOs and error budgets used? (cont. 1)",
+          "headingVi": "Câu 33. Observability là gì? Khác gì monitoring? SLI, SLO và error budget dùng ra sao? (tiếp 1)",
+          "paragraphs": [
+            "Operational practices to mention: a **correlation/trace id** carried through every request; **health endpoints** (liveness/readiness); **synthetic monitoring**; **SLO-based dashboards**; **incident response** (incident commander role, communication channels, status page); and **blameless postmortems** with corrective actions that have an owner and a due date."
+          ],
+          "paragraphsVi": [
+            "Các thực hành vận hành cần nhắc: **correlation/trace id** xuyên suốt; **health endpoint** (liveness/readiness); **synthetic monitoring**; **dashboard theo SLO**; **incident response** (phân vai incident commander, kênh giao tiếp, status page); và **blameless postmortem** với hành động khắc phục có người chịu trách nhiệm và hạn hoàn thành."
+          ]
+        },
+        {
+          "heading": "Q34. How do you optimize cloud costs? (FinOps)",
+          "headingVi": "Câu 34. Bạn tối ưu chi phí cloud như thế nào? (FinOps)",
+          "paragraphs": [
+            "Cost optimization is about **trading off cost, performance, reliability and delivery speed**, not blind cutting."
+          ],
+          "paragraphsVi": [
+            "Tối ưu chi phí là bài toán **đánh đổi giữa chi phí, hiệu năng, độ tin cậy và tốc độ phát triển**, không phải cắt giảm mù quáng."
+          ],
+          "codeTitle": "Cost levers, in the order they usually pay off",
+          "codeLanguage": "text",
+          "codeContent": "1. VISIBILITY    Mandatory tags (team, env, service), Cost Explorer, budgets + anomaly alerts,\n                 showback/chargeback so each team sees its own spend\n2. RIGHTSIZING   Reduce oversized instances, use Compute Optimizer, clean up orphaned resources\n                 (unattached EBS, old snapshots, unused Elastic IPs, idle load balancers)\n3. PURCHASING    Savings Plans/RIs for steady load, Spot for interruption-tolerant load\n4. SCHEDULING    Shut down dev/test environments outside working hours\n5. ARCHITECTURE  Graviton (ARM), serverless for spiky load, autoscaling on the right metric,\n                 cache to reduce load on expensive databases\n6. STORAGE       S3 lifecycle/Intelligent-Tiering, gp3 instead of gp2, delete old logs, compress data\n7. NETWORK       Gateway Endpoints (S3/DynamoDB), keep traffic in the same AZ,\n                 CDN to reduce Internet data transfer, watch NAT and cross-AZ charges\n8. LICENSING     Avoid expensive licenses (SQL Server/Oracle) when open options fit",
+          "calloutType": "tip",
+          "calloutTitle": "Talk in unit costs",
+          "calloutTitleVi": "Nói bằng chỉ số đơn vị",
+          "calloutText": "Strong architects report **unit cost**: cost per user, per transaction, per tenant. A 30% rise in the total bill can be good if revenue grows 100% and unit cost falls.",
+          "calloutTextVi": "Kiến trúc sư giỏi báo cáo **unit cost**: chi phí trên mỗi người dùng, mỗi giao dịch, mỗi tenant. Tổng hóa đơn tăng 30% có thể là tốt nếu doanh thu tăng 100% và unit cost giảm."
+        },
+        {
+          "heading": "Q34. How do you optimize cloud costs? (FinOps) (cont. 1)",
+          "headingVi": "Câu 34. Bạn tối ưu chi phí cloud như thế nào? (FinOps) (tiếp 1)",
+          "paragraphs": [
+            "Be careful: serverless is not always cheaper (steady high load is often cheaper on containers or instances), multi-region and long log retention quietly inflate costs, and **operations staff time** is a cost too."
+          ],
+          "paragraphsVi": [
+            "Cảnh giác: serverless không luôn rẻ hơn (tải ổn định cao thường rẻ hơn trên container/instance), multi-region và log retention dài là những khoản phình chi phí thầm lặng, và chi phí **nhân sự vận hành** cũng là chi phí."
+          ]
+        },
+        {
+          "heading": "Q35. What is an Architecture Decision Record (ADR)? Why keep one? How is the Well-Architected Framework used?",
+          "headingVi": "Câu 35. Architecture Decision Record (ADR) là gì? Vì sao nên có? Khung Well-Architected dùng thế nào?",
+          "paragraphs": [
+            "An **ADR** is a short document that records **one important architecture decision**, along with its context, the options considered and the consequences. The goal is that future readers (or you, a year later) understand **why** the system is the way it is, not only what it looks like."
+          ],
+          "paragraphsVi": [
+            "**ADR** là tài liệu ngắn ghi lại **một quyết định kiến trúc quan trọng** cùng bối cảnh, các phương án và hệ quả. Mục tiêu là để người đến sau (hoặc chính bạn sau 1 năm) hiểu **vì sao** hệ thống như vậy, thay vì chỉ thấy kết quả."
+          ],
+          "codeTitle": "Short ADR template",
+          "codeLanguage": "text",
+          "codeContent": "ADR-012: Use SNS + SQS fan-out instead of Kafka for order events\nStatus     : Accepted (2026-12-21)     Decided by: Architecture guild\n\nCONTEXT\n  ~200 events/second, peak 1,000. Team of 6, no Kafka operations experience.\n  No long-term replay needed; needs simple retries and DLQ.\n\nOPTIONS\n  A. Kafka (MSK)      + replay, high throughput    - complex operations, high fixed cost\n  B. SNS + SQS        + fully managed, cheap, DLQ  - no replay, limited ordering\n  C. EventBridge      + flexible routing           - higher latency, quotas/pricing per event\n\nDECISION\n  Choose B. Re-evaluate if replay is needed or sustained load exceeds ~5,000 events/second.\n\nCONSEQUENCES\n  (+) Delivered within one sprint, low cost.\n  (-) Rebuilding a projection means reading from the DB/outbox, not from an event log.\n  Risk: FIFO throughput is limited -> use standard queues + idempotent consumers."
+        },
+        {
+          "heading": "Q35. What is an Architecture Decision Record (ADR)? Why keep one? How is the Well-Architected Framework used? (cont. 1)",
+          "headingVi": "Câu 35. Architecture Decision Record (ADR) là gì? Vì sao nên có? Khung Well-Architected dùng thế nào? (tiếp 1)",
+          "paragraphs": [
+            "Benefits: less repeated debate, faster onboarding, transparent trade-offs, easy to revisit when context changes. Store ADRs **in the same repo as the code** (a `docs/adr` folder), numbered and immutable (a new ADR **supersedes** an old one instead of editing history).",
+            "The **AWS Well-Architected Framework** has six pillars for reviewing architecture: **Operational Excellence, Security, Reliability, Performance Efficiency, Cost Optimization, Sustainability**. In an interview, use it as a checklist: \"I review each pillar, record the risks, and decide whether to accept or mitigate them.\""
+          ],
+          "paragraphsVi": [
+            "Lợi ích: giảm tranh luận lặp lại, onboarding nhanh, minh bạch trade-off, dễ xem lại khi bối cảnh đổi. Lưu ADR **cùng repo với code** (thư mục `docs/adr`), đánh số, bất biến (ADR mới \"supersede\" ADR cũ, không sửa lịch sử).",
+            "**AWS Well-Architected Framework** có 6 trụ cột để rà soát kiến trúc: **Operational Excellence, Security, Reliability, Performance Efficiency, Cost Optimization, Sustainability**. Khi phỏng vấn, dùng nó như checklist: \"Tôi rà theo từng trụ cột và ghi lại rủi ro, quyết định chấp nhận hoặc giảm thiểu.\""
+          ],
+          "calloutType": "info",
+          "calloutTitle": "Self-check after Part 7",
+          "calloutTitleVi": "Tự kiểm tra sau bài 7",
+          "calloutText": "Pick a system you know. Identify the RTO/RPO the business actually needs, whether the current DR strategy meets them, and whether you have ever run a restore drill. If the answer is \"never\", that is the biggest risk.",
+          "calloutTextVi": "Chọn một hệ thống bạn biết, xác định RTO/RPO thực tế mà doanh nghiệp cần, chiến lược DR hiện tại có đáp ứng không, và bạn đã từng diễn tập restore lần nào chưa. Nếu câu trả lời là \"chưa\", đó chính là rủi ro lớn nhất."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "sa-bai-8-system-design-scenarios-answer-framework",
+      "seriesId": "solution-architect-interview-series",
+      "lessonNumber": "Bài 8",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Solution Architect Interview (Part 8): Real System Design Scenarios, an Answer Framework & Summary of All 40 Questions",
+      "titleVi": "Phỏng Vấn Solution Architect (Phần 8): Tình Huống Thiết Kế Hệ Thống Thực Tế, Khung Trả Lời & Bảng Tổng Kết 40 Câu",
+      "readingTime": "24 phút đọc",
+      "publishedDate": "21/12/2026",
+      "summary": "Five common system design scenarios (payment system, URL shortener, multi-channel notifications, multi-tenant SaaS, migrating a monolith to the cloud), a 7-step answer framework, common reasons candidates fail, and a summary of the full 40-question series.",
+      "summaryVi": "5 tình huống system design hay gặp (hệ thống thanh toán, rút gọn URL, thông báo đa kênh, SaaS multi-tenant, di chuyển monolith lên cloud), khung 7 bước trả lời, các lỗi khiến ứng viên rớt và bảng tổng kết toàn series 40 câu hỏi.",
+      "tags": [
+        "Solution Architect",
+        "System Design",
+        "Interview",
+        "Trade-off",
+        "Multi-tenant",
+        "Payment",
+        "Notification",
+        "Cheat Sheet"
+      ],
+      "sections": [
+        {
+          "heading": "A 7-step framework for any system design answer",
+          "headingVi": "Khung 7 bước để trả lời mọi bài thiết kế hệ thống",
+          "paragraphs": [
+            "For open questions such as \"Design system X\", interviewers assess your **thinking process** more than the final result. Use a fixed framework:"
+          ],
+          "paragraphsVi": [
+            "Với câu hỏi mở như \"Thiết kế hệ thống X\", người phỏng vấn đánh giá **quy trình tư duy** nhiều hơn kết quả cuối cùng. Hãy dùng một khung cố định:"
+          ],
+          "codeTitle": "7-step framework (allow 45-60 minutes)",
+          "codeLanguage": "text",
+          "codeContent": "1. CLARIFY REQUIREMENTS (5 min)\n   Functional: who uses it, to do what? What is out of scope?\n   Non-functional: scale, latency, availability, consistency, security, compliance, budget, deadline\n\n2. ESTIMATE (5 min)\n   Read/write QPS, storage, bandwidth, growth rate\n\n3. HIGH-LEVEL DESIGN (10 min)\n   Main components and data flow for the 1-2 most important use cases\n\n4. DATA MODEL & API (10 min)\n   Main tables/collections, keys, indexes; key endpoints, idempotency, pagination\n\n5. DEEP DIVE into 1-2 hard points (15 min)\n   Pick the riskiest areas: consistency, hot keys, ordering, concurrency, bottlenecks\n\n6. RELIABILITY, SECURITY, OPERATIONS (5 min)\n   Failure modes, HA/DR, observability, security, cost\n\n7. TRADE-OFFS & EVOLUTION (5 min)\n   What you gave up, current weak points, the path forward when scale grows 10x",
+          "calloutType": "tip",
+          "calloutTitle": "Think out loud",
+          "calloutTitleVi": "Nói to suy nghĩ của bạn",
+          "calloutText": "Interviewers cannot score what they do not hear. Say: \"I am weighing A and B. A is simpler but cannot handle X, so I choose B on condition Y.\"",
+          "calloutTextVi": "Người phỏng vấn không thể chấm điểm thứ họ không nghe thấy. Hãy nói: \"Tôi đang cân nhắc A và B. A đơn giản hơn nhưng không chịu được X, nên tôi chọn B với điều kiện Y.\""
+        },
+        {
+          "heading": "Q36. Design a payment system",
+          "headingVi": "Câu 36. Thiết kế hệ thống thanh toán (payment)",
+          "paragraphs": [
+            "**Key requirements:** never charge twice, never lose a transaction, be auditable, comply with PCI DSS."
+          ],
+          "paragraphsVi": [
+            "**Yêu cầu then chốt:** không trừ tiền hai lần, không mất giao dịch, kiểm toán được, tuân thủ PCI DSS."
+          ],
+          "codeTitle": "High-level design",
+          "codeLanguage": "text",
+          "codeContent": "Client -> API Gateway -> Payment API\n   Header: Idempotency-Key  (mandatory)\n\nPayment API:\n  1. Look up the idempotency table (key, request hash). If present -> return the stored result.\n  2. In one DB transaction: create payment(status=PENDING) + write OUTBOX.\n  3. Call the payment provider (PSP) with the PSP idempotency key, with timeout + retry + circuit breaker.\n  4. Update the status via WEBHOOK from the PSP (source of truth), not only from the synchronous response.\n  5. Reconciliation job: match the internal ledger against the PSP report daily.\n\nLedger: DOUBLE-ENTRY bookkeeping (debit/credit), APPEND-ONLY, no UPDATE/DELETE.\n  Balance = sum of entries; periodic snapshots for fast reads.\n\nStates: PENDING -> AUTHORIZED -> CAPTURED -> (REFUNDED | FAILED | EXPIRED)\n  Strict state machine; invalid transitions are rejected.\n\nSecurity/PCI: never store card numbers or CVV; use the PSP's hosted fields/tokenization;\n  KMS encryption; mTLS; immutable audit log; isolated network for card data.\n\nConsistency: CP for the ledger (during a partition, reject rather than record wrong money);\n  AP for history/reports/notifications."
+        },
+        {
+          "heading": "Q36. Design a payment system (cont. 1)",
+          "headingVi": "Câu 36. Thiết kế hệ thống thanh toán (payment) (tiếp 1)",
+          "paragraphs": [
+            "**Deep-dive questions often asked:** What if a webhook arrives twice or out of order (idempotent consumer + version check on the state)? What if the PSP times out but actually charged the card (query the status with the idempotency key before retrying, and reconcile)? What about transferring money between two accounts on different shards (a Saga with compensation, or keep both accounts on the same shard)?"
+          ],
+          "paragraphsVi": [
+            "**Các câu hỏi đào sâu hay gặp:** Webhook đến trùng hoặc sai thứ tự thì sao (idempotent consumer + kiểm tra phiên bản trạng thái)? PSP timeout nhưng thực tế đã trừ tiền thì xử lý thế nào (truy vấn trạng thái bằng idempotency key trước khi retry, đối soát)? Chuyển tiền giữa hai tài khoản trên hai shard (Saga với bước bù, hoặc giữ cả hai tài khoản cùng shard)?"
+          ]
+        },
+        {
+          "heading": "Q37. Design a URL shortener",
+          "headingVi": "Câu 37. Thiết kế dịch vụ rút gọn URL (URL shortener)",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "High-level design",
+          "codeLanguage": "text",
+          "codeContent": "Estimate (Q3): writes ~40-120 QPS, reads ~4,000-12,000 QPS, ~3 TB over 5 years.\n\nAPI:  POST /urls {longUrl, customAlias?, ttl?}  -> {shortCode}\n      GET  /{shortCode} -> 301/302 redirect to longUrl\n\nGenerating the code (7-character base62 = 62^7 ~ 3.5 trillion combinations):\n  A. Hash(longUrl), keep 7 characters -> collisions possible, must check/retry\n  B. Distributed counter (sequence/Snowflake) -> base62 -> no collisions, but guessable\n     => allocate in RANGES: each app server requests a block of 1 million IDs\n  C. Random + unique constraint + retry on collision\n\nStorage: key-value store (DynamoDB) with PK = shortCode. Or SQL sharded by shortCode.\nHot read path: CDN/edge -> Redis cache (cache-aside, TTL) -> DB.\n  Target cache hit rate > 95%. Protect against cache penetration for codes that do not exist\n  (Bloom filter / cache empty results).\n\n301 redirect (cached permanently by browsers: less load, but no click tracking)\n  vs 302 (every click goes through the server, clicks can be counted) -> choose by analytics needs.\n\nAnalytics: publish click events to Kafka/Kinesis -> process asynchronously -> analytics store;\n  do NOT write synchronously in the redirect path.\nAbuse protection: rate limiting, malicious URL checks, expiry/deletion of codes."
+        },
+        {
+          "heading": "Q37. Design a URL shortener (cont. 1)",
+          "headingVi": "Câu 37. Thiết kế dịch vụ rút gọn URL (URL shortener) (tiếp 1)",
+          "paragraphs": [
+            "**Points that score well:** recognize the system is **read-heavy** and optimize with caching; handle a hot key (a viral link) with CDN and local caches; keep analytics out of the critical redirect path."
+          ],
+          "paragraphsVi": [
+            "**Điểm ghi điểm:** biết rõ hệ thống **đọc nhiều hơn ghi** để tối ưu cache; xử lý hot key (một link viral) bằng CDN và cache cục bộ; không đặt analytics vào đường tới hạn của redirect."
+          ]
+        },
+        {
+          "heading": "Q38. Design a multi-channel notification system (email, SMS, push)",
+          "headingVi": "Câu 38. Thiết kế hệ thống thông báo đa kênh (email, SMS, push)",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "High-level design",
+          "codeLanguage": "text",
+          "codeContent": "Event sources (OrderPlaced, PasswordReset...)  -> Notification API / event bus\n   -> Queues per channel and priority: [otp-high] [transactional] [marketing-low]\n   -> Channel workers (Email/SMS/Push), scaled by queue depth\n   -> Providers (SES, Twilio, FCM/APNs) through adapters + circuit breakers\n   -> Delivery status: webhooks for delivery/bounce/complaint -> update records\n\nCore components:\n  - Template service with localization; preference service (opt-in/opt-out, quiet hours, frequency caps)\n  - Idempotency: dedupeKey = (userId, templateId, eventId) -> no duplicate sends\n  - Retry with backoff; DLQ; failover to a backup provider\n  - Rate limits per provider and per user (spam protection)\n  - Keep the OTP path separate (low latency, high priority) from marketing (bulk, can be delayed)\n  - Compliance: unsubscribe, suppression lists, PII encryption, log retention"
+        },
+        {
+          "heading": "Q38. Design a multi-channel notification system (email, SMS, push) (cont. 1)",
+          "headingVi": "Câu 38. Thiết kế hệ thống thông báo đa kênh (email, SMS, push) (tiếp 1)",
+          "paragraphs": [
+            "**Trade-offs to mention:** at-least-once + dedupe instead of \"exactly-once\"; marketing accepts delay to save cost; OTP is the most critical flow and should have a backup channel (SMS fallback to voice/email)."
+          ],
+          "paragraphsVi": [
+            "**Trade-off nên nêu:** at-least-once + dedupe thay vì \"exactly-once\"; marketing chấp nhận trễ để tiết kiệm; OTP quan trọng nhất nên có kênh dự phòng (SMS fallback sang voice/email)."
+          ]
+        },
+        {
+          "heading": "Q39. Design a multi-tenant SaaS platform",
+          "headingVi": "Câu 39. Thiết kế nền tảng SaaS multi-tenant",
+          "paragraphs": [
+            "The central question: the **level of isolation** between tenants versus **cost**."
+          ],
+          "paragraphsVi": [
+            "Câu hỏi trọng tâm: **mức độ cô lập** giữa các tenant so với **chi phí**."
+          ],
+          "codeTitle": "Three data isolation models",
+          "codeLanguage": "text",
+          "codeContent": "SILO (each tenant gets its own database, or even its own full stack)\n  + Strong isolation, easier compliance, per-tenant backup/restore, no noisy neighbors\n  - Expensive, many resources to operate, migrations run N times\n  Use for: large tenants or strictly regulated industries (banking, healthcare)\n\nPOOL (shared database and tables, with a tenant_id column)\n  + Cheapest, efficient use of resources, easy to roll out new versions\n  - Risk of data leakage if tenant_id filtering is forgotten; noisy neighbors; hard to restore a single tenant\n  Reduce the risk: Row-Level Security (PostgreSQL RLS), default global query filters (EF Core), leak tests\n\nBRIDGE / HYBRID (shared application, dedicated schema/DB per tier)\n  Small tenants stay in the pool; large tenants \"graduate\" to a silo.\n\nCROSS-CUTTING CONCERNS\n  - Tenant context: taken from the token/subdomain, propagated everywhere, enforced at the data layer\n  - Noisy neighbors: per-tenant rate limits/quotas, fair queueing, resource limits\n  - Automated onboarding (IaC), per-tenant configuration (feature flags)\n  - Metrics and cost per tenant -> pricing and detecting abnormal tenants\n  - Per-tenant encryption keys (crypto-shredding when a tenant leaves)",
+          "calloutType": "warning",
+          "calloutTitle": "The most serious multi-tenant bug",
+          "calloutTitleVi": "Lỗi nghiêm trọng nhất của multi-tenant",
+          "calloutText": "Data leakage between tenants. Do not rely on developers remembering to add \"WHERE tenant_id\". Enforce it at the infrastructure level (RLS, default query filters) and have automated tests that try to read another tenant's data.",
+          "calloutTextVi": "Rò rỉ dữ liệu giữa các tenant. Đừng chỉ dựa vào việc \"developer nhớ thêm WHERE tenant_id\". Hãy ép buộc ở tầng hạ tầng (RLS, query filter mặc định) và có test tự động cố đọc dữ liệu tenant khác."
+        },
+        {
+          "heading": "Q40. How do you migrate an on-premises monolith to the cloud?",
+          "headingVi": "Câu 40. Di chuyển hệ thống monolith on-prem lên cloud: bạn làm như thế nào?",
+          "paragraphs": [
+            "There is no \"lift-and-shift everything\" or \"rewrite everything\". Use the **6 Rs**:"
+          ],
+          "paragraphsVi": [
+            "Không có \"lift-and-shift mọi thứ\" hay \"viết lại tất cả\". Dùng **6R**:"
+          ],
+          "codeTitle": "6R migration strategies",
+          "codeLanguage": "text",
+          "codeContent": "REHOST       (lift & shift)   Move VMs as they are. Fast, low risk, few cloud benefits.\nREPLATFORM   (lift & tinker)  Change a few parts: self-managed DB -> RDS, VM -> container. A good balance.\nREFACTOR     Rewrite as cloud-native/microservices. Largest benefit, highest cost and risk.\nREPURCHASE   Replace with SaaS (CRM, email, HR...).\nRETIRE       Shut down systems no longer used (often 10-20% of the portfolio).\nRETAIN       Keep on-premises (legal constraints, latency, recent investment)."
+        },
+        {
+          "heading": "Q40. How do you migrate an on-premises monolith to the cloud? (cont. 1)",
+          "headingVi": "Câu 40. Di chuyển hệ thống monolith on-prem lên cloud: bạn làm như thế nào? (tiếp 1)",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Pragmatic roadmap",
+          "codeLanguage": "text",
+          "codeContent": "1. ASSESS      Inventory applications, dependencies, data and licenses; classify by 6R and risk\n2. LANDING ZONE Set up multi-account, networking (Direct Connect/VPN), IAM, logging, guardrails (SCPs), IaC\n3. PILOT       Choose a low-risk but representative application; learn and standardize the process\n4. DATA MOVE   DMS/continuous replication (CDC) to cut over with minimal downtime;\n               verify integrity (checksums, row-count reconciliation)\n5. CUTOVER     Run in parallel, shift traffic gradually (weighted DNS), a clear ROLLBACK PLAN\n6. OPTIMIZE    Rightsizing, automation, gradual refactoring (Strangler Fig), FinOps"
+        },
+        {
+          "heading": "Q40. How do you migrate an on-premises monolith to the cloud? (cont. 2)",
+          "headingVi": "Câu 40. Di chuyển hệ thống monolith on-prem lên cloud: bạn làm như thế nào? (tiếp 2)",
+          "paragraphs": [
+            "**Commonly missed items:** hidden dependencies (batch jobs, file shares, cron, legacy integrations), latency between the cloud app and the on-premises database during the hybrid phase, data transfer bandwidth, licenses, team skills, and change governance."
+          ],
+          "paragraphsVi": [
+            "**Các điểm thường bị bỏ sót:** phụ thuộc ẩn (batch job, file share, cron, tích hợp cũ), độ trễ giữa app trên cloud và DB còn on-prem trong giai đoạn lai, băng thông chuyển dữ liệu, license, kỹ năng của đội và quản trị thay đổi."
+          ]
+        },
+        {
+          "heading": "Common mistakes that get Solution Architect candidates rejected",
+          "headingVi": "Các lỗi khiến ứng viên Solution Architect bị loại",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Frequent mistakes",
+          "codeLanguage": "text",
+          "codeContent": " 1. Jumping into a solution without asking about requirements, scale or constraints\n 2. Listing technologies without explaining why or what is traded off\n 3. Over-engineering: microservices, Kafka, multi-region for a system with 100 users\n 4. Ignoring failure modes: \"what happens if this component dies?\"\n 5. Forgetting security, observability, cost and operations\n 6. Ignoring data: consistency, migration, backup, lifecycle\n 7. No numbers: no QPS/storage estimates, no SLOs\n 8. Rejecting changes instead of discussing them when the interviewer changes a constraint\n 9. Talking only about technology without linking it to business goals\n10. Not admitting what you do not know (see the \"Interview & Career Playbook\" series)"
+        },
+        {
+          "heading": "Summary of all 40 questions in this series",
+          "headingVi": "Bảng tổng kết 40 câu hỏi của series",
+          "paragraphs": [],
+          "paragraphsVi": [],
+          "codeTitle": "Quick reference",
+          "codeLanguage": "text",
+          "codeContent": "PART 1 - DISTRIBUTED DATA\n  Q1  Strong vs eventual consistency       Q2  CAP & PACELC\n  Q3  Saga vs 2PC                          Q4  Outbox & idempotency\n  Q5  CQRS, Event Sourcing, Raft/Paxos\n\nPART 2 - SECURITY\n  Q6  Security by design, defense in depth Q7  Encryption & envelope encryption (KMS)\n  Q8  IAM least privilege                  Q9  OAuth2/OIDC, API protection\n  Q10 Zero Trust & compliance\n\nPART 3 - SCALABILITY\n  Q11 Scalable design                      Q12 Stateless\n  Q13 Cache strategy & invalidation        Q14 Replication/partitioning/sharding\n  Q15 Microservices vs modular monolith\n\nPART 4 - AWS NETWORK & COMPUTE\n  Q16 Three-tier VPC, NAT, VPC endpoints   Q17 Security Group vs NACL\n  Q18 EC2 families & purchasing            Q19 ALB/NLB/GWLB\n  Q20 Route 53 routing policies\n\nPART 5 - INTEGRATION & RESILIENCE\n  Q21 API Gateway/LB/Service Mesh          Q22 Sync vs async\n  Q23 Kafka/SQS/SNS/EventBridge            Q24 Resilience patterns\n  Q25 API versioning & compatibility\n\nPART 6 - DATA ON AWS\n  Q26 S3 classes & lifecycle               Q27 EBS/EFS/FSx/Instance Store\n  Q28 RDS Multi-AZ vs replica, Aurora      Q29 SQL vs NoSQL, polyglot\n  Q30 DynamoDB design\n\nPART 7 - OPERATIONS\n  Q31 Availability & HA                    Q32 RTO/RPO & 4 DR strategies\n  Q33 Observability, SLOs                  Q34 FinOps\n  Q35 ADR & Well-Architected\n\nPART 8 - SCENARIOS\n  Q36 Payment system                       Q37 URL shortener\n  Q38 Notifications                        Q39 Multi-tenant SaaS\n  Q40 Migration on-prem -> cloud",
+          "calloutType": "tip",
+          "calloutTitle": "An effective way to practice",
+          "calloutTitleVi": "Cách luyện tập hiệu quả",
+          "calloutText": "Each day, pick one question and answer it out loud in 3 minutes using the structure \"Context - Choice - Trade-off - Recovery when it fails\", then compare with the article and note what is missing. For design questions, redraw the diagram by hand instead of just reading it.",
+          "calloutTextVi": "Mỗi ngày chọn 1 câu, tự trả lời thành tiếng trong 3 phút theo cấu trúc \"Bối cảnh - Lựa chọn - Đánh đổi - Cách phục hồi khi lỗi\", sau đó đối chiếu với bài viết và ghi lại chỗ còn thiếu. Với các câu thiết kế, hãy vẽ lại sơ đồ bằng tay thay vì chỉ đọc."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}

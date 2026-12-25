@@ -1,0 +1,472 @@
+{
+  "id": "dotnet-api-documentation-and-testing-series",
+  "category": "backend",
+  "title": "Mastering .NET API Documentation & Testing: Swashbuckle, NSwag, Scalar, OpenAPI 3.1 & Microservices Architecture",
+  "titleVi": "Làm Chủ Tài Liệu & Thử Nghiệm API trong .NET: Swashbuckle, NSwag, Scalar, OpenAPI 3.1 & Kiến Trúc Microservices",
+  "icon": "bi-file-earmark-code",
+  "color": "#6366f1",
+  "badge": "Web API & Architecture",
+  "description": "Comprehensive guide to API documentation, contracts, and interactive testing in ASP.NET Core: The deprecation of Swashbuckle in .NET 9, Microsoft.AspNetCore.OpenApi built-in generator, modern UI with Scalar, automated SDK generation with NSwag/Kiota, enterprise versioning & multi-tenant auth in Monoliths, and distributed API Gateway aggregation with YARP.",
+  "descriptionVi": "Cẩm nang toàn diện về tài liệu và thử nghiệm API trong ASP.NET Core: Sự ra đi của Swashbuckle trong .NET 9, bộ sinh tài liệu Microsoft.AspNetCore.OpenApi, giao diện tương tác thế hệ mới Scalar, tự động sinh Client SDK với NSwag/Kiota, quản lý đa phiên bản & bảo mật trong Monolith lớn, và tổng hợp tài liệu qua API Gateway (YARP) trong Microservices.",
+  "articles": [
+    {
+      "id": "dotnet-api-docs-article-1-evolution-and-toolchain-comparison",
+      "seriesId": "dotnet-api-documentation-and-testing-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "The .NET 9 OpenAPI Revolution: Swashbuckle vs NSwag vs Scalar & Why Swashbuckle Was Removed",
+      "titleVi": "Cuộc Cách Mạng OpenAPI Trong .NET 9: Swashbuckle vs NSwag vs Scalar & Vì Sao Swashbuckle Bị Khai Tử",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "24/10/2026",
+      "summary": "Why Microsoft officially removed Swashbuckle from the default ASP.NET Core template in .NET 9. Compare Swashbuckle, NSwag, and Scalar across OpenAPI 3.1 compliance, UI/UX, Native AOT support, and understand the decoupled modern architecture where specification generation is separated from UI rendering.",
+      "summaryVi": "Phân tích nguyên nhân sâu xa vì sao Microsoft chính thức loại bỏ Swashbuckle khỏi template mặc định trong .NET 9. So sánh toàn diện Swashbuckle, NSwag và Scalar về khả năng tương thích OpenAPI 3.1, trải nghiệm UI/UX, hỗ trợ Native AOT và mô hình kiến trúc tách rời giữa sinh tài liệu đặc tả và hiển thị giao diện.",
+      "tags": [
+        "ASP.NET Core",
+        ".NET 9",
+        "OpenAPI",
+        "Swagger",
+        "NSwag",
+        "Scalar"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Fall of Default Swashbuckle: Why .NET 9 Broke With the Past",
+          "headingVi": "1. Sự Diệt Vong Của Swashbuckle Mặc Định: Vì Sao .NET 9 Phải Thay Đổi",
+          "paragraphs": [
+            "For nearly a decade, every ASP.NET Core developer ran 'dotnet new webapi' and was immediately greeted by Swashbuckle.AspNetCore and its familiar green Swagger UI. It became the de facto standard for testing endpoints locally.",
+            "However, behind the scenes, Swashbuckle was virtually a single-maintainer project. Maintenance stalled, pull requests languished for months, OpenAPI 3.1 support was absent, and compatibility with modern .NET innovations—like Minimal APIs and Native AOT (Ahead-Of-Time compilation)—was severely lacking due to heavy, un-trimmable reflection.",
+            "In .NET 9, Microsoft made a decisive architectural break: Swashbuckle was completely stripped from the official ASP.NET Core templates. Instead, Microsoft introduced the official 'Microsoft.AspNetCore.OpenApi' package, shifting the ecosystem toward a clean separation of concerns."
+          ],
+          "paragraphsVi": [
+            "Suốt gần một thập kỷ, hầu hết lập trình viên .NET khi gõ lệnh 'dotnet new webapi' đều thấy gói Swashbuckle.AspNetCore cùng giao diện Swagger UI màu xanh lá quen thuộc xuất hiện sẵn. Nó gần như trở thành tiêu chuẩn mặc định để kiểm thử API nội bộ.",
+            "Tuy nhiên, đằng sau sự phổ biến đó là một thực tế phũ phàng: Swashbuckle là một dự án mã nguồn mở gần như chỉ do một cá nhân duy trì. Dự án bị bỏ rơi trong thời gian dài, hàng trăm Pull Request tồn đọng, thiếu vắng chuẩn OpenAPI 3.1, và đặc biệt là xung đột nặng nề với các công nghệ tương lai của .NET như Minimal APIs và Native AOT do lạm dụng Reflection không thể tối ưu hóa cắt tỉa mã (trimming).",
+            "Đến .NET 9, Microsoft đã dũng cảm đưa ra quyết định bước ngoặt: Loại bỏ hoàn toàn Swashbuckle khỏi mọi template khởi tạo Web API. Thay vào đó, hãng ra mắt gói chính chủ 'Microsoft.AspNetCore.OpenApi' và mở ra kỷ nguyên kiến trúc tách rời giữa việc sinh dữ liệu đặc tả và hiển thị giao diện."
+          ],
+          "codeTitle": "Comparing Startup Code: .NET 8 (Swashbuckle) vs .NET 9 (Microsoft.AspNetCore.OpenApi + Scalar)",
+          "codeLanguage": "csharp",
+          "codeContent": "// ==================== .NET 8 (LEGACY SWASHBUCKLE) ====================\n// Nuget: Swashbuckle.AspNetCore\nvar builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddEndpointsApiExplorer();\nbuilder.Services.AddSwaggerGen(); // Phụ thuộc nặng vào reflection, thiếu OpenAPI 3.1\n\nvar app = builder.Build();\nif (app.Environment.IsDevelopment())\n{\n    app.UseSwagger();\n    app.UseSwaggerUI(); // UI cổ điển, không còn update tính năng mới\n}\n\n// ==================== .NET 9 (MODERN DECOUPLED STACK) ====================\n// Nuget: Microsoft.AspNetCore.OpenApi + Scalar.AspNetCore\nvar builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddOpenApi(); // Engine chính chủ Microsoft, hỗ trợ Native AOT & OpenAPI 3.1\n\nvar app = builder.Build();\nif (app.Environment.IsDevelopment())\n{\n    app.MapOpenApi(); // Sinh file JSON đặc tả siêu tốc tại /openapi/v1.json\n    app.MapScalarApiReference(); // Giao diện tương tác hiện đại tại /scalar/v1\n}",
+          "calloutType": "warning",
+          "calloutTitle": "Breaking Change in .NET 9 Templates",
+          "calloutTitleVi": "Thay Đổi Phá Vỡ Trong Template .NET 9",
+          "calloutText": "When upgrading to .NET 9 or creating a new project with 'dotnet new webapi', AddSwaggerGen() and UseSwaggerUI() will not be found out of the box. Do not reflexively re-install Swashbuckle without evaluating the modern alternatives.",
+          "calloutTextVi": "Khi nâng cấp lên .NET 9 hoặc tạo mới dự án bằng 'dotnet new webapi', bạn sẽ không còn thấy AddSwaggerGen() hay UseSwaggerUI(). Đừng vội vàng cài lại Swashbuckle theo thói quen cũ mà hãy chuyển dịch sang hệ sinh thái OpenAPI hiện đại."
+        },
+        {
+          "heading": "2. The Big Three Face-Off: Swashbuckle vs NSwag vs Scalar",
+          "headingVi": "2. Cuộc So Găng Tam Mã: Swashbuckle vs NSwag vs Scalar",
+          "paragraphs": [
+            "To select the ideal tooling for your .NET architecture, you must distinguish between two core responsibilities: Specification Generation (creating the openapi.json document) and User Interface / Client Testing (rendering the browser docs and making test requests).",
+            "Swashbuckle.AspNetCore is a legacy monolith that handles both spec generation and UI rendering (Swagger UI). Its primary advantage is familiarity and legacy StackOverflow answers, but its future is uncertain.",
+            "NSwag by Rico Suter is an enterprise workhorse. It generates OpenAPI specs, renders Swagger UI/ReDoc, and most importantly features a world-class code generator that produces typed C# and TypeScript client SDKs during build time.",
+            "Scalar.AspNetCore is the modern visual champion. Built specifically for OpenAPI 3.1, it provides a gorgeous three-column documentation view, an interactive REST client with environment variable support, and automatic snippet generation for over 15 programming languages."
+          ],
+          "paragraphsVi": [
+            "Để đưa ra quyết định chuẩn xác cho kiến trúc phần mềm, bạn cần phân biệt rạch ròi 2 nhiệm vụ: Sinh tài liệu đặc tả (Tạo ra file openapi.json) và Giao diện thử nghiệm (Render giao diện web và gửi request test).",
+            "Swashbuckle.AspNetCore đóng gói cả hai nhiệm vụ trên theo lối cũ. Điểm mạnh duy nhất hiện nay là sự quen thuộc và kho câu hỏi khổng lồ trên StackOverflow, nhưng tương lai phát triển lâu dài không còn được đảm bảo.",
+            "NSwag (do Rico Suter phát triển) là cỗ máy chiến đấu mạnh mẽ cho doanh nghiệp. NSwag không chỉ sinh spec mà còn sở hữu bộ sinh mã (Code Generator) đỉnh cao: tự động tạo ra C# Client và TypeScript SDK chuẩn chỉ ngay trong quá trình build.",
+            "Scalar.AspNetCore là ngôi sao sáng về mặt trải nghiệm người dùng (UX). Được xây dựng tối ưu cho OpenAPI 3.1, Scalar mang đến giao diện 3 cột hiện đại chuẩn quốc tế, tích hợp sẵn trình test API như Postman có biến môi trường, và tự sinh code gọi API cho hơn 15 ngôn ngữ lập trình."
+          ],
+          "codeTitle": "Ecosystem Comparison Matrix",
+          "codeLanguage": "text",
+          "codeContent": "+-----------------------+---------------------+---------------------+---------------------+\n| Tiêu chí so sánh      | Swashbuckle         | NSwag               | Scalar              |\n+-----------------------+---------------------+---------------------+---------------------+\n| Trạng thái .NET 9     | Bị loại bỏ template | Hỗ trợ tốt          | Khuyên dùng         |\n| Chuẩn OpenAPI         | 2.0 / 3.0 (3.1 yếu) | 3.0 / 3.1           | 3.1 Native          |\n| UI Rendering          | Swagger UI cổ điển  | Swagger UI / ReDoc  | Giao diện 3 cột Pro |\n| Trình Test API        | Nút 'Try it out'    | Nút 'Try it out'    | Interactive Client  |\n| Sinh Client SDK       | Không               | Rất mạnh (C#/TS)    | Code snippets 15+ ng|\n| Tương thích NativeAOT | Rất kém             | Trung bình          | Rất tốt             |\n| Cơ chế mở rộng        | Filters             | Processors          | Transformers/Themes |\n+-----------------------+---------------------+---------------------+---------------------+",
+          "calloutType": "info",
+          "calloutTitle": "Specification Generator vs UI Viewer",
+          "calloutTitleVi": "Tách Rời: Bộ Sinh Đặc Tả vs Bộ Hiển Thị Giao Diện",
+          "calloutText": "The biggest mental shift in .NET 9 is decoupling. Microsoft.AspNetCore.OpenApi generates the raw OpenAPI JSON specification. Scalar or Swagger UI simply consumes that JSON. You are no longer locked into a single all-in-one library.",
+          "calloutTextVi": "Bước ngoặt tư duy lớn nhất của .NET 9 là sự tách rời: Microsoft.AspNetCore.OpenApi chịu trách nhiệm sinh file JSON đặc tả chuẩn xác ở backend, còn Scalar hoặc Swagger UI chỉ đóng vai trò frontend tiêu thụ file JSON đó."
+        },
+        {
+          "heading": "3. The Decoupled Architecture: Best Tool for Each Role",
+          "headingVi": "3. Kiến Trúc Tách Rời Hiện Đại: Chọn Đúng Công Cụ Cho Đúng Vai Trò",
+          "paragraphs": [
+            "Modern ASP.NET Core allows hosting multiple documentation engines concurrently. For instance, you can use Microsoft.AspNetCore.OpenApi to generate your enterprise specification at '/openapi/v1.json', map Scalar at '/scalar/v1' for frontend developers, and simultaneously keep Swagger UI at '/swagger' for team members who prefer the traditional interface.",
+            "Furthermore, you can pair this decoupled architecture with code generation tools like NSwag CLI or Microsoft Kiota to compile your OpenAPI contract directly into reusable client libraries without touching the web application runtime.",
+            "This modular approach ensures that your API specification remains clean, standards-compliant, and fully compatible with future .NET releases."
+          ],
+          "paragraphsVi": [
+            "Kiến trúc hiện đại của ASP.NET Core cho phép bạn kích hoạt nhiều công cụ tài liệu song song mà không xung đột. Bạn hoàn toàn có thể dùng Microsoft.AspNetCore.OpenApi để sinh spec chuẩn tại '/openapi/v1.json', kích hoạt Scalar tại '/scalar/v1' cho team Frontend và Product sử dụng, đồng thời giữ lại Swagger UI tại '/swagger' cho các kỹ sư quen mắt.",
+            "Bên cạnh đó, việc tách rời file đặc tả cho phép các công cụ sinh mã như NSwag CLI hoặc Microsoft Kiota đọc file JSON này trong pipeline CI/CD để đóng gói thư viện SDK cho các ứng dụng client mà không gây ảnh hưởng gì tới runtime của web service.",
+            "Cách tiếp cận này mang lại sự linh hoạt tối đa, chuẩn hóa theo chuẩn quốc tế và tương thích tuyệt đối với các bản cập nhật tương lai của .NET."
+          ],
+          "codeTitle": "Hosting Scalar and Swagger UI Simultaneously in Program.cs (.NET 9)",
+          "codeLanguage": "csharp",
+          "codeContent": "using Scalar.AspNetCore;\n\nvar builder = WebApplication.CreateBuilder(args);\n\n// 1. Sinh đặc tả chuẩn chính thức bằng Microsoft.AspNetCore.OpenApi\nbuilder.Services.AddOpenApi();\n\nvar app = builder.Build();\n\nif (app.Environment.IsDevelopment())\n{\n    // Expose file spec tại: /openapi/v1.json\n    app.MapOpenApi();\n\n    // Giao diện hiện đại Scalar tại: /scalar/v1\n    app.MapScalarApiReference(options =>\n    {\n        options.WithTitle(\"Core Platform API - Scalar View\")\n               .WithTheme(ScalarTheme.Moon);\n    });\n\n    // Vẫn có thể giữ Swagger UI cổ điển song song tại: /swagger (nếu cài package Swashbuckle.AspNetCore.SwaggerUI)\n    app.UseSwaggerUI(options =>\n    {\n        options.SwaggerEndpoint(\"/openapi/v1.json\", \"Core Platform API v1\");\n        options.RoutePrefix = \"swagger\";\n    });\n}\n\napp.MapGet(\"/api/health\", () => Results.Ok(new { status = \"Healthy\", timestamp = DateTime.UtcNow }))\n   .WithTags(\"System\")\n   .WithSummary(\"Kiểm tra sức khỏe hệ thống\");\n\napp.Run();",
+          "calloutType": "tip",
+          "calloutTitle": "Zero-Risk Migration Strategy",
+          "calloutTitleVi": "Chiến Lược Nâng Cấp Không Rủi Ro",
+          "calloutText": "Running both Scalar and Swagger UI side-by-side during sprint transitions gives your engineering organization time to adapt to Scalar's modern client without breaking existing workflows or team bookmarks.",
+          "calloutTextVi": "Chạy song song cả Scalar và Swagger UI trong giai đoạn chuyển đổi giúp toàn bộ kỹ sư có thời gian trải nghiệm tính năng của Scalar mà không làm gián đoạn thói quen kiểm thử hằng ngày của team."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "dotnet-api-docs-article-2-scalar-and-aspnetcore-openapi",
+      "seriesId": "dotnet-api-documentation-and-testing-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Hands-On with Scalar & Microsoft.AspNetCore.OpenApi in .NET 9: Modern UI & Built-In REST Client",
+      "titleVi": "Thực Chiến Scalar & Microsoft.AspNetCore.OpenApi trong .NET 9: Giao Diện Hiện Đại & Trình Test Tích Hợp",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "24/10/2026",
+      "summary": "Complete setup guide for Microsoft.AspNetCore.OpenApi and Scalar.AspNetCore in .NET 9: Configuring OpenAPI 3.1, replacing legacy Swashbuckle filters with modern OpenAPI Transformers, customizing themes (Moon, Solarized, Purple), and leveraging the built-in Postman-like interactive API test runner.",
+      "summaryVi": "Hướng dẫn cấu hình hoàn chỉnh Microsoft.AspNetCore.OpenApi và Scalar.AspNetCore trong .NET 9: Thiết lập OpenAPI 3.1, thay thế toàn bộ Filters cũ bằng cơ chế OpenAPI Transformers hiện đại, tùy biến giao diện phong phú (Moon, Solarized, Purple), và khai thác trình test API tương tác mạnh mẽ như Postman ngay trong trình duyệt.",
+      "tags": [
+        "Scalar",
+        "OpenAPI 3.1",
+        "Transformers",
+        ".NET 9",
+        "Minimal APIs",
+        "REST Client"
+      ],
+      "sections": [
+        {
+          "heading": "1. Setting Up Microsoft.AspNetCore.OpenApi & Scalar in Under 3 Minutes",
+          "headingVi": "1. Cài Đặt Microsoft.AspNetCore.OpenApi & Scalar Trong Chưa Đầy 3 Phút",
+          "paragraphs": [
+            "Getting started with Scalar in .NET 9 requires just two NuGet packages: 'Microsoft.AspNetCore.OpenApi' (for spec generation) and 'Scalar.AspNetCore' (for the interactive frontend UI).",
+            "Unlike legacy Swashbuckle which required configuring complex XML doc paths and assembly reflections, Scalar works out of the box with Minimal APIs and Controller-based APIs through native ASP.NET Core Endpoint Metadata.",
+            "Once registered, calling MapScalarApiReference() will expose a lightning-fast web client loaded with full OpenAPI 3.1 capabilities."
+          ],
+          "paragraphsVi": [
+            "Khởi động dự án với Scalar trong .NET 9 chỉ yêu cầu 2 gói NuGet: 'Microsoft.AspNetCore.OpenApi' (phụ trách sinh file đặc tả backend) và 'Scalar.AspNetCore' (phụ trách render giao diện tương tác phía frontend).",
+            "Khác với Swashbuckle ngày xưa vốn đòi hỏi cấu hình đường dẫn file XML và reflection rườm rà, Scalar khai thác trực tiếp hệ thống Endpoint Metadata của ASP.NET Core, hoạt động mượt mà cho cả Minimal APIs lẫn Controller truyền thống.",
+            "Sau khi đăng ký, phương thức MapScalarApiReference() sẽ tự động cung cấp giao diện web tốc độ cao với đầy đủ sức mạnh của chuẩn OpenAPI 3.1 mới nhất."
+          ],
+          "codeTitle": "Program.cs Setup for Microsoft.AspNetCore.OpenApi and Scalar",
+          "codeLanguage": "csharp",
+          "codeContent": "// 1. Cài đặt NuGet:\n// dotnet add package Microsoft.AspNetCore.OpenApi\n// dotnet add package Scalar.AspNetCore\n\nusing Scalar.AspNetCore;\n\nvar builder = WebApplication.CreateBuilder(args);\n\n// Đăng ký dịch vụ OpenAPI chính thức\nbuilder.Services.AddOpenApi();\n\nvar app = builder.Build();\n\nif (app.Environment.IsDevelopment())\n{\n    // Endpoint sinh file JSON: /openapi/v1.json\n    app.MapOpenApi();\n\n    // Render giao diện tài liệu tại: /scalar/v1\n    app.MapScalarApiReference(options =>\n    {\n        options.WithTitle(\"E-Commerce Microservice API\")\n               .WithTheme(ScalarTheme.Moon)\n               .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient);\n    });\n}\n\napp.MapGet(\"/api/orders/{id:guid}\", (Guid id) => Results.Ok(new\n{\n    OrderId = id,\n    Status = \"Confirmed\",\n    TotalAmount = 149.99,\n    CreatedAt = DateTime.UtcNow\n}))\n.WithName(\"GetOrderById\")\n.WithTags(\"Orders\")\n.WithSummary(\"Tra cứu chi tiết đơn hàng theo mã GUID\")\n.WithDescription(\"Trả về thông tin chi tiết của đơn đặt hàng bao gồm trạng thái xử lý và tổng tiền thanh toán.\");\n\napp.Run();",
+          "calloutType": "tip",
+          "calloutTitle": "Default Routes to Remember",
+          "calloutTitleVi": "Đường Dẫn Mặc Định Cần Ghi Nhớ",
+          "calloutText": "By default, MapOpenApi() maps to '/openapi/{documentName}.json' (e.g. /openapi/v1.json), and MapScalarApiReference() maps to '/scalar/{documentName}' (e.g. /scalar/v1). Both paths can be customized via options.",
+          "calloutTextVi": "Mặc định, MapOpenApi() phục vụ tại '/openapi/{documentName}.json' (ví dụ /openapi/v1.json), còn MapScalarApiReference() phục vụ tại '/scalar/{documentName}' (ví dụ /scalar/v1). Bạn có thể đổi đường dẫn tùy ý thông qua options."
+        },
+        {
+          "heading": "2. Mastering OpenAPI Transformers: Say Goodbye to Swashbuckle Filters",
+          "headingVi": "2. Làm Chủ OpenAPI Transformers: Tạm Biệt Hệ Thống Filter Cổ Điển",
+          "paragraphs": [
+            "In legacy Swashbuckle, modifying generated documentation required implementing custom interfaces: IOperationFilter, ISchemaFilter, or IDocumentFilter. These filters often suffered from convoluted type hierarchies and fragile reflection.",
+            "ASP.NET Core .NET 9 introduces a cleaner, functional pattern: OpenAPI Transformers. You can register Document Transformers (for global metadata and security schemes), Operation Transformers (for per-endpoint headers and parameters), and Schema Transformers (for model validation attributes).",
+            "Transformers have direct access to ASP.NET Core Dependency Injection (IServiceProvider), allowing you to dynamically resolve configuration settings, environment flags, or database contexts when decorating your OpenAPI specification."
+          ],
+          "paragraphsVi": [
+            "Trong Swashbuckle cũ, để can thiệp vào tài liệu API (như thêm Bearer Auth hay header tùy biến), bạn phải implement các interface phức tạp: IOperationFilter, ISchemaFilter hoặc IDocumentFilter với cú pháp reflection rất dễ gãy khi nâng cấp phiên bản .NET.",
+            ".NET 9 mang đến cơ chế Transformers chuẩn chỉ và trực quan: Document Transformers (can thiệp toàn bộ tài liệu và bảo mật), Operation Transformers (can thiệp từng endpoint cụ thể), và Schema Transformers (can thiệp cấu trúc DTOs).",
+            "Các Transformers này có quyền truy cập trực tiếp vào Dependency Injection container (IServiceProvider), cho phép bạn dễ dàng đọc IConfiguration, cờ môi trường, hoặc inject các service quản trị để trang trí tài liệu một cách động."
+          ],
+          "codeTitle": "Configuring JWT Bearer Security & Metadata with DocumentTransformer",
+          "codeLanguage": "csharp",
+          "codeContent": "using Microsoft.AspNetCore.OpenApi;\nusing Microsoft.OpenApi.Models;\n\nbuilder.Services.AddOpenApi(options =>\n{\n    // 1. Document Transformer: Cấu hình thông tin tác giả và bảo mật JWT\n    options.AddDocumentTransformer((document, context, cancellationToken) =>\n    {\n        document.Info = new OpenApiInfo\n        {\n            Title = \"Payment Gateway Enterprise API\",\n            Version = \"v1.2\",\n            Description = \"Hệ thống cổng thanh toán quốc tế hỗ trợ thẻ tín dụng và ví điện tử.\",\n            Contact = new OpenApiContact\n            {\n                Name = \"DevOps Platform Team\",\n                Email = \"platform-team@company.com\"\n            }\n        };\n\n        // Khai báo lược đồ xác thực JWT Bearer\n        var securityScheme = new OpenApiSecurityScheme\n        {\n            Name = \"Authorization\",\n            Description = \"Nhập token JWT theo định dạng: Bearer {token_cua_ban}\",\n            In = ParameterLocation.Header,\n            Type = SecuritySchemeType.Http,\n            Scheme = \"bearer\",\n            BearerFormat = \"JWT\"\n        };\n\n        document.Components ??= new OpenApiComponents();\n        document.Components.SecuritySchemes[\"Bearer\"] = securityScheme;\n\n        // Áp dụng mặc định cho toàn bộ endpoint\n        document.SecurityRequirements.Add(new OpenApiSecurityRequirement\n        {\n            [new OpenApiSecurityScheme\n            {\n                Reference = new OpenApiReference\n                {\n                    Type = ReferenceType.SecurityScheme,\n                    Id = \"Bearer\"\n                }\n            }] = Array.Empty<string>()\n        });\n\n        return Task.CompletedTask;\n    });\n\n    // 2. Operation Transformer: Thêm Correlation ID Header cho mọi endpoint\n    options.AddOperationTransformer((operation, context, cancellationToken) =>\n    {\n        operation.Parameters ??= new List<OpenApiParameter>();\n        operation.Parameters.Add(new OpenApiParameter\n        {\n            Name = \"X-Correlation-ID\",\n            In = ParameterLocation.Header,\n            Required = false,\n            Description = \"Trace ID phục vụ phân tích log phân tán qua OpenTelemetry\",\n            Schema = new OpenApiSchema { Type = \"string\" }\n        });\n        return Task.CompletedTask;\n    });\n});",
+          "calloutType": "info",
+          "calloutTitle": "Full Dependency Injection Support",
+          "calloutTitleVi": "Hỗ Trợ Toàn Diện Dependency Injection",
+          "calloutText": "You can write dedicated transformer classes implementing IOpenApiDocumentTransformer and register them via builder.Services.AddOpenApi(opt => opt.AddDocumentTransformer<MyCustomAuthTransformer>()), maintaining clean architecture and testability.",
+          "calloutTextVi": "Bạn có thể tách riêng thành các class độc lập implement interface IOpenApiDocumentTransformer và đăng ký qua DI container, đảm bảo tính sạch sẽ của kiến trúc mã nguồn và dễ dàng viết unit test kiểm thử."
+        },
+        {
+          "heading": "3. Interactive Testing Experience: Environments, Tokens & 15+ Code Snippets",
+          "headingVi": "3. Trải Nghiệm Thử Nghiệm API Thế Hệ Mới: Biến Môi Trường, Token & Sinh Code Mẫu",
+          "paragraphs": [
+            "The primary reason development teams fall in love with Scalar is its interactive API client. While Swagger UI's 'Try it out' feels clunky and lacks authentication persistence across page refreshes, Scalar embeds a full-featured HTTP client directly into the documentation interface.",
+            "Developers can save JWT authorization tokens with a single click, define environment variables (such as local vs staging base URLs), inspect formatted JSON responses, and copy ready-to-run code snippets in over 15 client languages including C# (HttpClient, RestSharp), JavaScript (Fetch, Axios), Python (Requests), Go, and cURL.",
+            "For enterprise intranet environments without internet connectivity, Scalar also supports self-hosting all frontend JavaScript and CSS bundles locally, avoiding any CDN dependencies."
+          ],
+          "paragraphsVi": [
+            "Lý do số một khiến các nhóm kỹ thuật chuyển sang Scalar chính là trình thử nghiệm API tương tác. Trong khi nút 'Try it out' của Swagger UI khá thô sơ và thường xuyên làm mất Token khi F5 tải lại trang, Scalar tích hợp nguyên một HTTP Client đa năng trực tiếp vào tài liệu.",
+            "Lập trình viên có thể lưu Token đăng nhập chỉ với một thao tác, cấu hình biến môi trường (Local, Dev, Staging), xem định dạng JSON trả về cực kỳ đẹp mắt, và sao chép mã nguồn mẫu chuẩn cho hơn 15 ngôn ngữ như C# (HttpClient, RestSharp), JavaScript (Fetch, Axios), Python (Requests), Go, và cURL.",
+            "Đối với môi trường mạng nội bộ doanh nghiệp (On-Premises / Air-gapped) không có kết nối Internet ra bên ngoài, Scalar hỗ trợ đóng gói toàn bộ file JS/CSS tĩnh chạy local mà không cần tải từ CDN công cộng."
+          ],
+          "codeTitle": "Advanced Scalar Configuration: Themes, Client Customization & CDN Bundling",
+          "codeLanguage": "csharp",
+          "codeContent": "app.MapScalarApiReference(options =>\n{\n    options.WithTitle(\"FinTech Core API Documentation\")\n           .WithTheme(ScalarTheme.Solarized) // Các themes: Moon, Solarized, Purple, BluePlanet, Satellites...\n           .WithDarkMode(true) // Bật mặc định chế độ Dark Mode bảo vệ mắt\n           .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient) // Code mẫu mặc định hiển thị C# HttpClient\n           .WithPreferredScheme(\"Bearer\") // Tự động điền tiền tố Bearer khi người dùng dán Token\n           .WithSidebar(true) // Hiển thị thanh menu phân nhóm bên trái\n           .WithSearchHotKey(\"k\"); // Phím tắt tìm kiếm nhanh Ctrl+K / Cmd+K như IDE\n});",
+          "calloutType": "tip",
+          "calloutTitle": "Boost Frontend Team Productivity",
+          "calloutTitleVi": "Tăng Tốc Năng Suất Cho Team Frontend & Mobile",
+          "calloutText": "With Scalar's multi-language code snippets, your frontend and mobile engineers no longer need to guess how to construct request headers or serializations; they can simply copy the generated Axios or Swift snippet directly into their codebases.",
+          "calloutTextVi": "Nhờ tính năng tự động sinh mã đa ngôn ngữ của Scalar, các lập trình viên Frontend và Mobile không còn phải mày mò đoán định dạng header hay cấu trúc body; họ chỉ cần bấm copy đoạn mã Axios hoặc Swift sinh sẵn để đưa thẳng vào dự án."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "dotnet-api-docs-article-3-nswag-client-sdk-generation",
+      "seriesId": "dotnet-api-documentation-and-testing-series",
+      "lessonNumber": "Bài 3",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "NSwag & Contract-First Workflows: Automated Client SDK Generation (C# & TypeScript) in CI/CD",
+      "titleVi": "NSwag & Quy Trình Contract-First: Tự Động Sinh Mã Client SDK (C# & TypeScript) trong CI/CD",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "24/10/2026",
+      "summary": "Stop writing boilerplate HttpClient and Axios code by hand. Learn how NSwag automates strongly-typed C# and TypeScript client generation during MSBuild compilation and GitHub Actions CI/CD pipelines, preventing contract drift between frontend and backend teams.",
+      "summaryVi": "Xóa bỏ hoàn toàn việc viết tay HttpClient và Axios thủ công. Khám phá cách NSwag tự động hóa việc sinh mã C# và TypeScript client lúc biên dịch qua MSBuild và trong GitHub Actions CI/CD pipeline, ngăn chặn triệt để tình trạng lệch hợp đồng giữa frontend và backend.",
+      "tags": [
+        "NSwag",
+        "Code Generation",
+        "TypeScript",
+        "C# Client",
+        "CI/CD",
+        "Contract-First",
+        "Kiota"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Contract Drift Nightmare: Stop Writing HttpClient by Hand",
+          "headingVi": "1. Ác Mộng Lệch Hợp Đồng API: Đừng Bao Giờ Viết Tay HttpClient Nữa",
+          "paragraphs": [
+            "In many engineering teams, the workflow between backend and frontend goes like this: the backend developer modifies a DTO property (e.g., renaming 'CustomerEmail' to 'EmailAddress'), updates the controller, and forgets to tell the frontend team.",
+            "The frontend team's code still compiles fine because they hand-typed their TypeScript interfaces. But at runtime in production, the application silently receives undefined values, triggering catastrophic UI bugs.",
+            "This phenomenon is known as Contract Drift. The only reliable solution is automated Code Generation: treating the OpenAPI document as the single source of truth, and generating strongly typed client SDKs automatically during build time or in the CI/CD pipeline."
+          ],
+          "paragraphsVi": [
+            "Trong rất nhiều nhóm lập trình, quy trình phối hợp thường diễn ra như sau: Lập trình viên Backend đổi tên một thuộc tính trong DTO (ví dụ từ 'CustomerEmail' thành 'EmailAddress'), cập nhật controller và quên không thông báo kịp cho team Frontend.",
+            "Ứng dụng Frontend vẫn build thành công vì họ tự viết tay các interface TypeScript. Nhưng khi chạy thực tế trên Production, giao diện người dùng đột ngột nhận giá trị undefined, gây ra lỗi nghiêm trọng mà không hề có cảnh báo trước.",
+            "Hiện tượng này được gọi là Lệch hợp đồng API (Contract Drift). Giải pháp triệt để duy nhất là Tự động hóa sinh mã (Code Generation): Coi tài liệu OpenAPI là chân lý duy nhất (Single Source of Truth), và tự động tạo ra thư viện Client SDK có kiểu dữ liệu chặt chẽ (Strongly-typed) ngay lúc build hoặc qua CI/CD."
+          ],
+          "codeTitle": "Handwritten Fragile HttpClient vs Strongly-Typed Generated Client",
+          "codeLanguage": "csharp",
+          "codeContent": "// ==================== CÁCH VIẾT TAY NGUY HIỂM ====================\n// Viết tay chuỗi URL, magic strings, parse JSON thủ công: Dễ gãy, không phát hiện lỗi lúc biên dịch\npublic async Task<UserDto?> GetUserManualAsync(int id)\n{\n    var response = await _httpClient.GetAsync($\"/api/v1/users/{id}\");\n    response.EnsureSuccessStatusCode();\n    return await response.Content.ReadFromJsonAsync<UserDto>(); // Nếu backend đổi tên trường -> Runtime Bug!\n}\n\n// ==================== CÁCH SINH MÃ TỰ ĐỘNG BẰNG NSWAG ====================\n// Hoàn toàn type-safe, có IntelliSense, bắt lỗi ngay tại thời điểm biên dịch (Compile-time error)\npublic async Task<UserProfileResponse> GetUserAutomatedAsync(int id)\n{\n    // Client này do NSwag tự động sinh từ OpenAPI Spec\n    return await _generatedApiClient.GetUserByIdAsync(id, CancellationToken.None);\n}",
+          "calloutType": "warning",
+          "calloutTitle": "Compile-Time Safety Over Runtime Bugs",
+          "calloutTitleVi": "Bắt Lỗi Tại Thời Điểm Biên Dịch Thay Vì Sập Trên Production",
+          "calloutText": "When backend developers modify an endpoint or payload, the next build of the frontend or consumer service immediately fails compilation if breaking changes exist. This gives teams instant feedback loops before code ever reaches QA.",
+          "calloutTextVi": "Khi backend thay đổi endpoint hoặc cấu trúc dữ liệu, lần build tiếp theo của frontend sẽ báo lỗi biên dịch ngay lập tức nếu có thay đổi phá vỡ. Đội ngũ phát hiện lỗi chỉ trong vài giây thay vì chờ đến khi tester phát hiện."
+        },
+        {
+          "heading": "2. Configuring NSwag MSBuild & CLI for TypeScript & C# SDK Generation",
+          "headingVi": "2. Cấu Hình NSwag MSBuild & CLI Tự Động Sinh Client TypeScript và C#",
+          "paragraphs": [
+            "NSwag can be executed in multiple ways: via NSwagStudio GUI, CLI commands, or directly integrated into MSBuild targets within your .csproj file so client code regenerates on every build.",
+            "By creating an 'nswag.json' configuration file in your solution, you can specify exact code generation parameters: target framework, nullable reference types, TypeScript module format (Axios, Fetch, Angular RxJS), DTO class naming rules, and output file destinations.",
+            "Because NSwag can inspect compiled assemblies (.NET to OpenAPI) without running the web server, generation runs fast and reliably inside automated build environments."
+          ],
+          "paragraphsVi": [
+            "NSwag có thể chạy theo nhiều hình thức: giao diện đồ họa NSwagStudio, câu lệnh dòng lệnh NSwag CLI, hoặc nhúng trực tiếp vào Target của MSBuild trong file .csproj để tự động sinh code mỗi khi bấm Build dự án.",
+            "Bằng cách thiết lập file cấu hình 'nswag.json', bạn có thể định nghĩa chi tiết mọi tham số sinh mã: phiên bản ngôn ngữ, hỗ trợ nullable reference types, thư viện HTTP cho TypeScript (Axios, Fetch, Angular RxJS), quy tắc đặt tên DTO, và thư mục đích xuất file.",
+            "Đặc biệt, NSwag có thể phân tích trực tiếp file assembly đã biên dịch (.dll) mà không cần bật server web chạy thật, giúp quá trình sinh mã diễn ra chớp nhoáng và cực kỳ ổn định trong môi trường tự động hóa."
+          ],
+          "codeTitle": "Automated MSBuild Target in .csproj for NSwag Client Generation",
+          "codeLanguage": "xml",
+          "codeContent": "<Project Sdk=\"Microsoft.NET.Sdk.Web\">\n  <PropertyGroup>\n    <TargetFramework>net9.0</TargetFramework>\n    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n\n  <ItemGroup>\n    <!-- Cài đặt công cụ MSBuild của NSwag -->\n    <PackageReference Include=\"NSwag.MSBuild\" Version=\"14.2.0\">\n      <PrivateAssets>all</PrivateAssets>\n      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>\n    </PackageReference>\n  </ItemGroup>\n\n  <!-- Tự động chạy sau khi biên dịch xong -->\n  <Target Name=\"GenerateApiClient\" AfterTargets=\"PostBuildEvent\" Condition=\"'$(Configuration)' == 'Debug'\">\n    <Exec ConsoleToMSBuild=\"true\" \n          Command=\"$(NSwagExe_Net90) run nswag.json /variables:Configuration=$(Configuration)\" />\n  </Target>\n</Project>",
+          "calloutType": "info",
+          "calloutTitle": "Sample nswag.json Configuration File",
+          "calloutTitleVi": "Mẫu Cấu Hình nswag.json Chuẩn",
+          "calloutText": "In nswag.json, configure 'openApiToTypeScriptClient' with 'template': 'Axios', 'generateClientClasses': true, and 'typeStyle': 'Interface' to generate clean, idiomatic TypeScript interfaces for your React or Blazor WASM applications.",
+          "calloutTextVi": "Trong nswag.json, cấu hình 'openApiToTypeScriptClient' với 'template': 'Axios' và 'typeStyle': 'Interface' để sinh ra các interface TypeScript chuẩn chỉ nhất cho các ứng dụng React, Vue hoặc Blazor WebAssembly."
+        },
+        {
+          "heading": "3. CI/CD Pipeline Automation: Publishing Client Packages (NuGet & npm) & Kiota Comparison",
+          "headingVi": "3. Tự Động Hóa CI/CD: Đẩy Gói NuGet/npm & So Sánh NSwag Với Microsoft Kiota",
+          "paragraphs": [
+            "In enterprise environments, consumer teams should not even need to run code generation locally. Instead, a GitHub Actions workflow triggers whenever backend code merges into the main branch.",
+            "The pipeline generates the C# client, packs it into a private NuGet package (e.g. Company.OrderService.Client), and publishes it to Azure Artifacts or GitHub Packages. Simultaneously, it generates the TypeScript client and publishes it to a private npm registry.",
+            "It is also important to consider Microsoft Kiota: Microsoft's official, next-generation OpenAPI code generator. While NSwag remains superior for deep .NET and TypeScript projects, Kiota is ideal if your enterprise requires SDKs across Java, Python, Go, and PHP simultaneously."
+          ],
+          "paragraphsVi": [
+            "Ở quy mô doanh nghiệp, các team sử dụng API thậm chí không cần phải chạy lệnh sinh mã ở máy cá nhân. Thay vào đó, quy trình được đưa lên GitHub Actions CI/CD tự động kích hoạt mỗi khi backend merge vào nhánh main.",
+            "Pipeline sẽ tự động sinh code C# client, đóng gói thành thư viện NuGet nội bộ (ví dụ: Company.OrderService.Client) và publish lên GitHub Packages hoặc Azure Artifacts. Đồng thời, nó sinh mã TypeScript và publish lên private npm registry.",
+            "Ngoài NSwag, bạn cũng nên biết đến Microsoft Kiota: Công cụ sinh mã OpenAPI chính thức của Microsoft. Trong khi NSwag vượt trội về hệ sinh thái .NET và TypeScript, Kiota là lựa chọn tuyệt vời nếu doanh nghiệp của bạn yêu cầu sinh SDK đồng thời cho nhiều ngôn ngữ như Java, Python, Go và PHP."
+          ],
+          "codeTitle": "GitHub Actions Workflow Generating & Publishing SDK Packages",
+          "codeLanguage": "yaml",
+          "codeContent": "name: Generate & Publish API Clients\n\non:\n  push:\n    branches: [ main ]\n    paths:\n      - 'src/Api/**'\n\njobs:\n  build-and-publish:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n\n    - name: Setup .NET\n      uses: actions/setup-dotnet@v4\n      with:\n        dotnet-version: 9.0.x\n\n    - name: Build API & Generate OpenAPI Spec\n      run: |\n        dotnet build src/Api/Api.csproj -c Release\n        # Trích xuất file openapi.json bằng công cụ Microsoft.Extensions.ApiDescription.Server\n        dotnet openapi extract --project src/Api/Api.csproj --output ./contracts/openapi.json\n\n    - name: Generate C# Client SDK & Pack NuGet\n      run: |\n        dotnet tool install -g NSwag.ConsoleCore\n        nswag openapi2csclient /input:./contracts/openapi.json /output:./clients/OrderServiceClient.cs /namespace:Company.OrderService.Client\n        dotnet pack src/Clients/OrderServiceClient.csproj -c Release -o ./artifacts\n\n    - name: Push NuGet Package to Private Feed\n      run: |\n        dotnet nuget push ./artifacts/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://nuget.pkg.github.com/my-org/index.json",
+          "calloutType": "tip",
+          "calloutTitle": "Strict SemVer for Generated SDKs",
+          "calloutTitleVi": "Tuân Thủ Nghiêm Ngặt Semantic Versioning Cho SDK",
+          "calloutText": "Always tie the version of the generated client package to the API contract version. If an endpoint change introduces breaking changes, bump the major version (e.g. 2.0.0) so consuming services are never inadvertently broken.",
+          "calloutTextVi": "Luôn đồng bộ số phiên bản của SDK với phiên bản hợp đồng API. Nếu có thay đổi phá vỡ (breaking changes), hãy nâng Major version (ví dụ từ 1.x lên 2.0.0) để các dịch vụ đang sử dụng không bị ảnh hưởng ngoài ý muốn."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "dotnet-api-docs-article-4-enterprise-monolith-versioning-auth",
+      "seriesId": "dotnet-api-documentation-and-testing-series",
+      "lessonNumber": "Bài 4",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Enterprise Monolith Documentation: API Versioning, Multi-Tenant Auth & XML Comments Mastery",
+      "titleVi": "Tài Liệu Hóa Monolith Lớn: Đa Phiên Bản API Versioning, Bảo Mật Đa Tầng & XML Comments",
+      "readingTime": "18 phút đọc",
+      "publishedDate": "24/10/2026",
+      "summary": "Architect robust documentation for large enterprise monoliths: Multi-versioning with Asp.Versioning.Http, segregating public vs internal partner APIs, configuring complex OAuth2/OIDC/JWT Bearer and API Key authentication schemes, and optimizing large schema reflection performance.",
+      "summaryVi": "Kiến trúc tài liệu hóa API cho hệ thống Monolith doanh nghiệp quy mô lớn: Quản lý đa phiên bản với Asp.Versioning.Http, phân tách tài liệu Public vs Internal Partner APIs, cấu hình các lược đồ bảo mật phức tạp OAuth2/OIDC/JWT Bearer và tối ưu hóa hiệu năng phản chiếu schema.",
+      "tags": [
+        "API Versioning",
+        "Enterprise Monolith",
+        "JWT Bearer",
+        "OAuth2",
+        "XML Comments",
+        "Security"
+      ],
+      "sections": [
+        {
+          "heading": "1. Architectural Bottlenecks in Large Monoliths: Hundreds of Endpoints & Models",
+          "headingVi": "1. Nút Thắt Kiến Trúc Trong Monolith Lớn: Hàng Trăm Endpoints & Models Phức Tạp",
+          "paragraphs": [
+            "In mature enterprise monoliths, applications frequently grow to hundreds or thousands of endpoints, serving multiple frontend platforms, third-party partners, and background workers.",
+            "Attempting to dump all endpoints into a single massive OpenAPI document creates severe performance bottlenecks: browser memory spikes to gigabytes, Swagger UI crashes or stutters, and developers struggle to navigate overwhelming endpoint lists.",
+            "The solution is document modularization: partitioning the API documentation into distinct logical documents based on API Version (v1 vs v2) and Audience Scope (Public APIs for mobile/web vs Internal Admin APIs for operations)."
+          ],
+          "paragraphsVi": [
+            "Trong các hệ thống Monolith doanh nghiệp lâu năm, ứng dụng thường phình to lên tới hàng trăm hoặc hàng nghìn endpoints, phục vụ cùng lúc cả ứng dụng di động, đối tác bên thứ ba và các hệ thống nghiệp vụ nội bộ.",
+            "Việc cố nhồi nhét tất cả endpoint vào một file OpenAPI duy nhất sẽ dẫn đến thảm họa về hiệu năng: Trình duyệt ngốn hàng gigabyte RAM, Swagger UI giật lag hoặc bị crash, và lập trình viên như lạc vào mê cung khi tìm kiếm endpoint.",
+            "Giải pháp chuẩn mực là Phân tách tài liệu thành các phân vùng (Document Modularization): Chia tách theo Phiên bản API (v1, v2) và theo Đối tượng phục vụ (Public APIs cho khách hàng vs Internal APIs cho ban quản trị)."
+          ],
+          "codeTitle": "Modularizing OpenAPI Documents by Version and Audience in Program.cs",
+          "codeLanguage": "csharp",
+          "codeContent": "var builder = WebApplication.CreateBuilder(args);\n\n// Đăng ký 2 tài liệu OpenAPI riêng biệt: Public API và Internal BackOffice API\nbuilder.Services.AddOpenApi(\"public-v1\", options =>\n{\n    options.AddDocumentTransformer((doc, ctx, ct) =>\n    {\n        doc.Info.Title = \"Public Customer API (v1)\";\n        doc.Info.Description = \"Dành cho ứng dụng Mobile App và Website khách hàng.\";\n        return Task.CompletedTask;\n    });\n});\n\nbuilder.Services.AddOpenApi(\"internal-admin\", options =>\n{\n    options.AddDocumentTransformer((doc, ctx, ct) =>\n    {\n        doc.Info.Title = \"Internal BackOffice Admin API\";\n        doc.Info.Description = \"API phân quyền nội bộ dành cho bộ phận vận hành và kế toán.\";\n        return Task.CompletedTask;\n    });\n});\n\nvar app = builder.Build();\n\nif (app.Environment.IsDevelopment())\n{\n    // Expose 2 file JSON riêng biệt:\n    // /openapi/public-v1.json\n    // /openapi/internal-admin.json\n    app.MapOpenApi(\"/openapi/{documentName}.json\");\n\n    // Scalar cho phép xem cả 2 tài liệu thông qua menu chuyển đổi\n    app.MapScalarApiReference(options =>\n    {\n        options.WithTitle(\"Enterprise API Center\")\n               .WithEndpointPrefix(\"/docs/{documentName}\");\n    });\n}",
+          "calloutType": "warning",
+          "calloutTitle": "The Browser Memory Trap",
+          "calloutTitleVi": "Cạm Bẫy Tràn Bộ Nhớ Trình Duyệt Khi Tải Schema Khổng Lồ",
+          "calloutText": "A single 20MB raw openapi.json file will freeze developer browser tabs during rendering. Always partition monolith APIs so that each individual document stays under 1MB to 2MB.",
+          "calloutTextVi": "Một file openapi.json có dung lượng 20MB sẽ làm đơ trình duyệt của lập trình viên khi render. Luôn chia tách tài liệu trong Monolith lớn sao cho mỗi tài liệu riêng lẻ chỉ nằm trong ngưỡng 1MB đến 2MB."
+        },
+        {
+          "heading": "2. Implementing Multi-Version Documentation with Asp.Versioning.Http",
+          "headingVi": "2. Hiện Thực Tài Liệu Hóa Đa Phiên Bản Chuẩn Chỉ Với Asp.Versioning.Http",
+          "paragraphs": [
+            "API Versioning is mandatory for any enterprise system that cannot force third-party clients or mobile users to upgrade simultaneously. The official library for ASP.NET Core is 'Asp.Versioning.Http' and 'Asp.Versioning.Mvc.ApiExplorer'.",
+            "With Asp.Versioning, you can expose multiple versions of the same endpoint (e.g. /api/v1/orders and /api/v2/orders) using URL path segment, HTTP header (X-Api-Version), or query string parameters.",
+            "By integrating ApiExplorer with Microsoft.AspNetCore.OpenApi, endpoints are automatically grouped into their corresponding versioned OpenAPI documents without manual wiring."
+          ],
+          "paragraphsVi": [
+            "Quản lý phiên bản API (API Versioning) là yêu cầu bắt buộc đối với mọi hệ thống doanh nghiệp lớn khi không thể ép buộc đối tác hoặc người dùng mobile đồng loạt cập nhật app cùng một lúc. Thư viện chính thức cho việc này là 'Asp.Versioning.Http' và 'Asp.Versioning.Mvc.ApiExplorer'.",
+            "Với Asp.Versioning, bạn có thể phục vụ nhiều phiên bản của cùng một nghiệp vụ (ví dụ: /api/v1/orders và /api/v2/orders) linh hoạt qua URL segment, HTTP header (X-Api-Version) hoặc query parameter.",
+            "Khi kết hợp ApiExplorer với Microsoft.AspNetCore.OpenApi, các endpoint sẽ được tự động phân bổ vào đúng tài liệu OpenAPI của từng phiên bản mà không cần bạn phải lọc thủ công."
+          ],
+          "codeTitle": "Integrating Asp.Versioning with Microsoft.AspNetCore.OpenApi & Scalar",
+          "codeLanguage": "csharp",
+          "codeContent": "using Asp.Versioning;\nusing Scalar.AspNetCore;\n\nvar builder = WebApplication.CreateBuilder(args);\n\n// 1. Cấu hình API Versioning\nbuilder.Services.AddApiVersioning(options =>\n{\n    options.DefaultApiVersion = new ApiVersion(1, 0);\n    options.AssumeDefaultVersionWhenUnspecified = true;\n    options.ReportApiVersions = true;\n    options.ApiVersionReader = ApiVersionReader.Combine(\n        new UrlSegmentApiVersionReader(),\n        new HeaderApiVersionReader(\"X-Api-Version\"));\n})\n.AddApiExplorer(options =>\n{\n    options.GroupNameFormat = \"'v'VVV\"; // Format: v1, v2\n    options.SubstituteApiVersionInUrl = true;\n});\n\n// 2. Đăng ký tài liệu cho v1 và v2\nbuilder.Services.AddOpenApi(\"v1\");\nbuilder.Services.AddOpenApi(\"v2\");\n\nvar app = builder.Build();\n\n// Tạo Version Set cho Minimal APIs\nvar versionSet = app.NewApiVersionSet()\n    .HasApiVersion(new ApiVersion(1, 0))\n    .HasApiVersion(new ApiVersion(2, 0))\n    .Build();\n\n// Endpoint V1 (Trả về dữ liệu cơ bản)\napp.MapGet(\"/api/v{version:apiVersion}/users\", () => Results.Ok(new[] { \"Nguyen Van A\", \"Tran Thi B\" }))\n   .WithApiVersionSet(versionSet)\n   .MapToApiVersion(1, 0)\n   .WithTags(\"Users\");\n\n// Endpoint V2 (Bổ sung cấu trúc đối tượng mở rộng)\napp.MapGet(\"/api/v{version:apiVersion}/users\", () => Results.Ok(new[]\n{\n    new { Id = 1, FullName = \"Nguyen Van A\", Email = \"a@company.com\", Tier = \"VIP\" },\n    new { Id = 2, FullName = \"Tran Thi B\", Email = \"b@company.com\", Tier = \"Standard\" }\n}))\n.WithApiVersionSet(versionSet)\n.MapToApiVersion(2, 0)\n.WithTags(\"Users\");\n\nif (app.Environment.IsDevelopment())\n{\n    app.MapOpenApi();\n    app.MapScalarApiReference();\n}\n\napp.Run();",
+          "calloutType": "tip",
+          "calloutTitle": "Deprecating Older API Versions Gracefully",
+          "calloutTitleVi": "Đánh Dấu Deprecated Cho Phiên Bản API Cũ",
+          "calloutText": "You can flag older API versions with HasDeprecatedApiVersion(new ApiVersion(1, 0)). Scalar and Swagger UI will automatically display a visible warning badge, signaling to client developers that migration to v2 is required.",
+          "calloutTextVi": "Bạn có thể đánh dấu phiên bản cũ bằng lệnh HasDeprecatedApiVersion(new ApiVersion(1, 0)). Scalar và Swagger UI sẽ tự động hiển thị huy hiệu cảnh báo gạch ngang, nhắc nhở các đối tác khẩn trương nâng cấp sang v2."
+        },
+        {
+          "heading": "3. Enterprise Security Schemes: OAuth2, OpenID Connect, JWT & API Key Coexistence",
+          "headingVi": "3. Lược Đồ Bảo Mật Doanh Nghiệp: Kết Hợp OAuth2, OpenID Connect, JWT & API Key",
+          "paragraphs": [
+            "Large monoliths rarely rely on a single authentication scheme. Instead, they handle three concurrent tiers: Anonymous (public health checks), Internal Partners (authenticated via 'X-Api-Key' headers), and End-Users (authenticated via OpenID Connect / OAuth2 Authorization Code flow with PKCE or JWT Bearer tokens).",
+            "Through OpenAPI Transformers, you can declare all three schemes inside OpenApiComponents, and apply them selectively to individual endpoint groups using Endpoint Metadata.",
+            "Scalar natively supports interactive OAuth2 login popups: developers can click 'Authorize', sign in via corporate Okta or Keycloak, and have the resulting bearer token automatically attached to all subsequent interactive test requests."
+          ],
+          "paragraphsVi": [
+            "Hệ thống Monolith lớn hiếm khi chỉ dùng một phương thức xác thực duy nhất. Thực tế thường bao gồm 3 tầng bảo mật song song: Công khai (kiểm tra sức khỏe hệ thống), Đối tác kết nối trực tiếp (xác thực qua header 'X-Api-Key'), và Người dùng đầu cuối (xác thực qua OpenID Connect / OAuth2 với PKCE hoặc JWT Bearer token).",
+            "Thông qua OpenAPI Transformers, bạn có thể khai báo đầy đủ cả 3 lược đồ này trong OpenApiComponents, và gán linh hoạt vào từng nhóm endpoint thông qua Metadata.",
+            "Scalar hỗ trợ tuyệt vời cửa sổ đăng nhập OAuth2 tương tác: Lập trình viên chỉ cần bấm nút 'Authorize', đăng nhập qua Keycloak/Okta của công ty, và token nhận về sẽ được tự động gắn vào mọi request thử nghiệm tiếp theo."
+          ],
+          "codeTitle": "Multi-Scheme Security Configuration with DocumentTransformer",
+          "codeLanguage": "csharp",
+          "codeContent": "options.AddDocumentTransformer((document, context, cancellationToken) =>\n{\n    document.Components ??= new OpenApiComponents();\n\n    // 1. Lược đồ API Key dành cho Server-to-Server\n    document.Components.SecuritySchemes[\"ApiKeyAuth\"] = new OpenApiSecurityScheme\n    {\n        Name = \"X-Api-Key\",\n        In = ParameterLocation.Header,\n        Type = SecuritySchemeType.ApiKey,\n        Description = \"Khóa bảo mật dành riêng cho đối tác tích hợp hệ thống\"\n    };\n\n    // 2. Lược đồ OAuth2 với luồng Authorization Code + PKCE\n    document.Components.SecuritySchemes[\"OAuth2Auth\"] = new OpenApiSecurityScheme\n    {\n        Type = SecuritySchemeType.OAuth2,\n        Flows = new OpenApiOAuthFlows\n        {\n            AuthorizationCode = new OpenApiOAuthFlow\n            {\n                AuthorizationUrl = new Uri(\"https://auth.company.com/connect/authorize\"),\n                TokenUrl = new Uri(\"https://auth.company.com/connect/token\"),\n                Scopes = new Dictionary<string, string>\n                {\n                    [\"api.read\"] = \"Quyền đọc dữ liệu nghiệp vụ\",\n                    [\"api.write\"] = \"Quyền tạo và chỉnh sửa giao dịch\"\n                }\n            }\n        }\n    };\n\n    return Task.CompletedTask;\n});",
+          "calloutType": "info",
+          "calloutTitle": "Securing Documentation Endpoints in Production",
+          "calloutTitleVi": "Bảo Mật Đường Dẫn Tài Liệu Trên Môi Trường Production",
+          "calloutText": "Never expose raw internal OpenAPI specs to the public internet without protection. Protect MapOpenApi() and MapScalarApiReference() behind RequireAuthorization('AdminPolicy') or restrict access via Reverse Proxy IP whitelisting.",
+          "calloutTextVi": "Tuyệt đối không để lộ file spec và giao diện tài liệu nội bộ ra ngoài Internet công cộng trên môi trường Production. Hãy bảo vệ bằng middleware RequireAuthorization('AdminPolicy') hoặc chặn IP tại Reverse Proxy."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "dotnet-api-docs-article-5-microservices-gateway-aggregation-yarp",
+      "seriesId": "dotnet-api-documentation-and-testing-series",
+      "lessonNumber": "Bài 5",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Microservices Documentation & Testing: Gateway Aggregation (YARP), Developer Portals & In-IDE .http Testing",
+      "titleVi": "Tài Liệu & Thử Nghiệm Trong Microservices: Gom Docs Qua Gateway YARP, Developer Portal & File .http",
+      "readingTime": "20 phút đọc",
+      "publishedDate": "24/10/2026",
+      "summary": "Build a unified Developer Portal for distributed microservices: Aggregate decentralized OpenAPI endpoints via YARP Reverse Proxy, isolate internal specs from public gateways, and implement modern team-level testing workflows with Git-tracked .http files and Bruno instead of heavy cloud tools.",
+      "summaryVi": "Xây dựng Developer Portal tập trung cho kiến trúc Microservices phân tán: Gom tất cả OpenAPI endpoints của các service con qua YARP Reverse Proxy, phân tách tài liệu nội bộ với gateway công khai, và chuẩn hóa quy trình test đồng đội với file .http lưu trong Git và Bruno thay cho các công cụ cloud cồng kềnh.",
+      "tags": [
+        "Microservices",
+        "YARP",
+        "API Gateway",
+        "Developer Portal",
+        ".http Files",
+        "Bruno",
+        "Testing"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Microservices Documentation Dilemma: Fragmented Ports vs Central Portal",
+          "headingVi": "1. Nghịch Lý Tài Liệu Microservices: Cổng Phân Mảnh vs Cổng Tập Trung",
+          "paragraphs": [
+            "When moving from a monolith to microservices, documentation quickly descends into chaos. Identity Service runs on port 5001, Order Service on 5002, Payment Service on 5003, and Inventory on 5004. Engineers must bookmark a dozen browser tabs just to explore system APIs.",
+            "Furthermore, in a production Kubernetes cluster, individual microservices should never be exposed directly to the outside world; they reside on a private internal overlay network behind an Ingress or API Gateway.",
+            "The solution is Document Aggregation at the API Gateway level: each downstream microservice exposes a lightweight '/openapi/v1.json' endpoint internally, while the Gateway acts as a centralized Developer Portal, fetching and rendering all service contracts from a single unified URL."
+          ],
+          "paragraphsVi": [
+            "Khi chuyển từ Monolith sang Microservices, bài toán tài liệu hóa nhanh chóng rơi vào hỗn loạn: Identity Service chạy port 5001, Order Service chạy 5002, Payment Service chạy 5003, Inventory chạy 5004. Lập trình viên phải lưu hàng chục bookmark trình duyệt chỉ để tra cứu API.",
+            "Thêm vào đó, trong cụm Kubernetes thực tế, các microservice nội bộ tuyệt đối không được mở port trực tiếp ra Internet mà phải nằm an toàn sau API Gateway hoặc Ingress Controller.",
+            "Giải pháp chuẩn mực là Gom tài liệu tập trung (Documentation Aggregation) tại tầng API Gateway: Mỗi microservice chỉ cần expose file đặc tả siêu nhẹ '/openapi/v1.json' trong mạng nội bộ, còn Gateway đóng vai trò là một Developer Portal duy nhất, tập hợp và hiển thị toàn bộ tài liệu từ một địa chỉ duy nhất."
+          ],
+          "codeTitle": "Decentralized Microservices vs Centralized Gateway Portal Architecture",
+          "codeLanguage": "text",
+          "codeContent": "[Bên Ngoài / Developer / Đối Tác]\n             |\n             v  (Truy cập 1 địa chỉ duy nhất: https://api.company.com/scalar)\n    +-------------------------------------------------------------+\n    |           API GATEWAY (YARP Reverse Proxy & Scalar)         |\n    |  - Dropdown Menu: [ Identity Service | Orders | Payment ]   |\n    +-------------------------------------------------------------+\n             |                     |                     |\n   (Mạng nội bộ K8s)       (Mạng nội bộ K8s)      (Mạng nội bộ K8s)\n             v                     v                     v\n    +-----------------+   +-----------------+   +-----------------+\n    | Identity Service|   |  Order Service  |   | Payment Service |\n    | :5001/openapi   |   |  :5002/openapi  |   |  :5003/openapi  |\n    +-----------------+   +-----------------+   +-----------------+",
+          "calloutType": "warning",
+          "calloutTitle": "Never Expose Internal Service Ports Directly",
+          "calloutTitleVi": "Tuyệt Đối Không Expose Trực Tiếp Port Từng Microservice Ra Ngoài",
+          "calloutText": "Exposing internal ports bypasses gateway rate-limiting, CORS, authentication checks, and WAF rules. All consumer interactions—including documentation exploration—must route through the Gateway.",
+          "calloutTextVi": "Mở port trực tiếp của từng service con sẽ làm vô hiệu hóa cơ chế Rate Limiting, kiểm soát CORS, xác thực tập trung và tường lửa WAF của Gateway. Mọi truy cập cần được điều hướng tập trung qua Gateway."
+        },
+        {
+          "heading": "2. Building an Aggregated Developer Portal with YARP & Scalar",
+          "headingVi": "2. Xây Dựng Cổng Tài Liệu Tập Trung Bằng YARP & Scalar",
+          "paragraphs": [
+            "YARP (Yet Another Reverse Proxy) is Microsoft's high-performance, battle-tested reverse proxy toolkit for .NET. We can easily configure YARP to route OpenAPI spec requests from the gateway to internal service containers.",
+            "In the Gateway's appsettings.json, we define routes mapping '/services/{serviceName}/openapi.json' to the respective downstream destination addresses.",
+            "Then, in Scalar, we configure multiple document sources. Developers navigating to the Gateway will see a convenient dropdown menu allowing them to switch seamlessly between Identity, Order, and Payment APIs."
+          ],
+          "paragraphsVi": [
+            "YARP (Yet Another Reverse Proxy) là bộ công cụ reverse proxy hiệu năng cực cao do chính Microsoft phát triển cho hệ sinh thái .NET. Chúng ta có thể dùng YARP để định tuyến các request lấy file OpenAPI từ Gateway về các container nội bộ.",
+            "Trong file appsettings.json của Gateway, ta cấu hình các Route ánh xạ đường dẫn '/services/{serviceName}/openapi.json' đến từng địa chỉ cụ thể của microservice trong mạng riêng.",
+            "Tại tầng giao diện của Gateway, ta thiết lập Scalar với danh sách các document. Khi truy cập, lập trình viên sẽ thấy một menu dropdown tiện lợi cho phép chuyển đổi qua lại giữa tài liệu của Identity, Order và Payment trong nháy mắt."
+          ],
+          "codeTitle": "YARP appsettings.json Configuration for Aggregating OpenAPI Specs",
+          "codeLanguage": "json",
+          "codeContent": "{\n  \"ReverseProxy\": {\n    \"Routes\": {\n      \"identity-openapi\": {\n        \"ClusterId\": \"identity-cluster\",\n        \"Match\": { \"Path\": \"/services/identity/openapi.json\" },\n        \"Transforms\": [ { \"PathSet\": \"/openapi/v1.json\" } ]\n      },\n      \"order-openapi\": {\n        \"ClusterId\": \"order-cluster\",\n        \"Match\": { \"Path\": \"/services/orders/openapi.json\" },\n        \"Transforms\": [ { \"PathSet\": \"/openapi/v1.json\" } ]\n      }\n    },\n    \"Clusters\": {\n      \"identity-cluster\": {\n        \"Destinations\": { \"dest1\": { \"Address\": \"http://identity-service:5001\" } }\n      },\n      \"order-cluster\": {\n        \"Destinations\": { \"dest1\": { \"Address\": \"http://order-service:5002\" } }\n      }\n    }\n  }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Gateway Program.cs Configuration",
+          "calloutTitleVi": "Cấu Hình Program.cs Tại Tầng Gateway",
+          "calloutText": "On the Gateway, configure Scalar with: options.WithTitle('Enterprise Developer Portal').AddServer('https://api.company.com'). Now developers can test all microservice endpoints against the live gateway URL.",
+          "calloutTextVi": "Tại Gateway, bạn cấu hình Scalar trỏ về địa chỉ server chung: options.AddServer('https://api.company.com'). Toàn bộ request test của mọi microservice sẽ tự động đi qua Gateway với đầy đủ chính sách xác thực và logging."
+        },
+        {
+          "heading": "3. Modern Team Testing Workflow: Version-Controlled .http Files & Bruno Over Postman",
+          "headingVi": "3. Quy Trình Thử Nghiệm Đồng Đội Hiện Đại: Quản Lý File .http & Bruno Trong Git Thay Vì Postman",
+          "paragraphs": [
+            "While browser UIs like Scalar are great for exploring APIs, day-to-day engineering workflows require reproducible, automated, and team-shared test requests.",
+            "Many organizations are actively moving away from Postman due to mandatory cloud account logins, confidential security token sync risks, and expensive team license paywalls.",
+            "The modern alternative in .NET is two-fold: First, Visual Studio and VS Code native '.http' files stored directly inside the Git repository alongside your code. Second, Bruno: an open-source, offline-first GUI client that stores collections as plain text files in your repository, enabling seamless peer reviews and Git version control."
+          ],
+          "paragraphsVi": [
+            "Mặc dù giao diện web như Scalar rất tuyệt vời để khám phá và đọc tài liệu, công việc lập trình hằng ngày của đội ngũ kỹ sư đòi hỏi các kịch bản test có thể tái lập, chạy tự động và dễ dàng chia sẻ giữa các thành viên.",
+            "Rất nhiều tổ chức công nghệ hiện nay đang rời bỏ Postman do chính sách bắt buộc đồng bộ dữ liệu lên cloud, nguy cơ rò rỉ Token bảo mật và chi phí bản quyền đắt đỏ.",
+            "Xu hướng chuẩn mực mới trong thế giới .NET bao gồm hai trụ cột: Thứ nhất là các file '.http' được hỗ trợ gốc trong Visual Studio và VS Code, lưu trực tiếp trong Git cùng mã nguồn. Thứ hai là Bruno: phần mềm mã nguồn mở chạy offline 100%, lưu toàn bộ kịch bản test dưới dạng các file văn bản thuần túy trong Git, giúp review code kịch bản test dễ dàng qua Pull Request."
+          ],
+          "codeTitle": "Production-Ready .http Test File with Environment Variables & Chained Requests",
+          "codeLanguage": "http",
+          "codeContent": "### Biến môi trường cấu hình\n@gatewayUrl = https://localhost:7001\n@username = dev-tester@company.com\n@password = SuperSecretP@ss123\n\n### 1. Đăng nhập lấy Bearer Token qua API Gateway\n# @name loginRequest\nPOST {{gatewayUrl}}/api/v1/auth/token\nContent-Type: application/json\n\n{\n  \"email\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}\n\n### Lưu biến Token từ Response trả về\n@authToken = {{loginRequest.response.body.accessToken}}\n\n### 2. Tạo đơn hàng mới (Sử dụng Token đã lấy ở bước 1)\n# @name createOrder\nPOST {{gatewayUrl}}/api/v1/orders\nAuthorization: Bearer {{authToken}}\nContent-Type: application/json\nX-Correlation-ID: test-run-001\n\n{\n  \"customerId\": \"cust-8823\",\n  \"items\": [\n    { \"productId\": \"prod-101\", \"quantity\": 2, \"unitPrice\": 49.99 }\n  ]\n}\n\n### Lưu Order ID vừa tạo\n@createdOrderId = {{createOrder.response.body.orderId}}\n\n### 3. Tra cứu trạng thái đơn hàng vừa tạo\nGET {{gatewayUrl}}/api/v1/orders/{{createdOrderId}}\nAuthorization: Bearer {{authToken}}\nAccept: application/json",
+          "calloutType": "tip",
+          "calloutTitle": "Living API Testing Documentation in Git",
+          "calloutTitleVi": "Tài Liệu Thử Nghiệm Sống Động Được Quản Lý Trong Git",
+          "calloutText": "By committing .http test files into the repository root (e.g. /tests/api-tests.http), whenever an engineer changes an endpoint, they must update the test file in the exact same commit. Contract drift is permanently eradicated.",
+          "calloutTextVi": "Bằng việc lưu trữ các file test .http ngay trong repository mã nguồn (ví dụ thư mục /tests/api-tests.http), mỗi khi sửa đổi endpoint, lập trình viên bắt buộc phải cập nhật kịch bản test trong cùng một commit. Hiện tượng lệch tài liệu và hỏng test hoàn toàn biến mất."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}
