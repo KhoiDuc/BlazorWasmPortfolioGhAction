@@ -45,6 +45,9 @@ public sealed class BrokerGeminiClient : IBrokerGeminiClient
 
     public async Task<GeminiExplainResult> ExplainAsync(string prompt, CancellationToken ct = default)
     {
+        // The prompt libraries are written in Vietnamese and ask for Vietnamese replies; the last line wins.
+        prompt += "\n" + _L["Trading_Gemini_ReplyLanguage"].Value;
+
         var baseUrl = _config["BrokerApi:BaseUrl"]?.Trim().TrimEnd('/');
         if (string.IsNullOrWhiteSpace(baseUrl))
             return new GeminiExplainResult(null, "BrokerApi:BaseUrl is not configured.");
