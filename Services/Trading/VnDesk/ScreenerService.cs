@@ -56,7 +56,7 @@ public sealed class VnScreenerService
                     PriceChange = data.Last().PercentChange,
                     Volume = (decimal)volumes.Last(),
                     PotentialScore = total,
-                    Reason = $"Price: {priceReason} | Volume: {volReason} | Trend: {score}"
+                    Reason = _L["Trading_Reason_PriceVolumeTrend", priceReason, volReason, score].Value
                 });
             }
         }
