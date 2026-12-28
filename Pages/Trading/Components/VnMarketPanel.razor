@@ -6,24 +6,30 @@
 @inject ILogger<VnMarketPanel> Logger
 @using Microsoft.Extensions.Logging
 
-<div class="vd-panel">
+@* Subtabs as a bare row; each view below owns its single framed panel. *@
+<div class="vd-controls vd-controls-slim vd-market-head">
     <div class="vd-subtabs">
+        <button class="vd-subtab @(_sub == "vn30" ? "active" : "")" @onclick='() => _sub = "vn30"'>@L["Trading_Vn30_Title"]</button>
         <button class="vd-subtab @(_sub == "quant" ? "active" : "")" @onclick='() => _sub = "quant"'>@L["Trading_Market_Quant"]</button>
         <button class="vd-subtab @(_sub == "overview" ? "active" : "")" @onclick='() => _sub = "overview"'>@L["Trading_Market_Overview"]</button>
         <button class="vd-subtab @(_sub == "sector" ? "active" : "")" @onclick='() => _sub = "sector"'>@L["Trading_Market_Heatmap"]</button>
+        <button class="vd-subtab @(_sub == "method" ? "active" : "")" @onclick='() => _sub = "method"'>@L["Trading_VnDesk_SubMethod"]</button>
     </div>
-    <div class="vd-controls">
-        <button class="vd-btn vd-btn-sm" @onclick="LoadAll" disabled="@_busy" title="@L["Trading_Market_Refresh"]">↻ @L["Trading_Market_Refresh"]</button>
-        @if (_sub == "sector")
-        {
-            <input class="vd-input" @bind="_sectorFilter" placeholder="@L["Trading_Market_FilterPlaceholder"]" disabled="@_busy" />
-        }
-        @if (_busy) { <span class="vd-spinner"></span> }
-        @if (_market is not null)
-        {
-            <span class="ts-muted" style="font-size:0.78rem">@L["Trading_Market_Updated", _market.LoadedAt.ToLocalTime().ToString("HH:mm:ss")]</span>
-        }
-    </div>
+    @if (_sub is "overview" or "sector" or "quant")
+    {
+        <div class="vd-controls-right">
+            @if (_sub == "sector")
+            {
+                <input class="vd-input" @bind="_sectorFilter" placeholder="@L["Trading_Market_FilterPlaceholder"]" disabled="@_busy" />
+            }
+            <button class="vd-btn vd-btn-sm" @onclick="LoadAll" disabled="@_busy" title="@L["Trading_Market_Refresh"]">↻ @L["Trading_Market_Refresh"]</button>
+            @if (_busy) { <span class="vd-spinner"></span> }
+            @if (_market is not null)
+            {
+                <span class="ts-muted">@L["Trading_Market_Updated", _market.LoadedAt.ToLocalTime().ToString("HH:mm:ss")]</span>
+            }
+        </div>
+    }
     @if (!string.IsNullOrEmpty(_error)) { <div class="vd-alert vd-alert-error">@_error</div> }
 </div>
 
@@ -31,9 +37,19 @@
 {
     <VdLoading Label="@L["Trading_Market_Loading"]" Sub="@L["Trading_Market_LoadingSub"]" />
 }
+else if (_sub == "vn30")
+{
+    <VnStrengthPanel OnSymbolSelected="OnSymbolSelected" />
+}
 else if (_sub == "quant")
 {
     <VnSectorQuantPanel OnSymbolSelected="OnSymbolSelected" />
+}
+else if (_sub == "method")
+{
+    <div class="vd-panel">
+        <VnMethodPanel />
+    </div>
 }
 else if (_sub == "overview" && _market is not null)
 {
@@ -136,7 +152,7 @@ else if (_sub == "sector" && (_sectorData is null || _sectorData.Count == 0) && 
 @code {
     [Parameter] public EventCallback<string> OnSymbolSelected { get; set; }
 
-    private string _sub = "quant";
+    private string _sub = "vn30";
     private MarketSnapshot? _market;
     private Dictionary<string, SectorAnalysis>? _sectorData;
     private string _sectorFilter = "";

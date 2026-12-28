@@ -1,0 +1,140 @@
+@using BlazorWasmPortfolioGhAction.Models.Trading.VnDesk
+@using BlazorWasmPortfolioGhAction.Services.Trading.VnDesk
+@inject IVnMarketClient Market
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<VnNoteJournalPanel> Logger
+@using Microsoft.Extensions.Logging
+
+@* One panel like chungkhoanvn's symbol page: lead line, two borderless tiles, then the history table. *@
+<div class="vd-panel">
+    <div class="vd-controls vd-controls-slim">
+        <span class="ts-muted">@L["Trading_Journal_Lead", VnNoteRuleService.Horizon]</span>
+        @if (_busy) { <span class="vd-spinner"></span> }
+    </div>
+    @if (!string.IsNullOrEmpty(_error)) { <div class="vd-alert vd-alert-error">@_error</div> }
+
+    @if (!_busy && _notes is null)
+    {
+        <p class="ts-muted">@L["Trading_Journal_NotEnoughData", Symbol]</p>
+    }
+    else if (_notes is not null)
+    {
+        var score = VnNoteRuleService.Score(_notes, _hist!);
+        var latest = _notes.Count > 0 ? _notes[0] : null;
+
+        <div class="vd-journal-grid">
+            <div class="vd-tile">
+                <h2 class="vd-section-title">@L["Trading_Journal_Latest"]</h2>
+                @if (latest is null)
+                {
+                    <p class="ts-muted">@L["Trading_Journal_None", VnNoteRuleService.Horizon]</p>
+                }
+                else
+                {
+                    <p class="vd-note-dir">@Dir(latest.Direction)</p>
+                    <dl class="vd-facts">
+                        <dt>@L["Trading_Journal_Horizon"]</dt><dd>@L["Trading_Journal_HorizonValue", VnNoteRuleService.Horizon]</dd>
+                        <dt>@L["Trading_Journal_SignalDate"]</dt><dd>@D(latest.SignalDate)</dd>
+                        <dt>@L["Trading_Journal_TargetDate"]</dt><dd>@D(latest.TargetDate)</dd>
+                        <dt>@L["Trading_Journal_Status"]</dt><dd class="@(latest.Hit == false ? "vd-neg" : latest.Hit == true ? "vd-pos" : "ts-muted")">@(latest.Hit is null ? L["Trading_Journal_Pending"] : latest.Hit.Value ? L["Trading_Journal_Hit"] : L["Trading_Journal_Miss"])</dd>
+                    </dl>
+                    <p class="vd-fine">@L["Trading_Journal_RuleNote"]</p>
+                }
+            </div>
+
+            <div class="vd-tile">
+                <h2 class="vd-section-title">@L["Trading_Journal_Score", VnNoteRuleService.Horizon]</h2>
+                @if (score.Scored == 0)
+                {
+                    <p class="ts-muted">@L["Trading_Journal_NotScored", VnNoteRuleService.Horizon]</p>
+                }
+                else
+                {
+                    <dl class="vd-facts">
+                        <dt>@L["Trading_Journal_Hits"]</dt><dd>@L["Trading_Journal_ScoreText", score.Hits, score.Scored]</dd>
+                        <dt>@L["Trading_Journal_Baseline"]</dt><dd>@L["Trading_Journal_BaselineText", score.BaselineHits, score.Scored]</dd>
+                        <dt>@L["Trading_Journal_Sample"]</dt><dd>@(score.EnoughSample ? L["Trading_Journal_SampleOk"] : L["Trading_Journal_SampleSmall"])</dd>
+                    </dl>
+                    <p class="vd-fine">@L["Trading_Journal_ScoreNote", score.Scored, VnNoteRuleService.Horizon]</p>
+                }
+            </div>
+        </div>
+
+        <h2 class="vd-section-title vd-history-title">@L["Trading_Journal_History", VnNoteRuleService.Horizon]</h2>
+        <div class="vd-grid-wrap vd-table-framed">
+            <table class="vd-grid">
+                <caption class="vd-sr-only">@L["Trading_Journal_Caption", VnNoteRuleService.Horizon, VnNoteRuleService.NoteLimit]</caption>
+                <thead>
+                    <tr>
+                        <th>@L["Trading_Journal_SignalDate"]</th>
+                        <th>@L["Trading_Journal_Direction"]</th>
+                        <th>@L["Trading_Journal_TargetDate"]</th>
+                        <th class="vd-num">@L["Trading_Journal_Return", VnNoteRuleService.Horizon]</th>
+                        <th>@L["Trading_Journal_Status"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var n in _notes.Take(VnNoteRuleService.NoteLimit))
+                    {
+                        <tr class="vd-no-click">
+                            <td>@D(n.SignalDate)</td>
+                            <td>@Dir(n.Direction)</td>
+                            <td>@D(n.TargetDate)</td>
+                            <td class="vd-num">@(n.ReturnPct is null ? "—" : $"{n.ReturnPct * 100:+0.0;-0.0;0.0}%")</td>
+                            <td class="@(n.Hit == true ? "vd-pos" : n.Hit == false ? "vd-neg" : "ts-muted")">
+                                @(n.Hit is null ? L["Trading_Journal_Pending"] : n.Hit.Value ? L["Trading_Journal_Hit"] : L["Trading_Journal_Miss"])
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="vd-fine">@L["Trading_Journal_Footnote", VnNoteRuleService.Horizon, VnNoteRuleService.NoteLimit]</p>
+    }
+</div>
+
+@code {
+    [Parameter] public string Symbol { get; set; } = "VNM";
+
+    private static IReadOnlyList<VnNote>? _notes;
+    private IReadOnlyList<StockData>? _hist;
+    private bool _busy;
+    private string? _error;
+    private string _loaded = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var sym = (Symbol ?? "").Trim().ToUpperInvariant();
+        if (sym.Length < 3 || sym == _loaded) return;
+        _loaded = sym;
+        await Load(sym);
+    }
+
+    private static string D(DateTime? d) => d?.ToString("dd/MM/yyyy") ?? "—";
+    private string Dir(NoteDirection d) => L[d switch
+    {
+        NoteDirection.Up => "Trading_Journal_DirUp",
+        NoteDirection.Down => "Trading_Journal_DirDown",
+        _ => "Trading_Journal_DirSide",
+    }];
+
+    private async Task Load(string sym)
+    {
+        _busy = true;
+        _error = null;
+        _notes = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var hist = await Market.GetHistoricalAsync(sym, VnNoteRuleService.HistoryBars);
+            _hist = hist;
+            _notes = VnNoteRuleService.Build(hist);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Note journal failed for {Symbol}", sym);
+            _error = ex.Message;
+        }
+        finally { _busy = false; await InvokeAsync(StateHasChanged); }
+    }
+}

@@ -56,6 +56,7 @@ public static class TradingServiceExtensions
         services.AddScoped<BlazorWasmPortfolioGhAction.Services.Trading.VnDesk.IndicatorService>();
         services.AddScoped<BlazorWasmPortfolioGhAction.Services.Trading.VnDesk.VnScreenerService>();
         services.AddScoped<BlazorWasmPortfolioGhAction.Services.Trading.VnDesk.VnSectorService>();
+        services.AddSingleton<BlazorWasmPortfolioGhAction.Services.Trading.VnDesk.VnStrengthService>();
         services.AddScoped<BlazorWasmPortfolioGhAction.Services.Trading.VnDesk.WatchlistScorer>();
         services.AddScoped<BlazorWasmPortfolioGhAction.Services.Trading.VnDesk.PositionService>();
         services.AddScoped<BlazorWasmPortfolioGhAction.Services.Trading.VnDesk.BacktestService>();

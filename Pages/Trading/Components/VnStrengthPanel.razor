@@ -1,0 +1,153 @@
+@using BlazorWasmPortfolioGhAction.Models.Trading.VnDesk
+@using BlazorWasmPortfolioGhAction.Services.Trading.VnDesk
+@inject IVnMarketClient Market
+@inject VnStrengthService Strength
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<VnStrengthPanel> Logger
+@using Microsoft.Extensions.Logging
+
+@* One panel: control line, VNINDEX tiles, table, notes; no frame inside a frame. *@
+<div class="vd-panel">
+    <div class="vd-controls vd-controls-slim">
+        <span class="ts-muted">@(_board?.Session is null ? "" : L["Trading_Vn30_Session", _board.Session.Value.ToString("dd/MM/yyyy")])</span>
+        @if (_busy) { <span class="vd-spinner"></span> }
+        <span class="vd-controls-right">
+            <button class="vd-btn vd-btn-sm" @onclick="Load" disabled="@_busy" title="@L["Trading_Market_Refresh"]">↻ @L["Trading_Market_Refresh"]</button>
+        </span>
+    </div>
+    @if (!string.IsNullOrEmpty(_error)) { <div class="vd-alert vd-alert-error">@_error</div> }
+    @if (_board is not null && _board.Missing.Count > 0)
+    {
+        <div class="vd-alert vd-alert-info">@L["Trading_Vn30_Missing", string.Join(", ", _board.Missing)]</div>
+    }
+
+    @if (_busy && _board is null)
+    {
+        <VdLoading Label="@L["Trading_Vn30_Loading"]" />
+    }
+    else if (_board is not null)
+    {
+        <h3 class="vd-section-title">@L["Trading_Vn30_Vnindex"]</h3>
+        <div class="vd-metric-grid vd-index-tiles">
+            @foreach (var (label, value) in IndexCells())
+            {
+                <div class="vd-metric-card">
+                    <div class="vd-metric-label">@label</div>
+                    <div class="vd-metric-value vd-pct">@Pct(value)</div>
+                </div>
+            }
+        </div>
+
+        <div class="vd-grid-wrap vd-table-framed">
+            <table class="vd-grid">
+                <caption class="vd-sr-only">@L["Trading_Vn30_Caption", _board.Rows.Count, VnStrengthService.RankingMonths]</caption>
+                <thead>
+                    <tr>
+                        <th class="vd-num">@L["Trading_Vn30_Rank", VnStrengthService.RankingMonths]</th>
+                        <th>@L["Trading_Vn30_Symbol"]</th>
+                        <th class="vd-num">@L["Trading_Vn30_Close"]</th>
+                        @foreach (var m in new[] { 3, 6, 12 })
+                        {
+                            <th class="vd-num">@($"{m}T")<span class="vd-th-sub">@L["Trading_Vn30_VsIndex"]</span></th>
+                        }
+                        <th>@L["Trading_Vn30_LatestNote"]</th>
+                        <th>@L["Trading_Vn30_Score"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _board.Rows)
+                    {
+                        <tr @onclick="() => OnSymbolSelected.InvokeAsync(r.Symbol)">
+                            <td class="vd-num ts-muted">@(r.Rank?.ToString() ?? "—")</td>
+                            <td>
+                                <strong>@r.Symbol</strong>
+                                @if (r.Top)
+                                {
+                                    <span class="vd-top-star" title="@L["Trading_Vn30_TopTitle", VnStrengthService.TopK, VnStrengthService.RankingMonths]">★<span class="vd-sr-only"> @L["Trading_Vn30_TopSr", VnStrengthService.TopK]</span></span>
+                                }
+                            </td>
+                            <td class="vd-num">@(r.Close?.ToString("N0") ?? "—")</td>
+                            <td class="vd-num"><span class="vd-pct">@Pct(r.R3m)</span><span class="vd-sub">@Pct(r.Ex3m)</span></td>
+                            <td class="vd-num"><span class="vd-pct">@Pct(r.R6m)</span><span class="vd-sub">@Pct(r.Ex6m)</span></td>
+                            <td class="vd-num"><span class="vd-pct">@Pct(r.R12m)</span><span class="vd-sub">@Pct(r.Ex12m)</span></td>
+                            <td class="vd-wrap">
+                                @if (r.LatestNote is null)
+                                {
+                                    <span class="ts-muted">—</span>
+                                }
+                                else
+                                {
+                                    @Dir(r.LatestNote.Direction)
+                                    <span class="vd-sub">@D(r.LatestNote.SignalDate)</span>
+                                }
+                            </td>
+                            <td class="vd-wrap-score">
+                                @if (r.Score is null || r.Score.Scored == 0)
+                                {
+                                    <span class="ts-muted">@(r.Score is null ? "—" : L["Trading_Vn30_NotScored"])</span>
+                                }
+                                else
+                                {
+                                    <span>@L["Trading_Vn30_ScoreText", r.Score.Hits, r.Score.Scored]</span>
+                                    <span class="vd-sub">@L["Trading_Vn30_BaselineText", r.Score.BaselineHits, r.Score.Scored]</span>
+                                    @if (!r.Score.EnoughSample)
+                                    {
+                                        <span class="vd-sub">@L["Trading_Vn30_SampleSmall"]</span>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="vd-footnotes">
+            <p>@L["Trading_Vn30_Note1", VnStrengthService.TopK, VnStrengthService.RankingMonths]</p>
+            <p>@L["Trading_Vn30_Note3", VnNoteRuleService.Horizon]</p>
+            <p>@L["Trading_Vn30_Note2"]</p>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback<string> OnSymbolSelected { get; set; }
+
+    private VnStrengthBoard? _board;
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private IEnumerable<(string Label, decimal? Value)> IndexCells()
+    {
+        var r = _board?.IndexReturns ?? [null, null, null];
+        return [($"3 {L["Trading_Vn30_Month"]}", r[0]), ($"6 {L["Trading_Vn30_Month"]}", r[1]), ($"12 {L["Trading_Vn30_Month"]}", r[2])];
+    }
+
+    private static string Pct(decimal? v) => v is null ? "—" : $"{v * 100:+0.0;-0.0;0.0}%";
+
+    private static string D(DateTime d) => d.ToString("dd/MM/yyyy");
+    private string Dir(NoteDirection d) => L[d switch
+    {
+        NoteDirection.Up => "Trading_Journal_DirUp",
+        NoteDirection.Down => "Trading_Journal_DirDown",
+        _ => "Trading_Journal_DirSide",
+    }];
+
+    private async Task Load()
+    {
+        _busy = true;
+        _error = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            _board = await Strength.BuildAsync(Market);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "VN30 strength board failed");
+            _error = ex.Message;
+        }
+        finally { _busy = false; await InvokeAsync(StateHasChanged); }
+    }
+}
