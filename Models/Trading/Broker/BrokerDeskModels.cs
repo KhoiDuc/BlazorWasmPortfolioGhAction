@@ -540,14 +540,20 @@ public static class BrokerFormat
 
     private static string FormatVnd(decimal amountVnd)
     {
+        // ponytail: suffix follows the UI language; en uses short forms (B / M / k) for table width.
         if (amountVnd >= 1_000_000_000m)
-            return $"{amountVnd / 1_000_000_000m:N2} tỷ đ";
+            return Suffix(amountVnd / 1_000_000_000m, "N2", " tỷ đ", "B VND");
         if (amountVnd >= 1_000_000m)
-            return $"{amountVnd / 1_000_000m:N2} triệu đ";
+            return Suffix(amountVnd / 1_000_000m, "N2", " triệu đ", "M VND");
         if (amountVnd >= 1_000m)
-            return $"{amountVnd / 1_000m:N1} nghìn đ";
-        return $"{amountVnd:N0} đ";
+            return Suffix(amountVnd / 1_000m, "N1", " nghìn đ", "k VND");
+        return Suffix(amountVnd, "N0", " đ", " VND");
     }
+
+    private static bool IsVi => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "vi";
+
+    private static string Suffix(decimal v, string format, string vi, string en) =>
+        v.ToString(format) + (IsVi ? vi : en);
 }
 
 public sealed class BrokerPortfolioStats
