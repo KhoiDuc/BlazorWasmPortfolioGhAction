@@ -6,14 +6,14 @@
 @inject ILogger<VnMarketPanel> Logger
 @using Microsoft.Extensions.Logging
 
-@* Subtabs as a bare row; each view below owns its single framed panel. *@
+@* One control row: sub-tabs left, refresh right. Each view below owns its single framed panel. *@
 <div class="vd-controls vd-controls-slim vd-market-head">
     <div class="vd-subtabs">
-        <button class="vd-subtab @(_sub == "vn30" ? "active" : "")" @onclick='() => _sub = "vn30"'>@L["Trading_Vn30_Title"]</button>
-        <button class="vd-subtab @(_sub == "quant" ? "active" : "")" @onclick='() => _sub = "quant"'>@L["Trading_Market_Quant"]</button>
-        <button class="vd-subtab @(_sub == "overview" ? "active" : "")" @onclick='() => _sub = "overview"'>@L["Trading_Market_Overview"]</button>
-        <button class="vd-subtab @(_sub == "sector" ? "active" : "")" @onclick='() => _sub = "sector"'>@L["Trading_Market_Heatmap"]</button>
-        <button class="vd-subtab @(_sub == "method" ? "active" : "")" @onclick='() => _sub = "method"'>@L["Trading_VnDesk_SubMethod"]</button>
+        <button class="vd-subtab @(_sub == "vn30" ? "active" : "")" @onclick='() => SetSub("vn30")'>@L["Trading_Vn30_Title"]</button>
+        <button class="vd-subtab @(_sub == "quant" ? "active" : "")" @onclick='() => SetSub("quant")'>@L["Trading_Market_Quant"]</button>
+        <button class="vd-subtab @(_sub == "overview" ? "active" : "")" @onclick='() => SetSub("overview")'>@L["Trading_Market_Indices"]</button>
+        <button class="vd-subtab @(_sub == "sector" ? "active" : "")" @onclick='() => SetSub("sector")'>@L["Trading_Market_Heatmap"]</button>
+        <button class="vd-subtab @(_sub == "method" ? "active" : "")" @onclick='() => SetSub("method")'>@L["Trading_VnDesk_SubMethod"]</button>
     </div>
     @if (_sub is "overview" or "sector" or "quant")
     {
@@ -33,11 +33,7 @@
     @if (!string.IsNullOrEmpty(_error)) { <div class="vd-alert vd-alert-error">@_error</div> }
 </div>
 
-@if (_busy && _market is null)
-{
-    <VdLoading Label="@L["Trading_Market_Loading"]" Sub="@L["Trading_Market_LoadingSub"]" />
-}
-else if (_sub == "vn30")
+@if (_sub == "vn30")
 {
     <VnStrengthPanel OnSymbolSelected="OnSymbolSelected" />
 }
@@ -51,118 +47,134 @@ else if (_sub == "method")
         <VnMethodPanel />
     </div>
 }
-else if (_sub == "overview" && _market is not null)
+else if (_sub is "overview" or "sector")
 {
-    <div class="vd-panel">
-        <h2 class="vd-section-title">@L["Trading_Market_Indices"]</h2>
-        <div class="vd-grid-wrap">
-        <table class="vd-grid">
-            <thead><tr><th>Chỉ số</th><th class="vd-num">Giá trị</th><th class="vd-num">+/-</th><th class="vd-num">%</th></tr></thead>
-            <tbody>
-                @foreach (var idx in _market.Indices)
-                {
-                    <tr>
-                        <td><strong>@idx.Name</strong></td>
-                        <td class="vd-num">@idx.Index</td>
-                        <td class="@(idx.ParsedChange >= 0 ? "vd-pos" : "vd-neg")">@idx.Change</td>
-                        <td class="@(idx.ParsedPercent >= 0 ? "vd-pos" : "vd-neg")">@idx.Percent%</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    @if (_market is null && _busy)
+    {
+        <VdLoading Label="@L["Trading_Market_Loading"]" Sub="@L["Trading_Market_LoadingSub"]" />
+    }
+    else
+    {
+        var sectors = SectorsForTable();
+        <div class="vd-panel">
+            @if (_sub == "overview")
+            {
+                <h2 class="vd-section-title">@L["Trading_Market_Indices"]</h2>
+                <div class="vd-grid-wrap vd-table-framed">
+                    <table class="vd-grid vd-no-click">
+                        <thead><tr><th>@L["Trading_Market_ColIndex"]</th><th class="vd-num">@L["Trading_Market_ColValue"]</th><th class="vd-num">@L["Trading_Market_ColChange"]</th><th class="vd-num">%</th></tr></thead>
+                        <tbody>
+                            @foreach (var idx in _market?.Indices ?? [])
+                            {
+                                <tr>
+                                    <td><strong>@idx.Name</strong></td>
+                                    <td class="vd-num">@idx.Index</td>
+                                    <td class="vd-num @Tone(idx.ParsedChange)">@idx.Change</td>
+                                    <td class="vd-num @Tone(idx.ParsedPercent)">@idx.Percent%</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <h2 class="vd-section-title">@L["Trading_Market_TopGainers"]</h2>
+                <div class="vd-grid-wrap vd-table-framed">
+                    <table class="vd-grid">
+                        <thead><tr><th>@L["Trading_Market_ColSymbol"]</th><th class="vd-num">@L["Trading_Market_ColPrice"]</th><th class="vd-num">%</th><th class="vd-num">@L["Trading_Market_ColVolume"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in _market?.Stocks.OrderByDescending(x => x.PercentChange).Take(10) ?? Enumerable.Empty<StockData>())
+                            {
+                                <tr @onclick="() => OnSymbolSelected.InvokeAsync(s.Symbol)">
+                                    <td><strong>@s.Symbol</strong></td>
+                                    <td class="vd-num">@s.Close.ToString("N2")</td>
+                                    <td class="vd-num @Tone(s.PercentChange)">@s.PercentChange.ToString("F2")%</td>
+                                    <td class="vd-num">@s.Volume.ToString("N0")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <h2 class="vd-section-title">@L["Trading_Market_TopLosers"]</h2>
+                <div class="vd-grid-wrap vd-table-framed">
+                    <table class="vd-grid">
+                        <thead><tr><th>@L["Trading_Market_ColSymbol"]</th><th class="vd-num">@L["Trading_Market_ColPrice"]</th><th class="vd-num">%</th><th class="vd-num">@L["Trading_Market_ColVolume"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in _market?.Stocks.OrderBy(x => x.PercentChange).Take(10) ?? Enumerable.Empty<StockData>())
+                            {
+                                <tr @onclick="() => OnSymbolSelected.InvokeAsync(s.Symbol)">
+                                    <td><strong>@s.Symbol</strong></td>
+                                    <td class="vd-num">@s.Close.ToString("N2")</td>
+                                    <td class="vd-num @Tone(s.PercentChange)">@s.PercentChange.ToString("F2")%</td>
+                                    <td class="vd-num">@s.Volume.ToString("N0")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <h2 class="vd-section-title">@L["Trading_Market_Heatmap"]</h2>
+                <div class="vd-grid-wrap vd-table-framed">
+                    <table class="vd-grid vd-no-click">
+                        <thead><tr><th>@L["Trading_Market_ColSector"]</th><th class="vd-num">@L["Trading_Market_ColUp"]</th><th class="vd-num">@L["Trading_Market_ColDown"]</th><th class="vd-num">@L["Trading_Market_ColAvg"]</th><th>@L["Trading_Market_ColTop"]</th><th>@L["Trading_Market_ColBottom"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var kv in sectors)
+                            {
+                                var s = kv.Value;
+                                <tr>
+                                    <td><strong>@s.Name</strong> <span class="ts-muted">(@s.StockCount)</span></td>
+                                    <td class="vd-num vd-pos">@s.UpCount</td>
+                                    <td class="vd-num vd-neg">@s.DownCount</td>
+                                    <td class="vd-num @Tone(s.AverageChange)">@s.AverageChange.ToString("F2")%</td>
+                                    <td>@(s.TopGainer is null ? "—" : $"{s.TopGainer.Symbol} ")<span class="@Tone(s.TopGainer?.PercentChange)">@($"{s.TopGainer?.PercentChange:F1}%")</span></td>
+                                    <td>@(s.TopLoser is null ? "—" : $"{s.TopLoser.Symbol} ")<span class="@Tone(s.TopLoser?.PercentChange)">@($"{s.TopLoser?.PercentChange:F1}%")</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <p class="ts-updated mt-2">@L["Trading_Market_Updated", _market?.LoadedAt.ToLocalTime().ToString("HH:mm:ss") ?? "—"]</p>
         </div>
-        <p class="ts-updated mt-2">Cập nhật: @_market.LoadedAt.ToLocalTime().ToString("HH:mm:ss")</p>
-    </div>
-    <div class="vd-panel">
-        <h2 class="vd-section-title">@L["Trading_Market_TopGainers"]</h2>
-        <div class="vd-grid-wrap">
-        <table class="vd-grid">
-            <thead><tr><th>Mã</th><th class="vd-num">Giá</th><th class="vd-num">%</th><th class="vd-num">KL</th></tr></thead>
-            <tbody>
-                @foreach (var s in _market.Stocks.OrderByDescending(x => x.PercentChange).Take(10))
-                {
-                    <tr @onclick="() => OnSymbolSelected.InvokeAsync(s.Symbol)">
-                        <td><strong>@s.Symbol</strong></td>
-                        <td class="vd-num">@s.Close.ToString("N2")</td>
-                        <td class="vd-pos">@s.PercentChange.ToString("F2")%</td>
-                        <td class="vd-num">@s.Volume.ToString("N0")</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        </div>
-    </div>
-    <div class="vd-panel">
-        <h2 class="vd-section-title">@L["Trading_Market_TopLosers"]</h2>
-        <div class="vd-grid-wrap">
-        <table class="vd-grid">
-            <thead><tr><th>Mã</th><th class="vd-num">Giá</th><th class="vd-num">%</th><th class="vd-num">KL</th></tr></thead>
-            <tbody>
-                @foreach (var s in _market.Stocks.OrderBy(x => x.PercentChange).Take(10))
-                {
-                    <tr @onclick="() => OnSymbolSelected.InvokeAsync(s.Symbol)">
-                        <td><strong>@s.Symbol</strong></td>
-                        <td class="vd-num">@s.Close.ToString("N2")</td>
-                        <td class="vd-neg">@s.PercentChange.ToString("F2")%</td>
-                        <td class="vd-num">@s.Volume.ToString("N0")</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        </div>
-    </div>
-}
-else if (_sub == "sector" && _sectorData?.Count > 0)
-{
-    var filtered = string.IsNullOrWhiteSpace(_sectorFilter)
-        ? _sectorData.OrderByDescending(x => x.Value.AverageChange)
-        : _sectorData.Where(kv => kv.Key.Contains(_sectorFilter, StringComparison.OrdinalIgnoreCase)
-            || kv.Value.TopGainer?.Symbol?.Contains(_sectorFilter, StringComparison.OrdinalIgnoreCase) == true);
-    <div class="vd-panel">
-        <div class="vd-grid-wrap">
-        <table class="vd-grid">
-            <thead><tr><th>Ngành</th><th class="vd-num">Tăng</th><th class="vd-num">Giảm</th><th class="vd-num">TB %</th><th>Top</th><th>Bottom</th></tr></thead>
-            <tbody>
-                @foreach (var kv in filtered)
-                {
-                    var s = kv.Value;
-                    <tr>
-                        <td><strong>@s.Name</strong> <span class="ts-muted">(@s.StockCount)</span></td>
-                        <td class="vd-num vd-pos">@s.UpCount</td>
-                        <td class="vd-num vd-neg">@s.DownCount</td>
-                        <td class="@(s.AverageChange >= 0 ? "vd-pos" : "vd-neg")">@s.AverageChange.ToString("F2")%</td>
-                        <td>@(s.TopGainer is null ? "-" : $"{s.TopGainer.Symbol} {s.TopGainer.PercentChange:F1}%")</td>
-                        <td>@(s.TopLoser is null ? "-" : $"{s.TopLoser.Symbol} {s.TopLoser.PercentChange:F1}%")</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        </div>
-    </div>
-}
-else if (_sub == "overview" && _market is null && !_busy)
-{
-    <VdLoading Label="@L["Trading_Market_Loading"]" />
-}
-else if (_sub == "sector" && (_sectorData is null || _sectorData.Count == 0) && !_busy)
-{
-    <VdLoading Label="@L["Trading_Market_LoadingHeatmap"]" />
+    }
 }
 
 @code {
     [Parameter] public EventCallback<string> OnSymbolSelected { get; set; }
+    [Parameter] public string Sub { get; set; } = "vn30";
+    [Parameter] public EventCallback<string> SubChanged { get; set; }
 
     private string _sub = "vn30";
     private MarketSnapshot? _market;
+
+    /// <summary>Green above zero, red below, plain at zero and for missing values.</summary>
+    private static string Tone(decimal? v) => v > 0 ? "vd-pos" : v < 0 ? "vd-neg" : "";
+    private static string Tone(double? v) => v > 0 ? "vd-pos" : v < 0 ? "vd-neg" : "";
+
+    private void SetSub(string sub)
+    {
+        if (_sub == sub) return;
+        _sub = sub;
+        SubChanged.InvokeAsync(sub);
+    }
+
+    protected override void OnParametersSet() => _sub = Sub;
+
     private Dictionary<string, SectorAnalysis>? _sectorData;
     private string _sectorFilter = "";
     private string? _error;
     private bool _busy;
 
-    protected override async Task OnInitializedAsync()
+    private IEnumerable<KeyValuePair<string, SectorAnalysis>> SectorsForTable()
     {
-        await LoadAll();
+        var data = _sectorData ?? [];
+        return string.IsNullOrWhiteSpace(_sectorFilter)
+            ? data.OrderByDescending(x => x.Value.AverageChange)
+            : data.Where(kv => kv.Key.Contains(_sectorFilter, StringComparison.OrdinalIgnoreCase)
+                || kv.Value.TopGainer?.Symbol?.Contains(_sectorFilter, StringComparison.OrdinalIgnoreCase) == true);
     }
+
+    protected override async Task OnInitializedAsync() => await LoadAll();
 
     private async Task LoadAll()
     {

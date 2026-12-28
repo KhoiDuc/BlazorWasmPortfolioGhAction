@@ -16,24 +16,27 @@
             <p>@L["Trading_VnDeskLead"]</p>
         </div>
         <div class="vd-symbol-row">
-            <label class="ts-label" for="desk-symbol">@L["Trading_SymbolLabel"]</label>
-            <input id="desk-symbol" class="vd-symbol-input" @bind="_symbolInput" @bind:event="oninput"
-                   placeholder="VNM, FPT, HPG..." @onkeydown="OnSymbolKey" />
-            <div class="vd-chips">
-                @foreach (var p in _popular)
-                {
-                    <button type="button" class="vd-chip @(_activeSymbol == p ? "active" : "")" @onclick='() => PickSymbol(p)'>@p</button>
-                }
-            </div>
-            <button type="button" class="vd-btn vd-btn-primary vd-btn-sm" @onclick="CommitAndAnalyze">@L["Trading_VnDesk_Analyze"]</button>
+            @if (_tab != "signals")
+            {
+                <label class="ts-label" for="desk-symbol">@L["Trading_SymbolLabel"]</label>
+                <input id="desk-symbol" class="vd-symbol-input" @bind="_symbolInput" @bind:event="oninput"
+                       placeholder="VNM, FPT, HPG..." @onkeydown="OnSymbolKey" />
+                <div class="vd-chips">
+                    @foreach (var p in _popular)
+                    {
+                        <button type="button" class="vd-chip @(_activeSymbol == p ? "active" : "")" @onclick='() => PickSymbol(p)'>@p</button>
+                    }
+                </div>
+                <button type="button" class="vd-btn vd-btn-primary vd-btn-sm" @onclick="CommitAndAnalyze">@L["Trading_VnDesk_Analyze"]</button>
+            }
         </div>
     </header>
 
     <div class="vd-nav-groups">
         <nav class="vd-nav" aria-label="VnDesk tabs">
             <button type="button" class="vd-nav-item @(_tab == "analyze" ? "active" : "")" @onclick='() => Go("analyze")'>@L["Trading_VnDesk_TabAnalyze"]</button>
+            <button type="button" class="vd-nav-item @(_tab == "market" ? "active" : "")" @onclick='() => Go("market")'>@L["Trading_VnDesk_TabMarket"]</button>
             <button type="button" class="vd-nav-item @(_tab == "screen" ? "active" : "")" @onclick='() => Go("screen")'>@L["Trading_VnDesk_TabScreen"]</button>
-            <button type="button" class="vd-nav-item @(_tab == "macro" ? "active" : "")" @onclick='() => Go("macro")'>@L["Trading_VnDesk_GroupMacro"]</button>
             <button type="button" class="vd-nav-item @(_tab == "backtest" ? "active" : "")" @onclick='() => Go("backtest")'>@L["Trading_VnDesk_TabBacktest"]</button>
             <button type="button" class="vd-nav-item @(_tab == "signals" ? "active" : "")" @onclick='() => Go("signals")'>@L["TradingNav_Signals"]</button>
         </nav>
@@ -43,23 +46,16 @@
         @if (_tab == "analyze")
         {
             <div class="vd-subtabs">
-                <button type="button" class="vd-subtab @(_analyzeSub == "overview" ? "active" : "")" @onclick='() => SetAnalyzeSub("overview")'>@L["Trading_VnDesk_SubOverview"]</button>
                 <button type="button" class="vd-subtab @(_analyzeSub == "indicators" ? "active" : "")" @onclick='() => SetAnalyzeSub("indicators")'>@L["Trading_VnDesk_SubIndicators"]</button>
                 <button type="button" class="vd-subtab @(_analyzeSub == "score" ? "active" : "")" @onclick='() => SetAnalyzeSub("score")'>@L["Trading_VnDesk_SubScore"]</button>
                 <button type="button" class="vd-subtab @(_analyzeSub == "ai" ? "active" : "")" @onclick='() => SetAnalyzeSub("ai")'>@L["Trading_VnDesk_TabAi"]</button>
                 <button type="button" class="vd-subtab @(_analyzeSub == "journal" ? "active" : "")" @onclick='() => SetAnalyzeSub("journal")'>@L["Trading_VnDesk_SubJournal"]</button>
             </div>
 
-            @if (_analyzeSub == "overview")
-            {
-                <VnMarketPanel OnSymbolSelected="OnSymbolFromScreener" />
-            }
-            else
-            {
-                <div class="vd-analyze-layout">
-                    <div class="vd-analyze-main">
-                        @if (_analyzeSub == "indicators")
-                        {
+            <div class="vd-analyze-layout">
+                <div class="vd-analyze-main">
+                    @if (_analyzeSub == "indicators")
+                    {
                             <VnAnalysisPanel @ref="_analysis" Symbol="@_activeSymbol" OnBacktestRequested="GoBacktest" />
                         }
                         else if (_analyzeSub == "score")
@@ -112,6 +108,31 @@
                 </div>
             }
         }
+        else if (_tab == "market")
+        {
+            <div class="vd-subtabs">
+                <button type="button" class="vd-subtab @(_marketSub == "vn" ? "active" : "")" @onclick='() => SetMarketSub("vn")'>@L["Trading_VnDesk_GroupVn"]</button>
+                <button type="button" class="vd-subtab @(_marketSub == "commodities" ? "active" : "")" @onclick='() => SetMarketSub("commodities")'>@L["Trading_VnDesk_TabCommodities"]</button>
+                <button type="button" class="vd-subtab @(_marketSub == "central-banks" ? "active" : "")" @onclick='() => SetMarketSub("central-banks")'>@L["Trading_VnDesk_TabCentralBanks"]</button>
+                <button type="button" class="vd-subtab @(_marketSub == "forex" ? "active" : "")" @onclick='() => SetMarketSub("forex")'>@L["Trading_VnDesk_TabForexSessions"]</button>
+            </div>
+            @if (_marketSub == "vn")
+            {
+                <VnMarketPanel OnSymbolSelected="OnSymbolFromScreener" Sub="@_marketView" SubChanged="OnMarketViewChanged" />
+            }
+            else if (_marketSub == "commodities")
+            {
+                <CommoditiesPanel />
+            }
+            else if (_marketSub == "central-banks")
+            {
+                <CentralBanksPanel />
+            }
+            else
+            {
+                <ForexSessionsPanel />
+            }
+        }
         else if (_tab == "screen")
         {
             <div class="vd-subtabs">
@@ -137,26 +158,6 @@
                 <VnMoneyFlowPanel InitialSymbol="@_activeSymbol" OnSymbolSelected="OnSymbolFromScreener" />
             }
         }
-        else if (_tab == "macro")
-        {
-            <div class="vd-subtabs">
-                <button type="button" class="vd-subtab @(_macroSub == "commodities" ? "active" : "")" @onclick='() => SetMacroSub("commodities")'>@L["Trading_VnDesk_TabCommodities"]</button>
-                <button type="button" class="vd-subtab @(_macroSub == "central-banks" ? "active" : "")" @onclick='() => SetMacroSub("central-banks")'>@L["Trading_VnDesk_TabCentralBanks"]</button>
-                <button type="button" class="vd-subtab @(_macroSub == "forex" ? "active" : "")" @onclick='() => SetMacroSub("forex")'>@L["Trading_VnDesk_TabForexSessions"]</button>
-            </div>
-            @if (_macroSub == "commodities")
-            {
-                <CommoditiesPanel />
-            }
-            else if (_macroSub == "central-banks")
-            {
-                <CentralBanksPanel />
-            }
-            else
-            {
-                <ForexSessionsPanel />
-            }
-        }
         else if (_tab == "backtest")
         {
             <BacktestPanel InitialSymbol="@_activeSymbol" />
@@ -179,9 +180,10 @@
     public string? QuerySub { get; set; }
 
     private string _tab = "analyze";
-    private string _analyzeSub = "overview";
+    private string _analyzeSub = "indicators";
     private string _screenSub = "basic";
-    private string _macroSub = "commodities";
+    private string _marketSub = "vn";
+    private string _marketView = "vn30";
     private string _symbolInput = "VNM";
     private string _activeSymbol = "VNM";
     private string _chartSource = "vietstock";
@@ -195,7 +197,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var key = $"{_tab}:{_analyzeSub}:{_screenSub}:{_macroSub}";
+        var key = $"{_tab}:{_analyzeSub}:{_screenSub}:{_marketSub}:{_marketView}";
         if (_navScrollKey == key && !firstRender) return;
         _navScrollKey = key;
         try { await JS.InvokeVoidAsync("tradingVndesk.scrollActiveNav"); }
@@ -205,7 +207,10 @@
     private void ApplyQuery()
     {
         if (!string.IsNullOrWhiteSpace(QueryTab) && IsValidTab(QueryTab))
-            _tab = QueryTab.Trim().ToLowerInvariant();
+            _tab = QueryTab.Trim().ToLowerInvariant() == "macro" ? "market" : QueryTab.Trim().ToLowerInvariant();
+        // Legacy links: tab=macro and the old market views now live under the Thị trường tab.
+        else if (QuerySub is "commodities" or "central-banks" or "forex" or "vn30" or "quant" or "overview" or "sector" or "method")
+            _tab = "market";
 
         if (!string.IsNullOrWhiteSpace(QuerySymbol))
         {
@@ -222,14 +227,17 @@
             var sub = QuerySub.Trim().ToLowerInvariant();
             switch (_tab)
             {
-                case "analyze" when sub is "overview" or "indicators" or "score" or "ai" or "journal": _analyzeSub = sub; break;
+                case "analyze" when sub is "indicators" or "score" or "ai" or "journal": _analyzeSub = sub; break;
                 case "screen" when sub is "basic" or "rsi" or "pattern" or "flow": _screenSub = sub; break;
-                case "macro" when sub is "commodities" or "central-banks" or "forex": _macroSub = sub; break;
+                case "market":
+                    if (sub is "commodities" or "central-banks" or "forex") _marketSub = sub;
+                    else if (sub is "vn30" or "quant" or "overview" or "sector" or "method") _marketView = sub;
+                    break;
             }
         }
     }
 
-    private static bool IsValidTab(string tab) => tab is "analyze" or "screen" or "macro" or "backtest" or "signals";
+    private static bool IsValidTab(string tab) => tab is "analyze" or "screen" or "market" or "backtest" or "signals" or "macro";
 
     private void Go(string tab) { _tab = tab; UpdateUrl(); }
     private void GoBacktest() => Go("backtest");
@@ -238,7 +246,8 @@
 
     private void SetAnalyzeSub(string sub) { _analyzeSub = sub; UpdateUrl(); }
     private void SetScreenSub(string sub) { _screenSub = sub; UpdateUrl(); }
-    private void SetMacroSub(string sub) { _macroSub = sub; UpdateUrl(); }
+    private void SetMarketSub(string sub) { _marketSub = sub; UpdateUrl(); }
+    private void OnMarketViewChanged(string view) { _marketView = view; UpdateUrl(); }
 
     private void PickSymbol(string sym)
     {
@@ -286,7 +295,7 @@
         {
             "analyze" => _analyzeSub,
             "screen" => _screenSub,
-            "macro" => _macroSub,
+            "market" => _marketSub == "vn" ? _marketView : _marketSub,
             _ => null
         };
         if (sub is not null) query["sub"] = sub;
