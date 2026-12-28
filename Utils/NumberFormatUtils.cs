@@ -6,7 +6,7 @@ namespace BlazorWasmPortfolioGhAction.Utils;
 /// Number/value formatting helpers. Consolidates:
 /// - CryptoCard.razor + CryptoDetails.razor <c>FormatPrice</c> (duplicate)
 /// - EmailComposer.razor <c>FormatSize</c>
-/// - CommoditySpreadCards.razor <c>FormatVnValue</c>/<c>FormatMillions</c>
+/// - CommoditySpreadCards.razor <c>FormatMillions</c>
 /// </summary>
 public static class NumberFormatUtils
 {
@@ -24,13 +24,9 @@ public static class NumberFormatUtils
 
     private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
 
-    /// <summary>Format Vietnamese commodity value: đ for liters, "triệu" for millions otherwise.</summary>
-    public static string FormatVnValue(double val, string unit) =>
-        unit == "lít"
-            ? val.ToString("N0", ViCulture) + " đ"
-            : FormatMillions(val);
-
-    /// <summary>Format millions in Vietnamese: "N,2 triệu".</summary>
+    /// <summary>Format millions in the UI culture: "N,2 triệu" (vi) or "N.N2M" (en).</summary>
     public static string FormatMillions(double val) =>
-        (val / 1_000_000).ToString("N2", ViCulture) + " triệu";
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "vi"
+            ? (val / 1_000_000).ToString("N2", ViCulture) + " triệu"
+            : (val / 1_000_000).ToString("N2") + "M";
 }

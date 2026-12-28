@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject IStringLocalizer<SharedResources> L
+@using System.Globalization
 
 <div class="ts-panel">
     <p class="ts-muted" style="margin:0 0 0.75rem">@L["Trading_ForexSessionsLead"]</p>
@@ -70,7 +71,8 @@
     private System.Threading.Timer? _timer;
 
     private string _formattedTime => $"{_vnNow:HH:mm:ss}";
-    private string _formattedDate => _vnNow.ToString("dddd, dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+    // ponytail: weekday name follows the request culture (vi-VN / en) instead of a hard-coded vi-VN.
+    private string _formattedDate => $"{CultureInfo.CurrentUICulture.DateTimeFormat.GetDayName(_vnNow.DayOfWeek)}, {_vnNow:dd/MM/yyyy}";
     private bool _isRollover => IsRolloverHour(_vnNow.Hour, _season == "summer");
     private VolatilityInfo _volatility => GetVolatility(_vnNow.Hour, _season == "summer");
     private IReadOnlyList<SessionInfo> Sessions => BuildSessions(_vnNow, _season == "summer");
@@ -110,7 +112,7 @@
     private static bool IsSessionOpen(int open, int close, int hour) =>
         open < close ? hour >= open && hour < close : hour >= open || hour < close;
 
-    private static string GetCountdown(int open, int close, DateTime now)
+    private string GetCountdown(int open, int close, DateTime now)
     {
         var hour = now.Hour;
         var minute = now.Minute;
@@ -120,37 +122,39 @@
         if (diffMin < 0) diffMin += 24 * 60;
         var h = diffMin / 60;
         var m = diffMin % 60;
-        return openNow ? $"Đóng cửa sau {h}h {m}m" : $"Mở cửa sau {h}h {m}m";
+            return openNow
+                ? L["Trading_Forex_ClosesIn", h, m].Value
+                : L["Trading_Forex_OpensIn", h, m].Value;
     }
 
     private static bool IsRolloverHour(int hour, bool summer) => summer ? hour == 4 : hour == 5;
 
-    private static VolatilityInfo GetVolatility(int hour, bool summer)
+    private VolatilityInfo GetVolatility(int hour, bool summer)
     {
         if (summer)
         {
-            if (hour is >= 19 and < 23) return new("Cực cao", 95, "Giao thoa Âu-Mỹ (Golden Hours). Thanh khoản lớn nhất.", "#dc2626");
-            if (hour is >= 14 and < 19) return new("Cao", 75, "Phiên Âu mở cửa. Sóng chạy sôi nổi.", "#ea580c");
-            if (hour is >= 23 or < 4) return new("Trung bình - Cao", 60, "Phiên Mỹ hoạt động độc lập.", "#eab308");
-            if (hour == 4) return new("Rủi ro giãn Spread", 15, "Khung giờ Rollover — hạn chế vào lệnh.", "#a855f7");
-            return new("Thấp - Trung bình", 35, "Phiên Á — biến động chậm hơn.", "#10b981");
+            if (hour is >= 19 and < 23) return new(L["Trading_Forex_VolVeryHigh"].Value, 95, L["Trading_Forex_VolVeryHighDesc"].Value, "#dc2626");
+            if (hour is >= 14 and < 19) return new(L["Trading_Forex_VolHigh"].Value, 75, L["Trading_Forex_VolHighDesc"].Value, "#ea580c");
+            if (hour is >= 23 or < 4) return new(L["Trading_Forex_VolMidHigh"].Value, 60, L["Trading_Forex_VolMidHighDesc"].Value, "#eab308");
+            if (hour == 4) return new(L["Trading_Forex_VolRollover"].Value, 15, L["Trading_Forex_VolRolloverDesc"].Value, "#a855f7");
+            return new(L["Trading_Forex_VolLowMid"].Value, 35, L["Trading_Forex_VolLowMidDesc"].Value, "#10b981");
         }
 
-        if (hour is >= 20 and < 24) return new("Cực cao", 95, "Giao thoa Âu-Mỹ (Golden Hours).", "#dc2626");
-        if (hour is >= 15 and < 20) return new("Cao", 75, "Phiên Âu mở cửa.", "#ea580c");
-        if (hour is >= 0 and < 5) return new("Trung bình - Cao", 60, "Phiên Mỹ hoạt động độc lập.", "#eab308");
-        if (hour == 5) return new("Rủi ro giãn Spread", 15, "Khung giờ Rollover.", "#a855f7");
-        return new("Thấp - Trung bình", 35, "Phiên Á — biến động chậm hơn.", "#10b981");
+        if (hour is >= 20 and < 24) return new(L["Trading_Forex_VolVeryHigh"].Value, 95, L["Trading_Forex_VolVeryHighDescW"].Value, "#dc2626");
+        if (hour is >= 15 and < 20) return new(L["Trading_Forex_VolHigh"].Value, 75, L["Trading_Forex_VolHighDescW"].Value, "#ea580c");
+        if (hour is >= 0 and < 5) return new(L["Trading_Forex_VolMidHigh"].Value, 60, L["Trading_Forex_VolMidHighDesc"].Value, "#eab308");
+        if (hour == 5) return new(L["Trading_Forex_VolRollover"].Value, 15, L["Trading_Forex_VolRolloverDescW"].Value, "#a855f7");
+        return new(L["Trading_Forex_VolLowMid"].Value, 35, L["Trading_Forex_VolLowMidDesc"].Value, "#10b981");
     }
 
-    private static IReadOnlyList<SessionInfo> BuildSessions(DateTime now, bool summer)
+    private IReadOnlyList<SessionInfo> BuildSessions(DateTime now, bool summer)
     {
         var configs = new[]
         {
-            new SessionConfig("🇦🇺", "Sydney (Úc)", 5, 14, "Khởi động ngày mới. Phù hợp AUD, NZD."),
-            new SessionConfig("🇯🇵", "Tokyo (Châu Á)", 6, 15, "Phiên Châu Á, tập trung JPY."),
-            new SessionConfig("🇬🇧", "London (Châu Âu)", summer ? 14 : 15, summer ? 23 : 24, "Phiên Âu sôi động. Trọng tâm EUR, GBP."),
-            new SessionConfig("🇺🇸", "New York (Mỹ)", summer ? 19 : 20, summer ? 4 : 5, "Phiên Mỹ — biến động mạnh khi giao thoa Âu."),
+            new SessionConfig("🇦🇺", L["Trading_Forex_SessSydney"].Value, 5, 14, L["Trading_Forex_SessSydneyDesc"].Value),
+            new SessionConfig("🇯🇵", L["Trading_Forex_SessTokyo"].Value, 6, 15, L["Trading_Forex_SessTokyoDesc"].Value),
+            new SessionConfig("🇬🇧", L["Trading_Forex_SessLondon"].Value, summer ? 14 : 15, summer ? 23 : 24, L["Trading_Forex_SessLondonDesc"].Value),
+            new SessionConfig("🇺🇸", L["Trading_Forex_SessNewYork"].Value, summer ? 19 : 20, summer ? 4 : 5, L["Trading_Forex_SessNewYorkDesc"].Value),
         };
 
         return configs.Select(c =>
