@@ -22,7 +22,7 @@ public class VnTextTests
     [InlineData("Không có dữ liệu cơ bản", "Trading_Score_NoFundamentals")]
     [InlineData("Không có dữ liệu thị trường", "Trading_Score_NoMarket")]
     [InlineData("VN-Index trend: 8/10", "Trading_Score_VnIndexTrend")]
-    [InlineData("Ngành Ngân hàng RS +2.5%: 8/10", "Trading_Score_SectorRs")]
+    [InlineData("Ngành Ngân hàng RS +2.5%: 8/10", "Trading_Score_SectorRsNote")]
     [InlineData("ATR% 1.2: 4/4", "Trading_TS_Atr")]
     [InlineData("Thanh khoản TB20: 2/3", "Trading_Score_Liq")]
     [InlineData("Khoảng cách SL 4.3%: 3/3", "Trading_Score_Stop")]
@@ -37,6 +37,11 @@ public class VnTextTests
     [InlineData("Score 1.20 > 0", "Trading_Flow_ScorePositive")]
     [InlineData("Maker -0.50 > -1", "Trading_Flow_MakerAbove")]
     [InlineData("Close 125.00 > SMA20 120.00", "Trading_Flow_CloseAbove")]
+    // negative and decimal values from the calculators
+    [InlineData("Ngành Ngân hàng RS -2.5%: 8/10", "Trading_Score_SectorRsNote")]
+    [InlineData("Khoảng cách SL 4.3%: 3/3", "Trading_Score_Stop")]
+    [InlineData("TCBS cung cầu 1.25, NN ròng -120000: -1", "Trading_Score_TcbsFlow")]
+    [InlineData("Score -0.30 > 0", "Trading_Flow_ScorePositive")]
     [InlineData("Cung cầu 1.20 · NN 500", "Trading_Flow_SupplyDemand")]
     public void MatchesCalculatorOutput(string input, string expectedKey) =>
         Assert.Equal(expectedKey, VnText.T(_L, input));

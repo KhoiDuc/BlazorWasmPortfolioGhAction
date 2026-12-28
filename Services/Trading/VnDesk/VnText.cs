@@ -28,10 +28,10 @@ public static partial class VnText
         R(@"^Không có dữ liệu cơ bản$", "Trading_Score_NoFundamentals", 0),
         R(@"^Không có dữ liệu thị trường$", "Trading_Score_NoMarket", 0),
         R(@"^VN-Index trend: (\d+)/10$", "Trading_Score_VnIndexTrend", 1),
-        R(@"^Ngành (.*) RS .*: (\d+)/10$", "Trading_Score_SectorRs", 2),
+        R(@"^Ngành (.*) RS ([+-]?[\d.]+)%: (\d+)/10$", "Trading_Score_SectorRsNote", 3),
         R(@"^ATR% .*: (\d+)/4$", "Trading_TS_Atr", 1),
         R(@"^Thanh khoản TB20: (\d+)/3$", "Trading_Score_Liq", 1),
-        R(@"^Khoảng cách SL .*: (\d+)/3$", "Trading_Score_Stop", 1),
+        R(@"^Khoảng cách SL ([+-]?[\d.]+)%: (\d+)/3$", "Trading_Score_Stop", 2),
         R(@"^TCBS cung cầu (.*), NN ròng (.*): ([+-]?\d+)$", "Trading_Score_TcbsFlow", 3),
 
         // Order-block notes
@@ -41,11 +41,11 @@ public static partial class VnText
         R(@"^Inside bar bullish — long$", "Trading_OB_BotInside", 0),
 
         // Money-flow conditions and notes
-        R(@"^SLong .* > 1\.5$", "Trading_Flow_SLongAbove", 0),
+        R(@"^SLong ([\d.]+) > 1\.5$", "Trading_Flow_SLongAbove", 1),
         R(@"^SLong (.*) > (.*) \(10 phiên trước\)$", "Trading_Flow_SLongRising", 2),
         R(@"^Thiếu lịch sử$", "Trading_Flow_NoHistory", 0),
-        R(@"^Score .* > 0$", "Trading_Flow_ScorePositive", 0),
-        R(@"^Maker .* > -1$", "Trading_Flow_MakerAbove", 0),
+        R(@"^Score ([+-]?[\d.]+) > 0$", "Trading_Flow_ScorePositive", 1),
+        R(@"^Maker ([+-]?[\d.]+) > -1$", "Trading_Flow_MakerAbove", 1),
         R(@"^Close (.*) > SMA20 (.*)$", "Trading_Flow_CloseAbove", 2),
         R(@"^Cung cầu (.*) · NN (.*)$", "Trading_Flow_SupplyDemand", 2),
     ];
@@ -60,7 +60,8 @@ public static partial class VnText
             if (!m.Success) continue;
             var args = new object[r.ArgCount];
             for (var i = 0; i < r.ArgCount; i++) args[i] = m.Groups[i + 1].Value;
-            return L[r.Key, args].Value;
+            try { return L[r.Key, args].Value; }
+            catch (FormatException) { return text; } // rule and resource placeholders disagree; show the source text rather than crash the page
         }
 
         return text;
