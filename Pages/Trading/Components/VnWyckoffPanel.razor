@@ -1,0 +1,106 @@
+@using BlazorWasmPortfolioGhAction.Services.Trading.VnDesk
+@inject IVnMarketClient Market
+@inject VnScreenerService Screener
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<VnWyckoffPanel> Logger
+
+<div class="vd-panel">
+    <div class="vd-controls">
+        @if (Symbols is null)
+        {
+            <input class="vd-symbol-input" style="min-width:18rem" @bind="_input" @bind:event="oninput" placeholder="@L["Trading_Wyckoff_Placeholder"]" disabled="@_busy" />
+            <button class="vd-btn vd-btn-sm" @onclick="FillVn30" disabled="@_busy">@L["Trading_Wyckoff_Vn30"]</button>
+        }
+        <button class="vd-btn vd-btn-primary vd-btn-sm" @onclick="Run" disabled="@_busy">@L["Trading_Wyckoff_Run"]</button>
+    </div>
+    @if (_busy) { <span class="vd-spinner mt-2"></span><p class="ts-muted mt-1">@_progress / @_total</p> }
+    @if (_empty) { <p class="ts-muted mt-2">@L["Trading_Wyckoff_Empty"]</p> }
+</div>
+
+@foreach (var g in new[] { (L["Trading_Wyckoff_Held"].Value, _held), (L["Trading_Wyckoff_Watch"].Value, _watch) })
+{
+    if (g.Item2.Count == 0) continue;
+    <div class="vd-panel">
+        <h2 class="vd-section-title">@g.Item1 <span class="vd-badge">@g.Item2.Count</span></h2>
+        <div class="vd-grid-wrap vd-table-framed">
+            <table class="vd-grid">
+                <thead><tr><th>@L["Trading_Screen_ColSymbol"]</th><th>@L["Trading_Screen_ColPrice"]</th><th>@L["Trading_Wyckoff_ColZone"]</th><th>@L["Trading_Wyckoff_ColPf"]</th><th>@L["Trading_Wyckoff_ColHeight"]</th><th>@L["Trading_Wyckoff_ColBottom"]</th><th>@L["Trading_Wyckoff_ColStatus"]</th></tr></thead>
+                <tbody>
+                    @foreach (var r in g.Item2)
+                    {
+                        <tr @onclick="() => OnSymbolSelected.InvokeAsync(r.Symbol)">
+                            <td><strong>@r.Symbol</strong></td>
+                            <td>@r.Price.ToString("N2")</td>
+                            <td>@r.ZoneLow.ToString("N2") - @r.ZoneHigh.ToString("N2")</td>
+                            @Target(r.PfTarget, r.PfHit)
+                            @Target(r.HeightTarget, r.HeightHit)
+                            <td>@r.Bottom.ToString("N2") (@r.BottomDate.ToString("dd/MM"))</td>
+                            <td class="vd-wrap" style="min-width:11rem">
+                                @if (r.HeldSessions >= WyckoffTargetCalculator.WatchSessions) { <strong class="vd-pos">@L["Trading_Wyckoff_Held_N", r.HeldSessions]</strong> }
+                                <div class="ts-muted">@StatusText(r)</div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<p class="ts-muted" style="font-size:0.82rem">@L["Trading_Wyckoff_Note"]</p>
+
+@code {
+    [Parameter] public IReadOnlyList<string>? Symbols { get; set; }
+    [Parameter] public EventCallback<string> OnSymbolSelected { get; set; }
+
+    private string _input = "";
+    private List<WyckoffTargetRow> _held = [], _watch = [];
+    private int _progress, _total;
+    private bool _busy, _empty;
+
+    private static RenderFragment Target(decimal? v, bool hit) => @<td><span class="@(hit ? "vd-pos" : "ts-muted")">@(v is null ? "–" : v.Value.ToString("N2") + (hit ? " ✓" : ""))</span></td>;
+
+    private string StatusText(WyckoffTargetRow r) => r.Status switch
+    {
+        WyckoffStatus.TestingBottom => L["Trading_Wyckoff_St_Testing"],
+        WyckoffStatus.NearBottomLowVolume => L["Trading_Wyckoff_St_NearLowVol"],
+        WyckoffStatus.NearBottom => L["Trading_Wyckoff_St_Near"],
+        WyckoffStatus.AboveMa20 => L["Trading_Wyckoff_St_Ma20"],
+        WyckoffStatus.FailedRebound => L["Trading_Wyckoff_St_Failed", r.ReboundHigh!.Value.ToString("N2")],
+        WyckoffStatus.Sideways => L["Trading_Wyckoff_St_Sideways"],
+        WyckoffStatus.FastDrop => L["Trading_Wyckoff_St_FastDrop"],
+        _ => L["Trading_Wyckoff_St_Watch"],
+    };
+
+    private async Task FillVn30()
+    {
+        var lists = await Screener.GetListsAsync();
+        if (lists.TryGetValue("VN30", out var vn30)) _input = string.Join(", ", vn30);
+    }
+
+    private async Task Run()
+    {
+        var symbols = (Symbols ?? _input.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries))
+            .Select(s => s.Trim().ToUpperInvariant()).Where(s => s.Length >= 2).Distinct().ToList();
+        _busy = true; _empty = false; _held = []; _watch = []; _progress = 0; _total = symbols.Count;
+        var rows = new List<WyckoffTargetRow>();
+        try
+        {
+            foreach (var sym in symbols)
+            {
+                try
+                {
+                    var r = WyckoffTargetCalculator.Compute(sym, await Market.GetHistoricalAsync(sym, 250));
+                    if (r is not null) rows.Add(r);
+                }
+                catch (Exception ex) { Logger.LogWarning(ex, "Wyckoff skipped {Symbol}", sym); }
+                _progress++;
+                if (_progress % 3 == 0) await InvokeAsync(StateHasChanged);
+            }
+            _held = rows.Where(r => r.HeldSessions >= WyckoffTargetCalculator.WatchSessions).OrderByDescending(r => r.HeldSessions).ToList();
+            _watch = rows.Where(r => r.HeldSessions < WyckoffTargetCalculator.WatchSessions).OrderBy(r => r.HeldSessions).ToList();
+            _empty = rows.Count == 0;
+        }
+        finally { _busy = false; }
+    }
+}

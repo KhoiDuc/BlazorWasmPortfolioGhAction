@@ -71,6 +71,18 @@ public partial class Broker
     private bool _moneyFlowBusy;
     private bool _toolsOpen;
     private bool _formOpen;
+    private bool _wyckoffTab;
+
+    private IReadOnlyList<string> WyckoffSymbols => _portfolio.Positions
+        .Where(p => p.RemainingQuantity > 0)
+        .Select(p => p.Symbol.Trim().ToUpperInvariant())
+        .Where(s => s.Length >= 2).Distinct().ToList();
+
+    private async Task SelectSymbolFromWyckoff(string symbol)
+    {
+        _wyckoffTab = false;
+        await SelectSymbol(symbol);
+    }
 
     private BrokerPosition? Selected
     {
