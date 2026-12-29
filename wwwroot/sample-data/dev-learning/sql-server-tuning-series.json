@@ -6,7 +6,7 @@
   "icon": "bi-database-fill-gear",
   "color": "#dc2626",
   "badge": "4 Bài Viết",
-  "description": "Từ thiết kế Schema, ràng buộc toàn vẹn, giải phẫu Clustered/Covering Index, đọc Execution Plan đến xử lý Deadlock và Isolation Levels trong hệ thống giao dịch cao.",
+  "description": "From Schema design and integrity constraints, through anatomy of Clustered/Covering Indexes and reading Execution Plans, to handling Deadlocks and Isolation Levels in high-transaction systems.",
   "descriptionVi": "Từ thiết kế Schema, ràng buộc toàn vẹn, giải phẫu Clustered/Covering Index, đọc Execution Plan đến xử lý Deadlock và Isolation Levels trong hệ thống giao dịch cao.",
   "articles": [
     {
@@ -15,12 +15,12 @@
       "lessonNumber": "Bài 1",
       "level": "Intermediate",
       "levelVi": "Trung cấp",
-      "levelOrder": 1,
-      "title": "Giải phẫu B-Tree Index trong SQL Server: Clustered, Covering Index & Triệt tiêu Key Lookup",
+      "levelOrder": 2,
+      "title": "Anatomy of the B-Tree Index in SQL Server: Clustered, Covering Index & Eliminating Key Lookup",
       "titleVi": "Giải phẫu B-Tree Index trong SQL Server: Clustered, Covering Index & Triệt tiêu Key Lookup",
       "readingTime": "15 phút đọc",
       "publishedDate": "16/10/2026",
-      "summary": "Hiểu cấu trúc trang dữ liệu 8KB (Data Page), quy tắc Left-Prefix khi đánh Composite Index, lý do hàm trên cột WHERE làm mù Index (Non-SARGable) và kỹ thuật INCLUDE cột để đạt 100% Index Seek.",
+      "summary": "Understand the 8KB Data Page structure, the Left-Prefix rule for Composite Indexes, why functions on WHERE columns blind the Index (Non-SARGable), and the INCLUDE column technique to achieve 100% Index Seek.",
       "summaryVi": "Hiểu cấu trúc trang dữ liệu 8KB (Data Page), quy tắc Left-Prefix khi đánh Composite Index, lý do hàm trên cột WHERE làm mù Index (Non-SARGable) và kỹ thuật INCLUDE cột để đạt 100% Index Seek.",
       "tags": [
         "sql-server",
@@ -31,13 +31,13 @@
       ],
       "sections": [
         {
-          "heading": "1. SARGable Queries & Thảm Họa Key Lookup Trên Bảng Triệu Dòng",
+          "heading": "1. SARGable Queries & the Key Lookup Disaster on Million-Row Tables",
           "headingVi": "1. SARGable Queries & Thảm Họa Key Lookup Trên Bảng Triệu Dòng",
           "paragraphs": [
-            "Một câu truy vấn được gọi là **SARGable (Search Argument Able)** khi bộ tối ưu hóa SQL Server có thể sử dụng cấu trúc cây B-Tree để nhảy thẳng tới nhánh dữ liệu (**Index Seek**) thay vì phải quét toàn bộ bảng từ đầu đến cuối (**Index Scan / Table Scan**).",
-            "Hai sai lầm phổ biến nhất phá hỏng hoàn toàn Index:",
-            "1. **Bọc cột trong hàm ở mệnh đề WHERE**: Ví dụ `WHERE YEAR(EnrollmentDate) = 2026` hoặc `WHERE LOWER(Email) = 'abc@gmail.com'`. SQL Server buộc phải tính giá trị hàm cho toàn bộ 10 triệu dòng trước khi so sánh!",
-            "2. **Thảm họa Key Lookup (Bookmark Lookup)**: Khi bạn đánh Index trên cột `StudentId`, nhưng câu lệnh `SELECT` lại lấy thêm cột `Status` và `Score` không nằm trong Index. SQL Server tìm được `StudentId` ở Non-Clustered Index xong phải nhảy ngược về Clustered Index hàng ngàn lần để nhặt nốt 2 cột kia."
+            "A query is called **SARGable (Search Argument Able)** when the SQL Server optimizer can use the B-Tree structure to jump straight to the right data branch (**Index Seek**) instead of scanning the whole table from start to end (**Index Scan / Table Scan**).",
+            "The two most common mistakes that completely ruin an Index:",
+            "1. **Wrapping a column in a function in the WHERE clause**: For example `WHERE YEAR(EnrollmentDate) = 2026` or `WHERE LOWER(Email) = 'abc@gmail.com'`. SQL Server must compute the function value for all 10 million rows before comparing!",
+            "2. **The Key Lookup (Bookmark Lookup) disaster**: When you index the `StudentId` column, but the `SELECT` statement also fetches the `Status` and `Score` columns that are not in the Index. After finding `StudentId` in the Non-Clustered Index, SQL Server has to jump back to the Clustered Index thousands of times to pick up those 2 extra columns."
           ],
           "paragraphsVi": [
             "Một câu truy vấn được gọi là **SARGable (Search Argument Able)** khi bộ tối ưu hóa SQL Server có thể sử dụng cấu trúc cây B-Tree để nhảy thẳng tới nhánh dữ liệu (**Index Seek**) thay vì phải quét toàn bộ bảng từ đầu đến cuối (**Index Scan / Table Scan**).",
@@ -45,13 +45,13 @@
             "1. **Bọc cột trong hàm ở mệnh đề WHERE**: Ví dụ `WHERE YEAR(EnrollmentDate) = 2026` hoặc `WHERE LOWER(Email) = 'abc@gmail.com'`. SQL Server buộc phải tính giá trị hàm cho toàn bộ 10 triệu dòng trước khi so sánh!",
             "2. **Thảm họa Key Lookup (Bookmark Lookup)**: Khi bạn đánh Index trên cột `StudentId`, nhưng câu lệnh `SELECT` lại lấy thêm cột `Status` và `Score` không nằm trong Index. SQL Server tìm được `StudentId` ở Non-Clustered Index xong phải nhảy ngược về Clustered Index hàng ngàn lần để nhặt nốt 2 cột kia."
           ],
-          "codeTitle": "Tối ưu truy vấn SARGable và tạo Covering Index chuẩn",
+          "codeTitle": "Optimizing SARGable queries and creating a proper Covering Index",
           "codeLanguage": "sql",
           "codeContent": "-- ❌ SAI (Non-SARGable): Gây Index Scan toàn bảng\nSELECT EnrollmentId, CourseId, FinalGrade\nFROM Enrollments\nWHERE YEAR(CreatedAt) = 2026 AND Status = 'ACTIVE';\n\n-- ✅ ĐÚNG (SARGable): Giữ nguyên cột gốc để tận dụng Index Seek\nSELECT EnrollmentId, CourseId, FinalGrade\nFROM Enrollments\nWHERE CreatedAt >= '2026-01-01' AND CreatedAt < '2027-01-01'\n  AND Status = 'ACTIVE';\n\n-- ✅ TẠO COVERING INDEX: Loại bỏ 100% Key Lookup\n-- Đặt cột so sánh bằng (Equality: Status) lên trước cột khoảng (Inequality: CreatedAt)\nCREATE NONCLUSTERED INDEX IX_Enrollments_Status_CreatedAt\nON dbo.Enrollments (Status ASC, CreatedAt ASC)\nINCLUDE (CourseId, FinalGrade);",
           "calloutType": "tip",
-          "calloutTitle": "Quy tắc Equality trước, Inequality sau",
+          "calloutTitle": "Rule: Equality first, Inequality after",
           "calloutTitleVi": "Quy tắc Equality trước, Inequality sau",
-          "calloutText": "Khi tạo Composite Index nhiều cột, hãy luôn đặt các cột tìm kiếm chính xác (`=`, `IN`) ở bên trái ngoài cùng, tiếp theo là các cột tìm kiếm theo khoảng (`>`, `<`, `BETWEEN`), và đưa các cột chỉ xuất hiện ở `SELECT` vào mệnh đề `INCLUDE`.",
+          "calloutText": "When creating a multi-column Composite Index, always put exact-match columns (`=`, `IN`) leftmost, followed by range-search columns (`>`, `<`, `BETWEEN`), and put columns that appear only in `SELECT` into the `INCLUDE` clause.",
           "calloutTextVi": "Khi tạo Composite Index nhiều cột, hãy luôn đặt các cột tìm kiếm chính xác (`=`, `IN`) ở bên trái ngoài cùng, tiếp theo là các cột tìm kiếm theo khoảng (`>`, `<`, `BETWEEN`), và đưa các cột chỉ xuất hiện ở `SELECT` vào mệnh đề `INCLUDE`."
         }
       ],
@@ -63,12 +63,12 @@
       "lessonNumber": "Bài 2",
       "level": "Advanced",
       "levelVi": "Nâng cao",
-      "levelOrder": 2,
-      "title": "Xử lý Tranh chấp Giao dịch: Read Committed Snapshot (RCSI), UPDLOCK và Phòng chống Deadlock",
+      "levelOrder": 3,
+      "title": "Handling Transaction Contention: Read Committed Snapshot (RCSI), UPDLOCK, and Deadlock Prevention",
       "titleVi": "Xử lý Tranh chấp Giao dịch: Read Committed Snapshot (RCSI), UPDLOCK và Phòng chống Deadlock",
       "readingTime": "16 phút đọc",
       "publishedDate": "16/10/2026",
-      "summary": "Giải thích tại sao SQL Server mặc định hay bị khóa đọc-ghi (Reader-Writer Blocking), cách bật RCSI để đọc không khóa như PostgreSQL, và xử lý Race Condition trừ số lượng tồn kho / sĩ số lớp học bằng UPDLOCK.",
+      "summary": "Explains why SQL Server by default suffers Reader-Writer Blocking, how to enable RCSI for non-blocking reads like PostgreSQL, and how to handle Race Conditions when decrementing inventory / class capacity using UPDLOCK.",
       "summaryVi": "Giải thích tại sao SQL Server mặc định hay bị khóa đọc-ghi (Reader-Writer Blocking), cách bật RCSI để đọc không khóa như PostgreSQL, và xử lý Race Condition trừ số lượng tồn kho / sĩ số lớp học bằng UPDLOCK.",
       "tags": [
         "sql-server",
@@ -79,25 +79,25 @@
       ],
       "sections": [
         {
-          "heading": "1. Bật Read Committed Snapshot Isolation (RCSI) & Khóa Giao Dịch An Toàn",
+          "heading": "1. Enabling Read Committed Snapshot Isolation (RCSI) & Safe Transaction Locking",
           "headingVi": "1. Bật Read Committed Snapshot Isolation (RCSI) & Khóa Giao Dịch An Toàn",
           "paragraphs": [
-            "Mặc định, mức cô lập `READ COMMITTED` của SQL Server sử dụng cơ chế khóa chia sẻ (**Shared Locks**): Khi một giao dịch đang `UPDATE` một dòng chưa commit, mọi câu lệnh `SELECT` đọc qua dòng đó đều bị đứng hình chờ đợi (Blocking)!",
-            "Khi kích hoạt **Read Committed Snapshot Isolation (RCSI)**, SQL Server chuyển sang dùng cơ chế đa phiên bản dòng (**Row Versioning** trong `tempdb`): Người đọc không bao giờ chặn người ghi, và người ghi không bao giờ chặn người đọc.",
-            "Đối với bài toán kiểm tra rồi cập nhật (ví dụ: Kiểm tra lớp học còn chỗ trống hay không rồi mới cho học viên đăng ký), nếu dùng `SELECT` bình thường sẽ bị lỗi **Lost Update** khi 2 request chạy song song. Giải pháp chuẩn là dùng gợi ý khóa `WITH (UPDLOCK, ROWLOCK)`."
+            "By default, SQL Server's `READ COMMITTED` isolation level uses shared locks (**Shared Locks**): When a transaction is `UPDATE`-ing a row without committing, every `SELECT` statement reading that row freezes and waits (Blocking)!",
+            "When you enable **Read Committed Snapshot Isolation (RCSI)**, SQL Server switches to a multi-version row mechanism (**Row Versioning** in `tempdb`): Readers never block writers, and writers never block readers.",
+            "For check-then-update problems (e.g. check whether a class still has open seats before letting a student enroll), using a plain `SELECT` causes a **Lost Update** error when 2 requests run in parallel. The standard solution is the lock hint `WITH (UPDLOCK, ROWLOCK)`."
           ],
           "paragraphsVi": [
             "Mặc định, mức cô lập `READ COMMITTED` của SQL Server sử dụng cơ chế khóa chia sẻ (**Shared Locks**): Khi một giao dịch đang `UPDATE` một dòng chưa commit, mọi câu lệnh `SELECT` đọc qua dòng đó đều bị đứng hình chờ đợi (Blocking)!",
             "Khi kích hoạt **Read Committed Snapshot Isolation (RCSI)**, SQL Server chuyển sang dùng cơ chế đa phiên bản dòng (**Row Versioning** trong `tempdb`): Người đọc không bao giờ chặn người ghi, và người ghi không bao giờ chặn người đọc.",
             "Đối với bài toán kiểm tra rồi cập nhật (ví dụ: Kiểm tra lớp học còn chỗ trống hay không rồi mới cho học viên đăng ký), nếu dùng `SELECT` bình thường sẽ bị lỗi **Lost Update** khi 2 request chạy song song. Giải pháp chuẩn là dùng gợi ý khóa `WITH (UPDLOCK, ROWLOCK)`."
           ],
-          "codeTitle": "Kích hoạt RCSI và Stored Procedure đăng ký an toàn chống Race Condition",
+          "codeTitle": "Enabling RCSI and a Stored Procedure for safe enrollment that prevents Race Conditions",
           "codeLanguage": "sql",
           "codeContent": "-- 1. Kích hoạt RCSI cho Database (bắt buộc cho mọi DB Production)\nALTER DATABASE EduCenterDB SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;\nGO\n\n-- 2. Giao dịch kiểm tra và trừ chỗ trống an toàn tuyệt đối với UPDLOCK\nCREATE OR ALTER PROCEDURE dbo.usp_RegisterStudentToClass\n    @ClassId INT,\n    @StudentId INT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    SET XACT_ABORT ON; -- Tự động rollback toàn bộ nếu có bất kỳ lỗi runtime nào\n\n    BEGIN TRANSACTION;\n\n    DECLARE @CurrentCount INT, @MaxCapacity INT;\n\n    -- Giữ khóa Update trên đúng dòng ClassId này ngay từ lúc đọc để chặn các luồng song song\n    SELECT @CurrentCount = CurrentEnrolled, @MaxCapacity = MaxCapacity\n    FROM dbo.Classes WITH (UPDLOCK, ROWLOCK)\n    WHERE ClassId = @ClassId;\n\n    IF (@CurrentCount >= @MaxCapacity)\n    BEGIN\n        ROLLBACK TRANSACTION;\n        THROW 50001, N'Lớp học đã đủ sĩ số tối đa.', 1;\n    END\n\n    INSERT INTO dbo.Enrollments (ClassId, StudentId, EnrolledAt)\n    VALUES (@ClassId, @StudentId, SYSUTCDATETIME());\n\n    UPDATE dbo.Classes\n    SET CurrentEnrolled = CurrentEnrolled + 1\n    WHERE ClassId = @ClassId;\n\n    COMMIT TRANSACTION;\nEND;",
           "calloutType": "warning",
-          "calloutTitle": "Luôn bật SET XACT_ABORT ON",
+          "calloutTitle": "Always enable SET XACT_ABORT ON",
           "calloutTitleVi": "Luôn bật SET XACT_ABORT ON",
-          "calloutText": "Trong SQL Server, nếu không có `SET XACT_ABORT ON`, khi một câu lệnh bên trong Transaction gặp lỗi (như vi phạm khóa ngoại hoặc chia cho 0), Transaction có thể vẫn giữ trạng thái mở (Open/Zombie Transaction) và giữ chặt khóa dòng làm treo toàn bộ hệ thống.",
+          "calloutText": "In SQL Server, without `SET XACT_ABORT ON`, when a statement inside a Transaction hits an error (such as a foreign key violation or division by zero), the Transaction may stay open (Open/Zombie Transaction) and hold row locks, freezing the entire system.",
           "calloutTextVi": "Trong SQL Server, nếu không có `SET XACT_ABORT ON`, khi một câu lệnh bên trong Transaction gặp lỗi (như vi phạm khóa ngoại hoặc chia cho 0), Transaction có thể vẫn giữ trạng thái mở (Open/Zombie Transaction) và giữ chặt khóa dòng làm treo toàn bộ hệ thống."
         }
       ],
@@ -109,12 +109,12 @@
       "lessonNumber": "Bài 3",
       "level": "Advanced",
       "levelVi": "Nâng cao",
-      "levelOrder": 2,
-      "title": "Tối Ưu TempDB Contention & Khắc Phục Nghẽn Trang PFS/GAM/SGAM: Bảng Tạm (#temp) vs Biến Bảng (@table)",
+      "levelOrder": 3,
+      "title": "Optimizing TempDB Contention & Fixing PFS/GAM/SGAM Page Bottlenecks: Temp Tables (#temp) vs Table Variables (@table)",
       "titleVi": "Tối Ưu TempDB Contention & Khắc Phục Nghẽn Trang PFS/GAM/SGAM: Bảng Tạm (#temp) vs Biến Bảng (@table)",
       "readingTime": "15 phút đọc",
       "publishedDate": "16/10/2026",
-      "summary": "Tại sao TempDB là điểm nghẽn I/O lớn nhất của SQL Server? So sánh chi tiết cơ chế cấp phát trang dữ liệu, hiện tượng PAGELATCH trên trang cấp phát PFS/GAM/SGAM và quy tắc vàng: khi nào dùng Bảng tạm (#temp) vs Biến bảng (@table).",
+      "summary": "Why is TempDB SQL Server's biggest I/O bottleneck? A detailed comparison of the data page allocation mechanism, PAGELATCH waits on the PFS/GAM/SGAM allocation pages, and the golden rule: when to use Temp Tables (#temp) vs Table Variables (@table).",
       "summaryVi": "Tại sao TempDB là điểm nghẽn I/O lớn nhất của SQL Server? So sánh chi tiết cơ chế cấp phát trang dữ liệu, hiện tượng PAGELATCH trên trang cấp phát PFS/GAM/SGAM và quy tắc vàng: khi nào dùng Bảng tạm (#temp) vs Biến bảng (@table).",
       "tags": [
         "sql-server",
@@ -125,14 +125,14 @@
       ],
       "sections": [
         {
-          "heading": "1. Bản Chất Hiện Tượng TempDB Allocation Contention (Nghẽn Khóa Trang Cấp Phát)",
+          "heading": "1. The Nature of TempDB Allocation Contention (Allocation Page Latch Bottleneck)",
           "headingVi": "1. Bản Chất Hiện Tượng TempDB Allocation Contention (Nghẽn Khóa Trang Cấp Phát)",
           "paragraphs": [
-            "Mỗi khi một Stored Procedure tạo bảng tạm (`#tempTable`), SQL Server phải truy cập vào database hệ thống `tempdb` để cấp phát các trang dữ liệu (8KB Data Pages).",
-            "Việc theo dõi trang nào còn trống hay đã đầy được quản lý bởi các trang đặc biệt:",
-            "  • **PFS (Page Free Space)**: Quản lý trạng thái trống của 8.000 trang tiếp theo.",
-            "  • **GAM (Global Allocation Map)** & **SGAM (Shared Global Allocation Map)**: Theo dõi các Extent (nhóm 8 trang = 64KB) đang được cấp phát.",
-            "Khi hàng trăm request cùng lúc tạo và hủy bảng tạm, tất cả các thread CPU đều phải tranh chấp nhau để ghi vào **đúng một trang PFS/GAM đầu tiên của file dữ liệu tempdb**. Hiện tượng này gây ra lỗi chờ nghiêm trọng **PAGELATCH_UP / PAGELATCH_EX**, khiến CPU nhảy vọt 100% dù database không có truy vấn nặng!"
+            "Each time a Stored Procedure creates a temp table (`#tempTable`), SQL Server must access the `tempdb` system database to allocate data pages (8KB Data Pages).",
+            "Tracking which pages are free or full is managed by special pages:",
+            "  • **PFS (Page Free Space)**: Manages the free-space status of the next 8,000 pages.",
+            "  • **GAM (Global Allocation Map)** & **SGAM (Shared Global Allocation Map)**: Track the Extents (groups of 8 pages = 64KB) that have been allocated.",
+            "When hundreds of requests create and drop temp tables at the same time, all CPU threads must contend to write to **the very first PFS/GAM page of the tempdb data file**. This causes severe **PAGELATCH_UP / PAGELATCH_EX** waits, making CPU spike to 100% even though the database has no heavy queries!"
           ],
           "paragraphsVi": [
             "Mỗi khi một Stored Procedure tạo bảng tạm (`#tempTable`), SQL Server phải truy cập vào database hệ thống `tempdb` để cấp phát các trang dữ liệu (8KB Data Pages).",
@@ -141,13 +141,13 @@
             "  • **GAM (Global Allocation Map)** & **SGAM (Shared Global Allocation Map)**: Theo dõi các Extent (nhóm 8 trang = 64KB) đang được cấp phát.",
             "Khi hàng trăm request cùng lúc tạo và hủy bảng tạm, tất cả các thread CPU đều phải tranh chấp nhau để ghi vào **đúng một trang PFS/GAM đầu tiên của file dữ liệu tempdb**. Hiện tượng này gây ra lỗi chờ nghiêm trọng **PAGELATCH_UP / PAGELATCH_EX**, khiến CPU nhảy vọt 100% dù database không có truy vấn nặng!"
           ],
-          "codeTitle": "Cấu hình chuẩn đa Data Files cho TempDB & Lựa chọn #temp vs @table",
+          "codeTitle": "Standard multi-Data File configuration for TempDB & choosing #temp vs @table",
           "codeLanguage": "sql",
           "codeContent": "-- 1. CẤU HÌNH SỐ LƯỢNG DATA FILE CHO TEMPDB CHUẨN MICROSOFT:\n-- Chia tempdb thành N data files có dung lượng bằng nhau (N = số vCPU, tối đa 8 files)\n-- Giúp phân tán PAGELATCH ra nhiều trang PFS/GAM độc lập trên từng file!\n\n-- 2. SO SÁNH BẢNG TẠM (#temp) vs BIẾN BẢNG (@table):\n-- Trường hợp 1: Dữ liệu < 100 dòng -> Dùng BIẾN BẢNG (@table)\n-- Ưu điểm: Không sinh recompilation, phạm vi nhẹ trong transaction.\nDECLARE @QuickFilter TABLE (Id INT PRIMARY KEY);\n\n-- Trường hợp 2: Dữ liệu > 1.000 dòng hoặc cần JOIN phức tạp -> BẮT BUỘC DÙNG BẢNG TẠM (#temp)\n-- Tại sao? Vì SQL Server có bảng thống kê Statistics đầy đủ trên #temp, ước lượng Cardinality chuẩn xác!\nCREATE TABLE #TempOrders (\n    OrderId INT NOT NULL PRIMARY KEY CLUSTERED,\n    CustomerId INT NOT NULL,\n    TotalAmount DECIMAL(18,2)\n);\nCREATE NONCLUSTERED INDEX IX_TempOrders_CustomerId ON #TempOrders(CustomerId);",
           "calloutType": "warning",
-          "calloutTitle": "Cạm bẫy Cardinality = 1 của Biến Bảng (@table)",
+          "calloutTitle": "The Cardinality = 1 trap of Table Variables (@table)",
           "calloutTitleVi": "Cạm bẫy Cardinality = 1 của Biến Bảng (@table)",
-          "calloutText": "Trong các phiên bản SQL Server trước 2019, Query Optimizer luôn giả định biến bảng `@table` chỉ có đúng 1 dòng (Estimated Rows = 1)! Nếu bạn nhét 500.000 dòng vào `@table` rồi đem JOIN, Optimizer sẽ chọn thuật toán Nested Loops sai lầm, khiến query chạy mất 40 giây thay vì 200 mili-giây!",
+          "calloutText": "In SQL Server versions before 2019, the Query Optimizer always assumes a table variable `@table` has exactly 1 row (Estimated Rows = 1)! If you stuff 500,000 rows into `@table` and then JOIN it, the Optimizer picks the wrong Nested Loops algorithm, making the query take 40 seconds instead of 200 milliseconds!",
           "calloutTextVi": "Trong các phiên bản SQL Server trước 2019, Query Optimizer luôn giả định biến bảng `@table` chỉ có đúng 1 dòng (Estimated Rows = 1)! Nếu bạn nhét 500.000 dòng vào `@table` rồi đem JOIN, Optimizer sẽ chọn thuật toán Nested Loops sai lầm, khiến query chạy mất 40 giây thay vì 200 mili-giây!"
         }
       ],
@@ -159,12 +159,12 @@
       "lessonNumber": "Bài 4",
       "level": "Production",
       "levelVi": "Thực chiến",
-      "levelOrder": 3,
-      "title": "Thảm Họa Parameter Sniffing: Tại Sao Hôm Nay Chạy 20ms Ngày Mai Lại Vọt Lên 30 Giây? Cách Khắc Phục",
+      "levelOrder": 4,
+      "title": "The Parameter Sniffing Disaster: Why Does It Run in 20ms Today and Spike to 30 Seconds Tomorrow? How to Fix It",
       "titleVi": "Thảm Họa Parameter Sniffing: Tại Sao Hôm Nay Chạy 20ms Ngày Mai Lại Vọt Lên 30 Giây? Cách Khắc Phục",
       "readingTime": "17 phút đọc",
       "publishedDate": "16/10/2026",
-      "summary": "Giải mã bí ẩn Stored Procedure lúc nhanh lúc chậm bất thường: Cơ chế lưu trữ Plan Cache của SQL Server, cách tham số đầu tiên 'đánh lừa' Optimizer và 3 giải pháp khắc phục triệt để bằng OPTIMIZE FOR, RECOMPILE hoặc biến cục bộ.",
+      "summary": "Decoding the mystery of Stored Procedures that are unpredictably fast then slow: how SQL Server's Plan Cache stores plans, how the first parameter 'tricks' the Optimizer, and 3 thorough fixes using OPTIMIZE FOR, RECOMPILE, or local variables.",
       "summaryVi": "Giải mã bí ẩn Stored Procedure lúc nhanh lúc chậm bất thường: Cơ chế lưu trữ Plan Cache của SQL Server, cách tham số đầu tiên 'đánh lừa' Optimizer và 3 giải pháp khắc phục triệt để bằng OPTIMIZE FOR, RECOMPILE hoặc biến cục bộ.",
       "tags": [
         "sql-server",
@@ -175,13 +175,13 @@
       ],
       "sections": [
         {
-          "heading": "1. Cơ Chế Parameter Sniffing & Kịch Bản Thảm Họa Trên Production",
+          "heading": "1. The Parameter Sniffing Mechanism & a Disaster Scenario in Production",
           "headingVi": "1. Cơ Chế Parameter Sniffing & Kịch Bản Thảm Họa Trên Production",
           "paragraphs": [
-            "Lần đầu tiên một Stored Procedure được thực thi sau khi khởi động hoặc xóa Plan Cache, SQL Server sẽ 'ngửi' (sniff) giá trị của các tham số đầu vào được truyền vào lần đó để xây dựng một Kế hoạch thực thi (Execution Plan) tối ưu nhất, và lưu kế hoạch này vào bộ nhớ **Plan Cache** để tái sử dụng cho các lần gọi sau.",
-            "Giả sử hệ thống có Stored Procedure: `dbo.GetOrdersByCustomer @CustomerId INT`:",
-            "  • **Kịch bản ngày thứ nhất**: Tham số truyền vào là Khách hàng VIP A có tới **800.000 đơn hàng**. Optimizer thấy số lượng dòng cực lớn nên chọn giải pháp **Clustered Index Scan + Hash Match Join** (quét tuần tự tối ưu cho tập dữ liệu khổng lồ). Kế hoạch này được lưu vào Plan Cache.",
-            "  • **Kịch bản ngày thứ hai**: Hàng ngàn khách hàng bình thường khác (mỗi người chỉ có 1-2 đơn hàng) gọi SP này. Thay vì dùng **Index Seek + Nested Loops** (chỉ tốn 1ms), SQL Server lại lôi Kế hoạch Scan 800.000 dòng trong Plan Cache ra chạy! Hệ quả: Mỗi câu query tìm 1 đơn hàng lại đè toàn bộ bảng ra Scan, khiến database tê liệt hoàn toàn!"
+            "The first time a Stored Procedure is executed after startup or after the Plan Cache is cleared, SQL Server 'sniffs' the values of the input parameters passed in that time to build the most optimal Execution Plan, and stores this plan in the **Plan Cache** memory for reuse in later calls.",
+            "Suppose the system has a Stored Procedure: `dbo.GetOrdersByCustomer @CustomerId INT`:",
+            "  • **Day one scenario**: The parameter passed in is VIP Customer A, who has **800,000 orders**. The Optimizer sees the huge row count and chooses **Clustered Index Scan + Hash Match Join** (sequential scan optimal for a massive data set). This plan is stored in the Plan Cache.",
+            "  • **Day two scenario**: Thousands of other ordinary customers (each with only 1-2 orders) call this SP. Instead of using **Index Seek + Nested Loops** (costing only 1ms), SQL Server pulls out the 800,000-row Scan plan from the Plan Cache and runs it! Result: Every query looking for 1 order scans the entire table, completely paralyzing the database!"
           ],
           "paragraphsVi": [
             "Lần đầu tiên một Stored Procedure được thực thi sau khi khởi động hoặc xóa Plan Cache, SQL Server sẽ 'ngửi' (sniff) giá trị của các tham số đầu vào được truyền vào lần đó để xây dựng một Kế hoạch thực thi (Execution Plan) tối ưu nhất, và lưu kế hoạch này vào bộ nhớ **Plan Cache** để tái sử dụng cho các lần gọi sau.",
@@ -189,13 +189,13 @@
             "  • **Kịch bản ngày thứ nhất**: Tham số truyền vào là Khách hàng VIP A có tới **800.000 đơn hàng**. Optimizer thấy số lượng dòng cực lớn nên chọn giải pháp **Clustered Index Scan + Hash Match Join** (quét tuần tự tối ưu cho tập dữ liệu khổng lồ). Kế hoạch này được lưu vào Plan Cache.",
             "  • **Kịch bản ngày thứ hai**: Hàng ngàn khách hàng bình thường khác (mỗi người chỉ có 1-2 đơn hàng) gọi SP này. Thay vì dùng **Index Seek + Nested Loops** (chỉ tốn 1ms), SQL Server lại lôi Kế hoạch Scan 800.000 dòng trong Plan Cache ra chạy! Hệ quả: Mỗi câu query tìm 1 đơn hàng lại đè toàn bộ bảng ra Scan, khiến database tê liệt hoàn toàn!"
           ],
-          "codeTitle": "3 Chiến lược điều trị dứt điểm Parameter Sniffing trong T-SQL",
+          "codeTitle": "3 strategies to cure Parameter Sniffing for good in T-SQL",
           "codeLanguage": "sql",
           "codeContent": "-- GIẢI PHÁP 1: Dùng Gợi Ý OPTION (OPTIMIZE FOR UNKNOWN)\nCREATE OR ALTER PROCEDURE dbo.usp_GetOrdersByCustomer\n    @CustomerId INT\nAS\nBEGIN\n    SELECT OrderId, OrderDate, TotalAmount\n    FROM dbo.Orders\n    WHERE CustomerId = @CustomerId\n    OPTION (OPTIMIZE FOR (@CustomerId UNKNOWN));\nEND;\nGO\n\n-- GIẢI PHÁP 2: Dùng OPTION (RECOMPILE)\nCREATE OR ALTER PROCEDURE dbo.usp_GenerateComplexReport\n    @StartDate DATETIME2,\n    @TenantId INT\nAS\nBEGIN\n    SELECT * FROM dbo.FinancialLedger\n    WHERE TenantId = @TenantId AND CreatedAt >= @StartDate\n    OPTION (RECOMPILE);\nEND;\nGO\n\n-- GIẢI PHÁP 3: Gán Tham Số Vào Biến Cục Bộ\nCREATE OR ALTER PROCEDURE dbo.usp_GetSafeOrders\n    @CustomerId INT\nAS\nBEGIN\n    DECLARE @LocalCustomerId INT = @CustomerId;\n    SELECT OrderId, OrderDate, TotalAmount\n    FROM dbo.Orders\n    WHERE CustomerId = @LocalCustomerId;\nEND;",
           "calloutType": "tip",
-          "calloutTitle": "Lệnh xóa Plan Cache khẩn cấp khi Production bị nghẽn",
+          "calloutTitle": "Emergency command to clear the Plan Cache when Production is bottlenecked",
           "calloutTitleVi": "Lệnh xóa Plan Cache khẩn cấp khi Production bị nghẽn",
-          "calloutText": "Khi phát hiện một Stored Procedure đang chạy chậm bất thường do dính Bad Plan, thay vì Restart SQL Server, bạn có thể xóa riêng plan của SP đó bằng lệnh: `ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE;` hoặc tìm `plan_handle` qua `sys.dm_exec_query_stats` để xóa chính xác mục tiêu bằng `DBCC FREEPROCCACHE(plan_handle)`.",
+          "calloutText": "When you find a Stored Procedure running abnormally slowly because of a Bad Plan, instead of restarting SQL Server, you can clear just that SP's plan with: `ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE;` or find the `plan_handle` via `sys.dm_exec_query_stats` to remove the exact target with `DBCC FREEPROCCACHE(plan_handle)`.",
           "calloutTextVi": "Khi phát hiện một Stored Procedure đang chạy chậm bất thường do dính Bad Plan, thay vì Restart SQL Server, bạn có thể xóa riêng plan của SP đó bằng lệnh: `ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE;` hoặc tìm `plan_handle` qua `sys.dm_exec_query_stats` để xóa chính xác mục tiêu bằng `DBCC FREEPROCCACHE(plan_handle)`."
         }
       ],

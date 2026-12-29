@@ -650,11 +650,7 @@ public partial class DevLearning
     };
 
     // Filter + order by the same rank the badge shows.
-    private int LevelOrder(DevArticle a)
-    {
-        var o = a.LevelOrder;
-        return o is >= 1 and <= 4 ? o : GetLevelRank(a);
-    }
+    private int LevelOrder(DevArticle a) => GetLevelRank(a);
 
     private string LessonNumber(DevArticle a)
     {

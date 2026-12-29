@@ -104,6 +104,23 @@ public class DevLearningJsonTest
         }
     }
 
+    [Fact]
+    public void TestCalloutTypesRenderableAndCountBadgesMatch()
+    {
+        foreach (var s in DevLearningData.LoadIndex().SeriesList)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(s.Badge, @"^(\d+) Bài Viết$");
+            if (m.Success) Assert.Equal(s.Articles.Count, int.Parse(m.Groups[1].Value));
+
+            foreach (var sec in DevLearningData.LoadSeries(s.Id).Articles.SelectMany(a => a.Sections))
+            {
+                Assert.Equal(sec.Paragraphs.Count, sec.ParagraphsVi.Count);
+                if (!string.IsNullOrEmpty(sec.CalloutType))
+                    Assert.Contains(sec.CalloutType, new[] { "tip", "warning", "info" });
+            }
+        }
+    }
+
     [Theory]
     [InlineData(@"Dev $\rightarrow$ Staging", "Dev → Staging")]
     [InlineData(@"Dev $\\rightarrow$ Staging", "Dev → Staging")]
