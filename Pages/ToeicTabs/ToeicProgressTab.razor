@@ -56,6 +56,12 @@
                 <div class="bar"><span style="width:@Pct(_part56Learned.Count, _part56Total)%"></span></div>
                 <span class="hint">@L["ToeicProgress_Part56Hint", _part56Srs.Count, _part56Due]</span>
             </div>
+            <div class="toeic-progress-card">
+                <span class="label">@L["ToeicProgress_Part34Title"]</span>
+                <span class="value">@_part34Learned.Count<small>/@_part34Total</small></span>
+                <div class="bar"><span style="width:@Pct(_part34Learned.Count, _part34Total)%"></span></div>
+                <span class="hint">@L["ToeicProgress_Part34Hint", _part34Srs.Count, _part34Due]</span>
+            </div>
         </div>
 
         <div class="toeic-progress-actions">
@@ -127,6 +133,10 @@
     private Dictionary<string, SrsEntry> _part56Srs = new();
     private int _part56Total;
     private int _part56Due => _part56Srs.Values.Count(e => e.Due.Date <= DateTime.UtcNow.Date);
+    private HashSet<string> _part34Learned = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, SrsEntry> _part34Srs = new();
+    private int _part34Total;
+    private int _part34Due => _part34Srs.Values.Count(e => e.Due.Date <= DateTime.UtcNow.Date);
 
     private int _totalWords => Data.VocabCategories.Sum(c => c.Items.Count);
     private int _grammarTotal => Data.GrammarTopics.Sum(t => t.MiniQuiz.Count);
@@ -202,6 +212,14 @@
             var part56SrsRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_part56_srs");
             if (!string.IsNullOrEmpty(part56SrsRaw))
                 _part56Srs = JsonSerializer.Deserialize<Dictionary<string, SrsEntry>>(part56SrsRaw) ?? new();
+
+            var part34LearnedRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_part34_learned");
+            if (!string.IsNullOrEmpty(part34LearnedRaw))
+                _part34Learned = (JsonSerializer.Deserialize<List<string>>(part34LearnedRaw) ?? new()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var part34SrsRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_part34_srs");
+            if (!string.IsNullOrEmpty(part34SrsRaw))
+                _part34Srs = JsonSerializer.Deserialize<Dictionary<string, SrsEntry>>(part34SrsRaw) ?? new();
         }
         catch { }
         finally
@@ -210,6 +228,12 @@
             {
                 var part56 = await Http.GetFromJsonAsync<ToeicPart56Data>("sample-data/toeic-part56.vi.json");
                 if (part56 != null) _part56Total = part56.WordGroups.Count + part56.CommonPhrases.Count;
+            }
+            catch { }
+            try
+            {
+                var part34 = await Http.GetFromJsonAsync<ToeicPart34Data>("sample-data/toeic-part34.vi.json");
+                if (part34 != null) _part34Total = part34.Items.Count;
             }
             catch { }
             _loading = false;
@@ -234,7 +258,9 @@
                 ["toeic_activity_days"] = JsonSerializer.SerializeToElement(_activityDays),
                 ["toeic_mastered_traps"] = await ReadRawElementAsync("toeic_mastered_traps"),
                 ["toeic_part56_learned"] = JsonSerializer.SerializeToElement(_part56Learned.OrderBy(x => x).ToList()),
-                ["toeic_part56_srs"] = JsonSerializer.SerializeToElement(_part56Srs)
+                ["toeic_part56_srs"] = JsonSerializer.SerializeToElement(_part56Srs),
+                ["toeic_part34_learned"] = JsonSerializer.SerializeToElement(_part34Learned.OrderBy(x => x).ToList()),
+                ["toeic_part34_srs"] = JsonSerializer.SerializeToElement(_part34Srs)
             };
             var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
             await JS.InvokeVoidAsync("toeicProgress.download", $"toeic-progress-{DateTime.UtcNow:yyyyMMdd}.json", json);
@@ -273,7 +299,7 @@
             var json = await reader.ReadToEndAsync();
             using var doc = JsonDocument.Parse(json);
             var imported = 0;
-            foreach (var key in new[] { "toeic_learned_words", "toeic_srs", "toeic_grammar_quiz_answers", "toeic_mock_history", "toeic_activity_days", "toeic_mastered_traps", "toeic_part56_learned", "toeic_part56_srs" })
+            foreach (var key in new[] { "toeic_learned_words", "toeic_srs", "toeic_grammar_quiz_answers", "toeic_mock_history", "toeic_activity_days", "toeic_mastered_traps", "toeic_part56_learned", "toeic_part56_srs", "toeic_part34_learned", "toeic_part34_srs" })
             {
                 if (doc.RootElement.TryGetProperty(key, out var value) && value.ValueKind != JsonValueKind.Null)
                 {
