@@ -5,6 +5,8 @@
 
 @{
     var report = BrokerCashFlowCalculator.Compute(Portfolio);
+    // ponytail: a symbol with no quote yet is valued at average cost; refine when live prices are guaranteed.
+    var holdings = Portfolio.Positions.Sum(p => p.MarketValueVnd(Quotes.TryGetValue(p.Symbol, out var q) ? q : p.AvgBuy) ?? 0m);
 }
 
 @if (_tcbsCash is not null || _tcbsRows.Count > 0)
@@ -53,6 +55,14 @@
             <div class="broker-stat-card broker-stat-card-primary @(report.NetCashFlow >= 0 ? "positive" : "negative")">
                 <span class="broker-stat-card-label">@L["Trading_BrokerCash_Net"]</span>
                 <span class="broker-stat-card-value">@BrokerFormat.Vnd(report.NetCashFlow)</span>
+            </div>
+            <div class="broker-stat-card">
+                <span class="broker-stat-card-label">@L["Trading_BrokerCash_Holdings"]</span>
+                <span class="broker-stat-card-value">@BrokerFormat.VndPlain(holdings)</span>
+            </div>
+            <div class="broker-stat-card broker-stat-card-primary @(report.NetCashFlow + holdings >= 0 ? "positive" : "negative")">
+                <span class="broker-stat-card-label">@L["Trading_BrokerCash_NetWithHoldings"]</span>
+                <span class="broker-stat-card-value">@BrokerFormat.Vnd(report.NetCashFlow + holdings)</span>
             </div>
         </div>
 
@@ -138,6 +148,7 @@
 
 @code {
     [Parameter, EditorRequired] public BrokerPortfolio Portfolio { get; set; } = new();
+    [Parameter] public Dictionary<string, decimal> Quotes { get; set; } = new();
 
     private bool _expanded;
     private string _monthFilter = "";
