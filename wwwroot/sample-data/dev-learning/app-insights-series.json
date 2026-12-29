@@ -1,7 +1,7 @@
 {
   "id": "app-insights-series",
   "category": "cloud",
-  "title": "Azure Application Insights Masterclass in .NET: TelemetryClient, KQL & OpenTelemetry",
+  "title": "Azure Application Insights Masterclass in .NET: Performance Monitoring (APM), KQL & OpenTelemetry",
   "titleVi": "Chuyên Đề Azure Application Insights: Giám Sát Hiệu Năng (APM), KQL & OpenTelemetry trong .NET",
   "icon": "bi-graph-up-arrow",
   "color": "#0078d4",
@@ -370,7 +370,7 @@
           "paragraphs": [
             "To ensure absolute financial safety, set a **Daily Cap** in the Azure Portal:",
             "- Go to the Application Insights resource → select **Usage and estimated costs** → select **Daily cap**.",
-            "- Set the limit: for example 2 GB/day. If an endless incident (infinite loop log) pushes more than 2 GB in a day, Azure automatically stops ingesting data and sends a warning email to administrators, avoiding unexpected charges.",
+            "- Set the limit: for example 2 GB/day. If a runaway incident (infinite loop log) pushes more than 2 GB in a day, Azure automatically stops ingesting data and sends a warning email to administrators, avoiding unexpected charges.",
             "- Set up **Data Retention**: set the retention period to 30 days (free) or 90 days instead of leaving it at 730 days (2 years)."
           ],
           "paragraphsVi": [
@@ -453,7 +453,7 @@
           "paragraphsVi": [
             "Dưới đây là 4 câu truy vấn KQL thực chiến mà mọi kỹ sư On-call đều phải lưu vào bookmark trình duyệt:"
           ],
-          "codeTitle": "A set of 4 real-world KQL queries for when the system has an incident",
+          "codeTitle": "4 real-world KQL queries for incident investigation",
           "codeLanguage": "sql",
           "codeContent": "// CÂU 1: Tìm Top 5 Endpoint chậm nhất hệ thống theo phân vị p95 và p99\nrequests\n| where timestamp > ago(1h)\n| where success == true\n| summarize \n    RequestCount = count(),\n    AvgDuration = avg(duration),\n    P95_Duration = percentile(duration, 95),\n    P99_Duration = percentile(duration, 99)\n    by name\n| where RequestCount > 10\n| order by P95_Duration desc\n| take 5\n\n// CÂU 2: Gom nhóm lỗi Exception nhiều nhất trong 4 giờ qua kèm mẫu lỗi\nexceptions\n| where timestamp > ago(4h)\n| summarize \n    ErrorCount = count(), \n    SampleMessage = any(innermostMessage), \n    LastSeen = max(timestamp) \n    by problemId, type\n| order by ErrorCount desc\n\n// CÂU 3: Tìm Dependency nghẽn (SQL Query hoặc HTTP Call bên ngoài chạy quá 3 giây)\ndependencies\n| where timestamp > ago(2h)\n| where duration > 3000\n| project timestamp, target, type, name, duration, operation_Id\n| order by duration desc\n\n// CÂU 4: Vẽ biểu đồ tỷ lệ lỗi theo từng 5 phút (Error Rate Timechart)\nrequests\n| where timestamp > ago(12h)\n| summarize \n    Total = count(),\n    Failed = countif(success == false)\n    by bin(timestamp, 5m)\n| extend FailureRate = (Failed * 100.0) / Total\n| render timechart",
           "calloutType": "info",

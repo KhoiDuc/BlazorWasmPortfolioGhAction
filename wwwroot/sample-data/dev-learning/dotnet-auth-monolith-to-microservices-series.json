@@ -71,9 +71,9 @@
           "codeLanguage": "csharp",
           "codeContent": "// 1. Tự động áp dụng kiểm tra Anti-Forgery Token cho TẤT CẢ các phương thức POST, PUT, DELETE\nbuilder.Services.AddControllersWithViews(options =>\n{\n    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());\n});\n\n// 2. Trong Form HTML Razor (Tự động sinh hidden input __RequestVerificationToken):\n// <form asp-action=\"TransferMoney\" method=\"post\">\n//     @Html.AntiForgeryToken()\n//     <input name=\"amount\" value=\"500\" />\n//     <button type=\"submit\">Chuyển Tiền</button>\n// </form>\n\n// 3. Trong Controller C#:\n[HttpPost]\n[ValidateAntiForgeryToken] // Kiểm tra token mã hóa khớp với cookie chống CSRF\npublic async Task<IActionResult> TransferMoney(decimal amount)\n{\n    // Xử lý chuyển tiền an toàn 100% không sợ giả mạo request\n    return Ok();\n}",
           "calloutType": "warning",
-          "calloutTitle": "SameSite=None Requires Explicit CSRF Defenses",
+          "calloutTitle": "Warning: Never Use SameSite=None Carelessly",
           "calloutTitleVi": "Cảnh Báo: Tuyệt Đối Không Dùng SameSite=None Bừa Bãi",
-          "calloutText": "Setting 'SameSite = SameSiteMode.None' disables browser-level cross-origin cookie restrictions entirely. Only use this if your API is specifically designed to be embedded in third-party iframes, and ensure strict Anti-Forgery token or custom header checks (e.g. X-Requested-With) are rigorously verified.",
+          "calloutText": "Setting 'SameSite = SameSiteMode.None' disables browser-level cross-origin cookie restrictions entirely. Only use this if your website must be embedded in third-party iframes, and always keep Anti-Forgery token protection or strict custom header checks rigorously enforced.",
           "calloutTextVi": "Thiết lập 'SameSite = SameSiteMode.None' sẽ vô hiệu hóa hoàn toàn hàng rào bảo vệ chống cross-site của trình duyệt. Chỉ sử dụng tùy chọn này nếu trang web của bạn bắt buộc phải nhúng trong iframe của bên thứ ba, và phải luôn có lớp bảo vệ Anti-Forgery Token hoặc kiểm tra Header tùy biến chặt chẽ."
         },
         {
@@ -82,7 +82,7 @@
           "paragraphs": [
             "When your Monolith scales from 1 server to a load-balanced cluster of 5 servers behind NGINX, standard Cookie Authentication instantly breaks. If Server A encrypts the cookie using its local in-memory machine key, Server B cannot decrypt it, resulting in users randomly getting logged out on every subsequent request.",
             "To resolve this, you must decouple two stateful elements: 1) Persist and synchronize the ASP.NET Core Data Protection cryptographic keyring in a centralized storage (such as Redis or Azure Blob Storage), and 2) Store user session data in a distributed cache like Redis.",
-            "With synchronized Data Protection keys and Redis distributed caching, any server in the cluster can seamlessly decrypt, validate, and renew authentication cookies, achieving linear horizontal scaling without sticky sessions."
+            "With synchronized Data Protection keys and Redis distributed caching, any server in the cluster can seamlessly decrypt, validate, and renew authentication cookies, allowing unlimited horizontal scaling without sticky sessions."
           ],
           "paragraphsVi": [
             "Khi ứng dụng Monolith mở rộng từ 1 máy chủ lên cụm 5 máy chủ phía sau NGINX, cơ chế Cookie Authentication mặc định sẽ bị gãy vụn. Nếu Máy chủ A mã hóa cookie bằng khóa riêng lưu trong RAM cục bộ của nó, Máy chủ B sẽ không thể giải mã được, khiến người dùng bị văng đăng nhập liên tục sau mỗi lần F5 hoặc chuyển trang.",
@@ -125,7 +125,7 @@
       ],
       "sections": [
         {
-          "heading": "1. Why SPAs & Mobile Apps Break Monolithic Sessions: The Rise of Stateless JWT",
+          "heading": "1. Why SPAs & Mobile Apps Need Stateless Authentication: JWT Anatomy (RFC 7519)",
           "headingVi": "1. Vì Sao SPA & Mobile Đòi Hỏi Stateless Authentication? Giải Phẫu JWT (RFC 7519)",
           "paragraphs": [
             "As architectures evolve toward decoupled Single Page Applications (React, Vue, Blazor WASM) and Native Mobile Apps (iOS, Android), traditional server-rendered sessions struggle. Mobile operating systems do not manage browser cookies transparently, cross-origin API calls trigger complex CORS preflight checks, and querying a centralized database on every single API request creates severe database bottlenecks.",
@@ -143,16 +143,16 @@
           "calloutType": "warning",
           "calloutTitle": "Beware of the Stateless Revocation Paradox",
           "calloutTitleVi": "Nghịch Lý Của Stateless: Không Thể Thu Hồi Token Bị Lộ Ngay Lập Tức",
-          "calloutText": "The biggest strength of JWT is also its greatest danger: because servers do not check a database, if an Access Token is stolen, the attacker can use it freely until it expires. Never issue long-lived Access Tokens (keep them strictly between 5 to 15 minutes).",
+          "calloutText": "The biggest strength of JWT is also its greatest danger: because servers do not check a database, if an Access Token is stolen, the attacker can use it freely until it expires. Never issue long-lived Access Tokens (keep them between 5 and 15 minutes).",
           "calloutTextVi": "Ưu điểm lớn nhất của JWT cũng chính là hiểm họa lớn nhất: vì máy chủ không kiểm tra database khi xác thực, nếu một Access Token bị kẻ gian đánh cắp, chúng có thể sử dụng hợp lệ cho đến khi token hết hạn. Tuyệt đối không cấp Access Token sống lâu (chỉ nên từ 5 đến 15 phút)."
         },
         {
-          "heading": "2. OAuth 2.1 Refresh Token Rotation (RTR): Catching Token Theft in the Act",
+          "heading": "2. Refresh Token Rotation (RTR) & Hashing Tokens to Protect the Database",
           "headingVi": "2. Cơ Chế Refresh Token Rotation (RTR) & Băm Token Bảo Vệ Cơ Sở Dữ Liệu",
           "paragraphs": [
             "To balance usability and security, modern architectures use a dual-token system: a short-lived Access Token (10 minutes) and a long-lived Refresh Token (7 days). When the Access Token expires, the client silently presents the Refresh Token to obtain a fresh Access Token.",
-            "However, what happens if the Refresh Token itself is intercepted? OAuth 2.1 mandates 'Refresh Token Rotation' (RTR). Every time a Refresh Token is redeemed, the server immediately invalidates it and issues a brand-new Refresh Token, maintaining an unbroken cryptographic 'Token Family'.",
-            "If a malicious actor steals a Refresh Token and tries to redeem it after the legitimate user already rotated it, the server detects a 'Replay Attack'. The system instantly revokes the entire Token Family, invalidating all active sessions for that account and forcing a full re-login."
+            "However, what happens if the Refresh Token itself is intercepted? OAuth 2.1 mandates 'Refresh Token Rotation' (RTR). Every time a Refresh Token is redeemed, the server immediately invalidates it and issues a brand-new Refresh Token, maintaining a linked lineage known as a 'Token Family'.",
+            "If a malicious actor steals a Refresh Token and tries to redeem it after the legitimate user already rotated it, the server detects a 'Replay Attack'. The system instantly revokes the entire Token Family, invalidating all active sessions for that account."
           ],
           "paragraphsVi": [
             "Để cân bằng giữa trải nghiệm người dùng và tính bảo mật, hệ thống hiện đại áp dụng mô hình 2 token: Access Token sống ngắn (10 phút) và Refresh Token sống dài (7 ngày). Khi Access Token hết hạn, client âm thầm gửi Refresh Token lên server để nhận lại Access Token mới mà người dùng không bị văng ra.",
@@ -163,9 +163,9 @@
           "codeLanguage": "csharp",
           "codeContent": "public async Task<TokenResponse> RotateTokenAsync(string rawRefreshToken, string ipAddress)\n{\n    // 1. Luôn băm Refresh Token bằng SHA-256 trước khi tìm kiếm trong Database\n    var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawRefreshToken)));\n    var existingToken = await _db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == tokenHash);\n\n    if (existingToken == null)\n        throw new SecurityTokenException(\"Token không tồn tại hoặc không hợp lệ.\");\n\n    // 2. PHÁT HIỆN TẤN CÔNG REPLAY: Token đã từng bị thu hồi nhưng lại được gửi lên lần nữa!\n    if (existingToken.IsRevoked)\n    {\n        // Kẻ trộm đang cố dùng token cũ! HỦY TOÀN BỘ GIA ĐÌNH TOKEN CỦA TÀI KHOẢN NÀY!\n        await RevokeEntireTokenFamilyAsync(existingToken.FamilyId, \"Phát hiện Replay Attack - Nghi vấn lộ Token\");\n        throw new SecurityException(\"Cảnh báo bảo mật: Phiên đăng nhập đã bị vô hiệu hóa toàn bộ.\");\n    }\n\n    // 3. Vô hiệu hóa token hiện tại\n    existingToken.IsRevoked = true;\n    existingToken.RevokedAt = DateTime.UtcNow;\n\n    // 4. Sinh cặp Token mới và gắn vào cùng FamilyId\n    var newRawRefreshToken = GenerateCryptoRandomString(64);\n    var newTokenRecord = new RefreshToken\n    {\n        FamilyId = existingToken.FamilyId,\n        UserId = existingToken.UserId,\n        TokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(newRawRefreshToken))),\n        ExpiresAt = DateTime.UtcNow.AddDays(7),\n        CreatedByIp = ipAddress\n    };\n\n    _db.RefreshTokens.Add(newTokenRecord);\n    await _db.SaveChangesAsync();\n\n    var newAccessToken = _jwtService.GenerateAccessToken(existingToken.UserId);\n    return new TokenResponse(newAccessToken, newRawRefreshToken);\n}",
           "calloutType": "tip",
-          "calloutTitle": "Never Store Raw Refresh Tokens in Plaintext",
+          "calloutTitle": "Always Hash Refresh Tokens with SHA-256 Before Saving to the DB",
           "calloutTitleVi": "Bắt Buộc Băm Refresh Token Bằng SHA-256 Trước Khi Lưu DB",
-          "calloutText": "Treat Refresh Tokens with the exact same gravity as user passwords. Always hash them with SHA-256 before persisting to your database. If an attacker dumps your SQL database via an injection vulnerability, hashed tokens cannot be used to forge authentication requests.",
+          "calloutText": "Treat Refresh Tokens with the same level of care as user passwords. Always hash them with SHA-256 before persisting to your database. If an attacker dumps your SQL database via an injection vulnerability, hashed tokens cannot be exchanged for new Access Tokens.",
           "calloutTextVi": "Hãy đối xử với Refresh Token với mức độ nghiêm ngặt tương tự như mật khẩu người dùng. Luôn băm bằng thuật toán SHA-256 trước khi lưu vào Database hoặc Redis. Nếu cơ sở dữ liệu bị rò rỉ qua lỗ hổng SQL Injection, kẻ tấn công cũng không thể mang các chuỗi băm đó đi đổi lấy Access Token mới."
         },
         {
@@ -174,7 +174,7 @@
           "paragraphs": [
             "Where should a Single Page Application store tokens? Storing tokens in browser 'localStorage' or 'sessionStorage' is notoriously hazardous: any Cross-Site Scripting (XSS) vulnerability (even in a third-party npm package) gives attackers single-line access: 'localStorage.getItem(\"token\")'.",
             "The hardened approach is storing the long-lived Refresh Token inside a 'SameSite=Strict, HttpOnly, Secure' Cookie. JavaScript cannot read this cookie; the browser automatically presents it only to the '/api/auth/refresh' endpoint.",
-            "The short-lived Access Token is kept strictly in-memory (in a JavaScript variable or state management store). When the page refreshes, the app silently calls '/api/auth/refresh' to retrieve a fresh in-memory Access Token without ever exposing long-lived credentials to DOM-based script attacks."
+            "The short-lived Access Token (10 minutes) is kept strictly in-memory (in a JavaScript variable or state management store). When the page refreshes, the app silently calls '/api/auth/refresh' to retrieve a fresh in-memory Access Token without ever exposing session credentials to script-based malware attacks."
           ],
           "paragraphsVi": [
             "Trình duyệt nên lưu trữ Token ở đâu là câu hỏi gây tranh cãi lớn nhất. Lưu token trong 'localStorage' hoặc 'sessionStorage' tiềm ẩn rủi ro tử huyệt: bất kỳ một lỗ hổng XSS nào (thậm chí xuất phát từ một thư viện npm bên thứ ba) cũng cho phép kẻ gian chỉ bằng 1 dòng lệnh JavaScript cướp sạch token: 'localStorage.getItem(\"token\")'.",
@@ -187,7 +187,7 @@
           "calloutType": "warning",
           "calloutTitle": "Never Store Access Tokens in LocalStorage in Production",
           "calloutTitleVi": "Cảnh Báo: Tuyệt Đối Tránh Lưu Token Trong LocalStorage Trên Production",
-          "calloutText": "Over 80% of Web security breaches targeting client tokens originate from XSS reading localStorage. Storing credentials in HttpOnly cookies or utilizing the BFF pattern eliminates this attack vector completely.",
+          "calloutText": "Over 80% of session hijacking attacks against clients originate from XSS reading localStorage. Storing credentials in HttpOnly cookies or utilizing the BFF pattern eliminates this attack vector completely.",
           "calloutTextVi": "Hơn 80% các vụ tấn công đánh cắp phiên đăng nhập nhắm vào client bắt nguồn từ việc hacker đọc trộm localStorage qua XSS. Sử dụng HttpOnly Cookie hoặc mẫu thiết kế BFF sẽ loại bỏ hoàn toàn bề mặt tấn công nguy hiểm này."
         }
       ],
@@ -204,7 +204,7 @@
       "titleVi": "Tập Trung Hóa Định Danh Với OAuth 2.0 & OIDC: Tự Host (OpenIddict/Keycloak) vs Dùng Đám Mây (Auth0/Okta)",
       "readingTime": "18 phút đọc",
       "publishedDate": "26/10/2026",
-      "summary": "Solve the multi-service identity fragmentation crisis: Stop maintaining scattered Users tables across 15 microservices. Master OpenID Connect (OIDC) & OAuth 2.0 foundations, contrast Self-Hosted solutions (OpenIddict in C#, Keycloak in Docker) with Cloud-Managed IdPs (Auth0, Okta, Microsoft Entra ID), and automate JWT public-key validation via JWKS endpoints.",
+      "summary": "Solve the multi-service identity fragmentation crisis: Stop maintaining scattered Users tables across 10 microservices. Master OpenID Connect (OIDC) & OAuth 2.0 foundations, contrast Self-Hosted solutions (OpenIddict in C#, Keycloak in Docker) with Cloud-Managed IdPs (Auth0, Okta, Microsoft Entra ID), and automate JWT public-key validation via JWKS endpoints.",
       "summaryVi": "Giải quyết bài toán 10 microservices không thể dùng chung 10 bảng Users: Chuẩn OpenID Connect (OIDC) & OAuth 2.0, vai trò Identity Provider (IdP) độc lập. So sánh trực diện Tự host (OpenIddict thuần .NET, Keycloak Docker) vs Đám mây quản trị sẵn (Auth0, Okta, Microsoft Entra ID). Cấu hình xác thực tự động qua endpoint JWKS.",
       "tags": [
         "OAuth 2.0",
@@ -221,7 +221,7 @@
           "heading": "1. The Microservices Identity Crisis: Decoupling Authentication from Authorization",
           "headingVi": "1. Cuộc Khủng Hoảng Định Danh Trong Microservices: Tách Rời AuthN Khỏi AuthZ",
           "paragraphs": [
-            "When an engineering organization splits a monolith into 15 independent microservices, a recurring anti-pattern emerges: each microservice creates its own 'Users' table, manages its own password hashing, and attempts to authenticate users independently. This leads to configuration drift, duplicate credentials, security patch nightmares, and impossible Single Sign-On (SSO).",
+            "When an engineering organization splits a monolith into dozens of independent microservices, a recurring anti-pattern emerges: each microservice creates its own 'Users' table, manages its own password hashing, and attempts to authenticate users independently. This leads to configuration drift, duplicate credentials, security patch nightmares, and impossible Single Sign-On (SSO).",
             "The architectural remedy is a Centralized Identity Provider (IdP) operating on OpenID Connect (OIDC) and OAuth 2.0. Authentication ('AuthN' - verifying WHO the user is) is completely delegated to the IdP. Microservices act strictly as Resource Servers, focusing purely on Authorization ('AuthZ' - verifying WHAT the user is allowed to do).",
             "The gold-standard protocol is Authorization Code Flow with PKCE (Proof Key for Code Exchange). Users authenticate at the IdP's login page, MFA is evaluated, and the IdP issues cryptographically signed Access Tokens (RS256) which downstream microservices validate statelessly."
           ],
@@ -244,8 +244,8 @@
           "headingVi": "2. Ma Trận Quyết Định: Tự Host (OpenIddict/Keycloak) vs Đám Mây (Auth0/Okta)",
           "paragraphs": [
             "When choosing an IdP, engineering teams face a crucial architectural crossroad: host their own identity server or purchase a cloud-managed SaaS IdP.",
-            "Self-Hosted OpenIddict is an open-source, flexible, high-performance OAuth 2.0 / OIDC framework built natively for ASP.NET Core and EF Core. It gives complete code-level customization with zero licensing costs. Keycloak (by Red Hat) is a battle-tested enterprise standalone Docker server providing out-of-the-box user federation (LDAP/Active Directory), administrative UIs, and realm management.",
-            "Cloud-Managed IdPs like Auth0 and Okta offer zero maintenance, 99.99% SLA uptime, automated anomaly detection (blocking credential stuffing attacks), and turnkey biometric WebAuthn/Passkey integration. However, their monthly pricing scales sharply as Monthly Active Users (MAU) climb into the tens of thousands."
+            "Self-Hosted OpenIddict is an open-source, flexible, high-performance OAuth 2.0 / OIDC framework built natively for ASP.NET Core and EF Core. It gives deep code-level customization, 100% control over the database, and zero licensing costs. Keycloak (by Red Hat) is a battle-tested enterprise standalone Docker server providing out-of-the-box user federation (LDAP/Active Directory), administrative UIs, and realm management.",
+            "Cloud-Managed IdPs like Auth0 and Okta offer zero maintenance, 99.99% SLA uptime, automated anomaly detection, and turnkey biometric WebAuthn/Passkey integration. However, their monthly pricing scales sharply as Monthly Active Users (MAU) climb into the tens of thousands."
           ],
           "paragraphsVi": [
             "Khi lựa chọn Identity Provider, đội ngũ kiến trúc đứng trước ngã rẽ quan trọng: Tự vận hành máy chủ định danh (Self-Hosted) hay mua dịch vụ SaaS trên đám mây (Cloud-Managed IdP).",
@@ -258,7 +258,7 @@
           "calloutType": "tip",
           "calloutTitle": "Data Sovereignty Law Considerations",
           "calloutTitleVi": "Yếu Tố Pháp Lý & Chủ Quyền Dữ Liệu (Data Sovereignty)",
-          "calloutText": "In regulated sectors (banking, healthcare, government), legal frameworks often forbid storing citizen identity and password hashes outside sovereign national borders. In these scenarios, self-hosting Keycloak or OpenIddict within local data centers is often legally mandated.",
+          "calloutText": "In regulated sectors (finance, banking, healthcare), legal frameworks often forbid storing citizen identity data and credentials outside sovereign national borders. In these scenarios, self-hosting Keycloak or OpenIddict within local data centers is often legally mandated.",
           "calloutTextVi": "Trong các ngành tài chính, ngân hàng và y tế, luật an ninh mạng quốc gia thường nghiêm cấm việc lưu trữ dữ liệu định danh và thông tin xác thực của công dân trên các đám mây đặt ngoài lãnh thổ. Trong trường hợp đó, tự host Keycloak hoặc OpenIddict tại các Data Center nội địa là yêu cầu pháp lý bắt buộc."
         },
         {
@@ -297,7 +297,7 @@
       "titleVi": "Bảo Mật Cửa Ngõ Microservices: Xác Thực Tầng API Gateway (Kong/YARP), Token Exchange & Giao Tiếp Nội Bộ mTLS",
       "readingTime": "19 phút đọc",
       "publishedDate": "26/10/2026",
-      "summary": "Eliminate redundant token validation across 40 microservices. Centralize edge authentication at the API Gateway (Kong, NGINX, YARP), securely forward user identity headers using HMAC internal signatures, implement Token Exchange (RFC 8693) for downscoped permissions, and secure service-to-service communication using OAuth 2.0 Client Credentials and Mutual TLS (mTLS).",
+      "summary": "Stop each microservice from validating tokens on its own. Centralize authentication at the API Gateway (Kong/YARP), convert Claims into secure internal Headers (HMAC internal signature), implement Token Exchange (RFC 8693), and secure service-to-service communication with OAuth 2.0 Client Credentials and Mutual TLS (mTLS).",
       "summaryVi": "Không để từng microservice tự đi validate token bên ngoài. Kiến trúc xác thực tập trung tại API Gateway (Kong/YARP), kỹ thuật chuyển đổi Claims sang Header nội bộ an toàn (HMAC Internal Signature), mô hình Token Exchange (RFC 8693) và bảo vệ giao tiếp liên dịch vụ (Service-to-Service) bằng OAuth2 Client Credentials & Mutual TLS (mTLS).",
       "tags": [
         "API Gateway",
@@ -313,8 +313,8 @@
           "heading": "1. Gateway-Level Authentication Offloading: Defense at the Perimeter",
           "headingVi": "1. Chốt Chặn Tiền Tuyến: Xác Thực Tập Trung Tại API Gateway",
           "paragraphs": [
-            "Allowing public internet traffic to penetrate directly into internal microservices is a catastrophic security vulnerability. If you have 40 microservices, each service must handle CORS, validate SSL, negotiate JWT signatures, and manage IP rate limits independently.",
-            "The battle-tested architectural pattern is Perimeter Authentication at the API Gateway (using tools like Kong or .NET YARP). The Gateway acts as the sole public-facing bastion: it inspects incoming requests, terminates SSL, validates the Bearer JWT against the IdP, enforces global rate-limiting, and rejects unauthorized traffic before it ever touches your internal network.",
+            "Allowing public internet traffic to penetrate directly into internal microservices is a serious architectural vulnerability. If you have 40 microservices, each service must handle CORS, check SSL certificates, validate JWT signatures, and independently block malicious IPs.",
+            "The standard architectural pattern is Perimeter Authentication at the API Gateway (using tools like Kong or .NET YARP). The Gateway acts as the sole public-facing bastion: it terminates SSL, validates the Bearer JWT against the IdP, enforces rate-limiting, and rejects unauthorized traffic before it ever touches your internal network.",
             "Once authenticated, the Gateway transforms the external token into trusted internal identity headers (such as 'X-User-Id', 'X-User-Roles', 'X-Tenant-Id') and proxies the request into the private microservice network."
           ],
           "paragraphsVi": [
@@ -328,7 +328,7 @@
           "calloutType": "warning",
           "calloutTitle": "Never Trust Raw Internal Headers Without Verification",
           "calloutTitleVi": "Cảnh Báo: Luôn Ký Bảo Vệ Header Nội Bộ Chống Giả Mạo",
-          "calloutText": "Never blindly trust 'X-User-Id' headers in backend services without verifying their origin. Malicious actors who breach perimeter routing could inject rogue 'X-User-Id: admin' headers. Always strip external X- headers at the gateway and use cryptographic HMAC signatures or internal mTLS.",
+          "calloutText": "Never blindly trust 'X-User-Id' headers in backend services without verifying their origin. If an attacker sends a request directly with an 'X-User-Id: admin' header, the system is compromised. Always strip external X- headers at the gateway and use cryptographic HMAC signatures or internal mTLS.",
           "calloutTextVi": "Tuyệt đối không nhắm mắt tin tưởng các header 'X-User-Id' ở các service phía sau mà không kiểm tra nguồn gốc. Nếu một kẻ tấn công gửi thẳng request kèm header 'X-User-Id: admin', hệ thống sẽ bị chiếm quyền. Hãy luôn xóa sạch các header X- gửi từ ngoài Internet tại Gateway và sử dụng chữ ký HMAC nội bộ hoặc mTLS."
         },
         {
@@ -384,7 +384,7 @@
           "headingVi": "1. Nan Đề Bảo Mật Của SPA: Vì Sao Public Client Không Bao Giờ Giữ Được Bí Mật?",
           "paragraphs": [
             "For years, standard industry guidance recommended Single Page Applications (React, Vue, Angular, Blazor WASM) act as OAuth 2.0 Public Clients using Authorization Code Flow with PKCE. Tokens were received directly in browser JavaScript and stored in memory or localStorage.",
-            "However, browser environments are inherently hostile and untrusted. Modern SPAs import hundreds of third-party npm dependencies; a single supply-chain injection vulnerability or XSS exploit grants attackers instant programmatic access to in-flight tokens.",
+            "However, browser environments are inherently hostile and untrusted. Modern SPAs import hundreds of third-party npm dependencies; a single supply-chain injection or XSS exploit lets attackers take control and exfiltrate tokens to their own servers.",
             "Furthermore, browsers cannot store Client Secrets. If an API requires a confidential client secret, embedding it in JavaScript exposes it to anyone using Chrome DevTools. The industry consensus (advocated by OWASP and OAuth Working Group) has shifted decisively toward the Backend-For-Frontend (BFF) Pattern."
           ],
           "paragraphsVi": [
@@ -406,9 +406,9 @@
           "headingVi": "2. Hiện Thực Hóa BFF Hoàn Chỉnh Với ASP.NET Core & YARP Reverse Proxy",
           "paragraphs": [
             "Implementing a BFF in .NET is exceptionally clean using Microsoft's YARP (Yet Another Reverse Proxy) alongside standard OpenID Connect middleware.",
-            "1) The BFF server initiates the OIDC flow as a true Confidential Client, securely storing the ClientSecret in server configuration.",
+            "1) The BFF server initiates the OIDC flow as a true Confidential Client, securely storing the ClientSecret in server environment variables.",
             "2) When the user logs in, the BFF saves the tokens in encrypted server session storage and responds to the browser with an encrypted '__Host-BFF-Session' cookie.",
-            "3) When the SPA makes an API call (e.g. 'GET /api/orders'), the browser includes the cookie. YARP's request transform interceptor validates the cookie, extracts the corresponding Access Token from backend cache, checks token expiration (triggering automated silent refresh via Refresh Token if expired), and attaches 'Authorization: Bearer <token>' before proxying to internal microservices."
+            "3) When the SPA makes an API call (e.g. 'GET /api/orders'), the browser includes the cookie. YARP's request transform interceptor validates the cookie, extracts the corresponding Access Token from backend cache, checks token expiration (triggering automated silent refresh via Refresh Token if near expiry), and attaches 'Authorization: Bearer <token>' before proxying to internal microservices."
           ],
           "paragraphsVi": [
             "Hiện thực hóa kiến trúc BFF trong hệ sinh thái .NET trở nên vô cùng mạnh mẽ và thanh lịch khi kết hợp thư viện Microsoft YARP (Yet Another Reverse Proxy) cùng middleware OpenID Connect tiêu chuẩn.",

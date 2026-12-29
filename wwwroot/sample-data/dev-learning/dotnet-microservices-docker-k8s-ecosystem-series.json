@@ -20,7 +20,7 @@
       "titleVi": "Containerization & Chuẩn OCI Tầng Sâu: Namespaces, cgroups v2, containerd, runc & Kỹ Thuật Đóng Gói Container Chuẩn Production",
       "readingTime": "16 phút đọc",
       "publishedDate": "25/10/2026",
-      "summary": "Look beyond Docker as a black box. Understand how Linux Kernel primitives (Namespaces, cgroups v2, OverlayFS) isolate processes, the Open Container Initiative (OCI) Image and Runtime specifications, how Docker CLI delegates to containerd and runc, and master production multi-stage Dockerfile packaging using Distroless/Chisel minimal base images.",
+      "summary": "Look beyond Docker as a black box. Understand how Linux Kernel primitives (Namespaces, cgroups v2, OverlayFS) isolate processes, the Open Container Initiative (OCI) Image and Runtime specifications, how the Docker CLI delegates to containerd and runc, and master production multi-stage Dockerfile packaging using Distroless/Chisel minimal base images that cut image size by up to 90% and eliminate CVE vulnerabilities.",
       "summaryVi": "Vượt ra ngoài việc xem Docker như một chiếc hộp đen thần bí. Nắm vững bản chất cô lập tiến trình của Linux Kernel (Namespaces, cgroups v2, OverlayFS), sự ra đời của chuẩn OCI (Open Container Initiative) tách biệt Image Spec và Runtime Spec, luồng thực thi Docker CLI → containerd → runc, cùng kỹ thuật tối ưu hóa Dockerfile đa tầng (Multi-stage build) kết hợp Distroless/Chisel giảm kích thước tới 90% và triệt tiêu lỗ hổng bảo mật CVE.",
       "tags": [
         "Docker",
@@ -38,7 +38,7 @@
           "paragraphs": [
             "A common misconception among developers is that containers are lightweight virtual machines. In reality, a container does not run a hypervisor, does not boot a guest operating system, and possesses no virtual hardware. A container is simply a standard Linux process isolated by the host Linux kernel using three core primitives: Namespaces, Control Groups (cgroups), and OverlayFS.",
             "Linux Namespaces partition kernel resources so that a process inside a container believes it has its own dedicated system. PID namespace ensures the process sees itself as PID 1; Mount namespace provides an isolated filesystem mount table; Network namespace gives a dedicated virtual ethernet interface (veth) and routing table; IPC and UTS namespaces isolate inter-process communication and hostnames.",
-            "Control Groups (specifically cgroups v2) enforce resource governance: restricting maximum CPU shares, capping memory ceilings to prevent Out-Of-Memory (OOM) cascades, and throttling disk I/O. OverlayFS combines read-only lower image layers with a thin writable container layer via Copy-on-Write (CoW), enabling instant startup and microscopic storage overhead."
+            "Control Groups (specifically cgroups v2) enforce resource governance: restricting maximum CPU shares, capping memory ceilings to prevent Out-Of-Memory (OOM) cascades, and throttling disk I/O. OverlayFS combines read-only lower image layers with a thin writable container layer via Copy-on-Write (CoW), enabling startup in just a few milliseconds."
           ],
           "paragraphsVi": [
             "Một hiểu lầm rất phổ biến của nhiều kỹ sư là coi container như một chiếc máy ảo (VM) thu nhỏ. Trên thực tế, container không có Hypervisor, không khởi động hệ điều hành khách (Guest OS) và không có phần cứng ảo hóa. Một container về bản chất chỉ là một tiến trình (process) Linux bình thường nhưng được cách ly bởi Kernel thông qua 3 trụ cột: Namespaces, Control Groups (cgroups) và OverlayFS.",
@@ -49,7 +49,7 @@
           "codeLanguage": "bash",
           "codeContent": "# 1. Kiểm tra các Namespaces mà một tiến trình Docker container đang sở hữu:\n# Lấy PID thực tế của container trên Linux Host:\nCONTAINER_PID=$(docker inspect --format '{{.State.Pid}}' my-web-app)\n\n# Liệt kê tất cả các namespace được ánh xạ trong thư mục /proc:\nls -l /proc/$CONTAINER_PID/ns\n# Kết quả:\n# ipc -> ipc:[4026532450]\n# mnt -> mnt:[4026532448]\n# net -> net:[4026532453]   <-- Card mạng ảo riêng biệt\n# pid -> pid:[4026532451]   <-- PID 1 bên trong, nhưng là $CONTAINER_PID trên Host!\n# uts -> uts:[4026532449]\n\n# 2. Quan sát giới hạn bộ nhớ qua cgroups v2 trên Host:\ncat /sys/fs/cgroup/system.slice/docker-*.scope/memory.max\n# Trả về giới hạn RAM tính bằng bytes (ví dụ: 536870912 = 512MB)\n\n# 3. Thử nghiệm tạo 'container thủ công' bằng lệnh unshare của Linux kernel:\nsudo unshare --fork --pid --mount-proc --net /bin/bash\n# Ngay lập tức, bạn ở trong một shell mới có PID = 1 và không thấy tiến trình của Host!",
           "calloutType": "warning",
-          "calloutTitle": "Root Inside Container is Root on Host Kernel",
+          "calloutTitle": "Root Inside a Container Can Compromise the Host",
           "calloutTitleVi": "Cảnh Báo Sống Còn: Quyền Root Trong Container Có Thể Xâm Nhập Host",
           "calloutText": "Because containers share the host Linux kernel directly, running an application as root inside a container grants potential root-level access to the host machine if a container escape vulnerability exists. Always create a dedicated non-root user (e.g. USER appuser) in your production Dockerfiles.",
           "calloutTextVi": "Vì container chia sẻ trực tiếp Kernel của máy chủ, việc chạy ứng dụng dưới quyền root bên trong container đồng nghĩa với nguy cơ kẻ tấn công chiếm toàn quyền kiểm soát Host nếu xảy ra lỗ hổng thoát container (Container Escape). Luôn khai báo user thường (ví dụ: USER appuser) trong Dockerfile Production."
@@ -58,9 +58,9 @@
           "heading": "2. The OCI Standard: How Docker CLI, containerd & runc Work Together",
           "headingVi": "2. Chuẩn OCI (Open Container Initiative): Docker, containerd & runc Liên Kết Thế Nào?",
           "paragraphs": [
-            "In the early days, Docker was a monolithic daemon combining image building, network routing, storage management, and process execution into a single binary. To foster an open ecosystem, Docker and industry leaders founded the Open Container Initiative (OCI) in 2015, establishing two critical open standards: the OCI Image Specification and the OCI Runtime Specification.",
+            "In the early days, Docker was a monolithic daemon combining image building, network routing, storage management, and process execution into a single binary. To break up that monopoly and standardize the industry, Docker and industry leaders founded the Open Container Initiative (OCI) in 2015, establishing two critical open standards: the OCI Image Specification and the OCI Runtime Specification.",
             "Today, when you run 'docker run', execution flows through a decoupled architecture. The Docker CLI talks via REST API to the Docker Daemon (dockerd). The daemon delegates container lifecycle management to 'containerd' via gRPC. 'containerd' pulls the OCI image layers, unpacks them into an OCI bundle (rootfs + config.json), and invokes 'runc'.",
-            "'runc' is the lightweight reference CLI implementation of the OCI Runtime Spec. It executes the low-level Linux syscalls (clone, pivot_root, setns), attaches cgroups, starts the container process, and immediately exits. A tiny daemon called 'containerd-shim' remains to hold open standard I/O streams and collect the container's exit code without keeping the Docker daemon tied up."
+            "'runc' is the lightweight reference CLI implementation of the OCI Runtime Spec. It executes the low-level Linux syscalls (clone, pivot_root, setns), attaches cgroups, starts the container process, and immediately exits. A tiny daemon called 'containerd-shim' remains to hold open standard I/O streams and collect the container's exit code without disrupting the system when the daemon restarts."
           ],
           "paragraphsVi": [
             "Thời kỳ đầu, Docker là một khối daemon nguyên khối (Monolithic daemon) gộp chung mọi thứ từ build image, quản lý network, storage đến khởi chạy tiến trình. Để phá vỡ thế độc quyền và tiêu chuẩn hóa ngành công nghiệp, Docker cùng các ông lớn công nghệ đã thành lập OCI (Open Container Initiative) vào năm 2015 với 2 chuẩn mực cốt lõi: OCI Image Spec và OCI Runtime Spec.",
@@ -112,7 +112,7 @@
       "titleVi": "Orchestration & Điều Phối Cụm: Kubernetes (K8s) vs Docker Swarm – So Sánh Kiến Trúc & Chiến Lược Vận Hành",
       "readingTime": "18 phút đọc",
       "publishedDate": "25/10/2026",
-      "summary": "Moving from a single host to a distributed container cluster. Compare the architectural philosophies of Kubernetes (industry standard for complex, hyperscale workloads) versus Docker Swarm (lightweight, zero-learning-curve native clustering). Master core K8s objects (Pods, Deployments, Services, HPA) alongside Swarm stacks and learn how to make the right choice.",
+      "summary": "Moving from a single host to a distributed container cluster. Compare the architectural philosophies of Kubernetes (industry standard for large-scale systems, with unlimited scalability) versus Docker Swarm (lightweight, built-in, easy to operate for small and medium teams). Master the core K8s objects (Pods, Deployments, Services, HPA) alongside Swarm stacks and learn how to choose the cost-optimal platform.",
       "summaryVi": "Bước chuyển dịch từ máy chủ đơn lẻ lên cụm phân tán nhiều Node. So sánh chi tiết triết lý kiến trúc giữa Kubernetes (chuẩn công nghiệp cho hệ thống quy mô lớn, tính mở rộng vô hạn) và Docker Swarm (nhẹ, tích hợp sẵn, dễ vận hành cho team vừa và nhỏ). Làm chủ các thành phần cốt lõi của K8s (Pod, Deployment, Service, HPA) song song với Docker Swarm Stacks và chiến lược lựa chọn nền tảng tối ưu chi phí.",
       "tags": [
         "Kubernetes",
@@ -128,8 +128,8 @@
           "heading": "1. The Orchestration Dilemma: Architectural Philosophies of K8s vs Swarm",
           "headingVi": "1. Cuộc Chiến Orchestration: Triết Lý Kiến Trúc K8s vs Docker Swarm",
           "paragraphs": [
-            "When your application outgrows a single virtual machine, running independent 'docker run' commands across 10 servers becomes unmanageable. If a host crashes at 3:00 AM, who detects the failure, reschedules 15 containers onto surviving servers, updates load balancers, and maintains zero downtime? This is the mission of Container Orchestration.",
-            "Kubernetes (K8s) was designed by Google based on 15 years of operating the Borg system. It features an extensive, distributed Control Plane: 'etcd' provides a distributed transactional key-value store with Raft consensus; 'kube-apiserver' validates and configures state; 'kube-scheduler' assigns pods to nodes based on resource topology; 'kube-controller-manager' regulates desired states. On worker nodes, 'kubelet' manages container runtimes and 'kube-proxy' manages IP tables.",
+            "When your application outgrows a single server, running independent 'docker run' commands across 10 servers becomes unmanageable. If a host crashes at 3:00 AM, who detects the failure, reschedules 15 containers onto surviving servers, updates load balancers, and keeps the service continuously available? This is the mission of Container Orchestration.",
+            "Kubernetes (K8s) was designed by Google based on 15 years of operating the Borg system. It features an extensive, distributed Control Plane: 'etcd' provides a distributed key-value store with Raft consensus; 'kube-apiserver' receives every request; 'kube-scheduler' computes the optimal placement for Pods; 'kube-controller-manager' regulates desired states. On worker nodes, 'kubelet' manages container runtimes and 'kube-proxy' manages networking.",
             "Docker Swarm, conversely, takes a minimalist, batteries-included approach built directly into the Docker Engine. It requires zero external tools or complex manifests: a single command 'docker swarm init' turns an engine into a Manager Node. Swarm Manager nodes maintain internal Raft consensus without an external database, orchestrating Worker Nodes through the familiar Docker CLI."
           ],
           "paragraphsVi": [
@@ -143,7 +143,7 @@
           "calloutType": "tip",
           "calloutTitle": "When to Choose Which in Real Projects",
           "calloutTitleVi": "Chiến Lược Lựa Chọn Thực Chiến: Swarm Hay K8s?",
-          "calloutText": "If you have a team of 3-10 engineers without dedicated platform/SRE engineers and your infrastructure consists of 2-15 VPS instances, Docker Swarm provides 80% of orchestration benefits with 5% of K8s operational complexity. Choose Kubernetes when you require automatic autoscaling (HPA), GitOps (ArgoCD), multi-cloud portability, or manage hundreds of microservices.",
+          "calloutText": "If you have a team of 3-10 engineers without dedicated DevOps/SRE engineers and your infrastructure consists of 2-15 VPS instances, Docker Swarm provides 80% of orchestration benefits with 5% of K8s operational complexity. Choose Kubernetes when you require automatic autoscaling (HPA), GitOps (ArgoCD), or need to manage hundreds of large-scale services.",
           "calloutTextVi": "Nếu bạn có một đội ngũ 3-10 kỹ sư không có DevOps/SRE chuyên trách và cụm máy chủ chỉ từ 2-15 VPS, Docker Swarm mang lại 80% sức mạnh điều phối với chỉ 5% độ phức tạp của K8s. Hãy chọn Kubernetes khi bạn bắt buộc phải có tính năng tự động co giãn theo tải (HPA), quy trình GitOps (ArgoCD) hoặc quản lý hàng trăm dịch vụ quy mô lớn."
         },
         {
@@ -165,15 +165,15 @@
           "calloutType": "warning",
           "calloutTitle": "Never Omit Resource Limits in Kubernetes",
           "calloutTitleVi": "Cảnh Báo: Tuyệt Đối Không Bỏ Quên Requests và Limits",
-          "calloutText": "Deploying a Pod without 'resources.limits' allows an uncapped memory spike in that pod to starve neighboring pods on the same Kubernetes worker node. When node RAM exhausts, the Linux kernel OOM Killer terminates pods indiscriminately, causing cascading cluster instability.",
+          "calloutText": "Deploying a Pod without 'resources.limits' allows an uncapped memory spike in that pod to starve neighboring pods on the same Kubernetes worker node. When node RAM exhausts, the Linux kernel OOM Killer terminates pods indiscriminately, which can bring down the entire K8s cluster.",
           "calloutTextVi": "Triển khai Pod mà không cấu hình 'resources.limits' sẽ khiến một Pod bị tràn bộ nhớ có thể nuốt trọn toàn bộ RAM của Worker Node. Khi máy chủ cạn RAM, Linux OOM Killer sẽ tiêu diệt ngẫu nhiên các Pod lân cận, gây ra phản ứng dây chuyền làm sập toàn cụm K8s."
         },
         {
-          "heading": "3. Practical Deployment: Docker Swarm Stack vs Kubernetes HPA Manifests",
+          "heading": "3. Practical Comparison: Docker Swarm Stack Deploy vs Kubernetes Manifests",
           "headingVi": "3. Thực Chiến So Sánh: Docker Swarm Stack Deploy vs Kubernetes Manifests",
           "paragraphs": [
-            "Let's see how high-availability multi-replica microservices are deployed in both environments. Docker Swarm uses standard Compose syntax enriched with the 'deploy:' key, defining placement constraints (e.g. node.role == worker) and rolling update parameters (update_config with parallelism and delay).",
-            "In Kubernetes, deployments are orchestrated alongside Horizontal Pod Autoscalers (HPA). An HPA controller continuously queries metrics APIs to dynamically scale pod count between minReplicas (e.g. 3) and maxReplicas (e.g. 20) when average CPU or custom request latency thresholds are crossed."
+            "Let's compare how a highly available service is deployed on both platforms. Docker Swarm uses standard Compose syntax enriched with the 'deploy:' key, defining placement constraints (e.g. node.role == worker) and rolling update parameters (update_config with parallelism: 2 and delay: 10s).",
+            "In Kubernetes, deployments are orchestrated alongside Horizontal Pod Autoscalers (HPA). An HPA controller continuously queries metrics APIs to dynamically scale pod count between minReplicas (e.g. 3) and maxReplicas (e.g. 20) when average CPU usage exceeds the 75% threshold."
           ],
           "paragraphsVi": [
             "Hãy cùng so sánh cách triển khai một dịch vụ có khả năng chịu lỗi cao trên cả 2 nền tảng. Docker Swarm sử dụng trực tiếp cú pháp file Compose được mở rộng với khối 'deploy:', cho phép định nghĩa các ràng buộc vị trí đặt (placement constraints ví dụ: chỉ chạy trên worker node) cùng cấu hình cập nhật cuốn chiếu (parallelism: 2, delay: 10s).",
@@ -198,11 +198,11 @@
       "level": "Intermediate",
       "levelVi": "Trung cấp",
       "levelOrder": 2,
-      "title": "API Gateway & Ingress: NGINX vs Kong – Edge Traffic Routing, Load Balancing & Cloud-Native Security",
+      "title": "API Gateway & Ingress: NGINX vs Kong – Edge Traffic Routing, Load Balancing & Comprehensive Microservices Protection",
       "titleVi": "API Gateway & Ingress: NGINX & Kong – Cửa Ngõ Vào Ra, Điều Hướng Lưu Lượng & Bảo Vệ Toàn Diện Microservices",
       "readingTime": "17 phút đọc",
       "publishedDate": "25/10/2026",
-      "summary": "Master the frontline of modern architectures. Understand the critical distinction between a high-performance Reverse Proxy (NGINX) and an extensible Cloud-Native API Gateway (Kong). Dive into NGINX event-driven architecture, upstream load balancing, and SSL offloading. Then explore Kong's Lua/OpenResty foundation, DB-less declarative routing (decK), and enterprise plugins (Rate Limiting, JWT Auth, Prometheus).",
+      "summary": "Master the frontline of modern architectures. Understand the critical distinction between a high-performance Reverse Proxy (NGINX) and an extensible Cloud-Native API Gateway (Kong). Dive into NGINX event-driven architecture, upstream load balancing, and SSL offloading. Then explore Kong's Lua/OpenResty foundation, DB-less declarative routing (decK), and practical plugins (Rate Limiting against DDoS, JWT Authentication, Prometheus Metrics).",
       "summaryVi": "Làm chủ phòng tuyến tiền tuyến của mọi kiến trúc hệ thống hiện đại. Phân biệt rạch ròi giữa một Reverse Proxy hiệu năng siêu việt (NGINX) và một API Gateway Cloud-Native mở rộng cao cấp (Kong). Giải phẫu kiến trúc hướng sự kiện bất đồng bộ của NGINX, kỹ thuật upstream load balancing và offload SSL/TLS. Tiếp đó khám phá nền tảng OpenResty của Kong, cấu hình Declarative không cơ sở dữ liệu (DB-less) và hệ thống Plugin thực chiến (Rate Limiting chống DDoS, JWT Authentication, Prometheus Metrics).",
       "tags": [
         "NGINX",
@@ -215,10 +215,10 @@
       ],
       "sections": [
         {
-          "heading": "1. Strategic Role of Gateways: Reverse Proxy vs Full-Featured API Gateway",
+          "heading": "1. Why Microservices Must Have a Reverse Proxy or API Gateway?",
           "headingVi": "1. Vì Sao Microservices Bắt Buộc Phải Có Reverse Proxy Hoặc API Gateway?",
           "paragraphs": [
-            "Exposing internal microservices directly to the public internet is an architectural catastrophe. If a client app connects directly to 30 microservices, internal IP addresses are exposed, CORS must be configured in 30 places, SSL certificates must be rotated across 30 services, and malicious clients can overwhelm backend databases with unthrottled requests.",
+            "Exposing internal microservices directly to the public internet is an architectural catastrophe. If a client app connects directly to 30 microservices, internal IP addresses are exposed, CORS must be configured in 30 places, SSL certificates must be installed on 30 services, and malicious clients can overwhelm backend databases with unthrottled requests.",
             "An Edge Gateway provides a Single Point of Ingress. It handles SSL/TLS Termination, L4 (TCP/UDP) and L7 (HTTP/gRPC) path-based routing, Centralized Authentication, Rate Limiting, and hides the internal network topology.",
             "However, engineers must distinguish between a Reverse Proxy and an API Gateway. A Reverse Proxy (like NGINX) focuses on high-throughput network plumbing: static file serving, SSL offloading, and upstream connection pooling. An API Gateway (like Kong) operates at the API lifecycle layer: dynamic consumer authentication, per-client rate limits, request/response transformations, and real-time observability plugins."
           ],
@@ -231,18 +231,18 @@
           "codeLanguage": "json",
           "codeContent": "{\n  \"Comparison\": \"NGINX vs Kong API Gateway\",\n  \"KeyDifferences\": [\n    {\n      \"Dimension\": \"Nền tảng cốt lõi (Core Engine)\",\n      \"NGINX\": \"C thuần túy, hướng sự kiện bất đồng bộ (epoll), hiệu năng thô đỉnh cao\",\n      \"Kong\": \"Xây dựng trên NGINX + OpenResty (LuaJIT) + Plugin Framework\"\n    },\n    {\n      \"Dimension\": \"Quản lý cấu hình (Configuration)\",\n      \"NGINX\": \"File văn bản nginx.conf tĩnh (cần nginx -s reload khi đổi)\",\n      \"Kong\": \"Động 100%: Quản lý qua Admin REST API hoặc Declarative YAML (decK)\"\n    },\n    {\n      \"Dimension\": \"Hệ sinh thái Plugin mở rộng\",\n      \"NGINX\": \"Cần biên dịch lại C module hoặc dùng NGINX Plus trả phí\",\n      \"Kong\": \"Kho Plugin khổng lồ: Rate-limiting, JWT, OAuth2, Prometheus, CORS, v.v.\"\n    },\n    {\n      \"Dimension\": \"Trường hợp sử dụng lý tưởng\",\n      \"NGINX\": \"Cân bằng tải cụm máy chủ, Reverse Proxy, Ingress Controller cơ bản, Web server\",\n      \"Kong\": \"API Gateway doanh nghiệp, quản lý hàng trăm API, phân quyền Consumer đa tầng\"\n    }\n  ]\n}",
           "calloutType": "warning",
-          "calloutTitle": "Beware of Smart Gateways, Dumb Pipes Anti-Pattern",
+          "calloutTitle": "Warning: Never Write Business Logic Into the Gateway",
           "calloutTitleVi": "Cảnh Báo: Tuyệt Đối Không Viết Business Logic Vào Gateway",
           "calloutText": "An API Gateway should handle cross-cutting infrastructure concerns (TLS, Auth, Rate Limiting, Logging). Never implement complex business logic, database queries, or data merging inside the Gateway. Doing so turns the gateway into an unmaintainable distributed monolith bottleneck.",
           "calloutTextVi": "API Gateway chỉ nên xử lý các mối quan tâm hạ tầng dùng chung (TLS, Auth, Rate Limiting, Logging). Tuyệt đối không nhồi nhét nghiệp vụ kinh doanh, truy vấn cơ sở dữ liệu hay tính toán phức tạp vào Gateway. Làm vậy sẽ biến Gateway thành một khối Monolith thắt nút cổ chai khó bảo trì."
         },
         {
-          "heading": "2. NGINX Under the Hood: Event-Driven Core & Upstream Load Balancing",
+          "heading": "2. NGINX Under the Hood: Event-Driven Core, Upstream Load Balancing & K8s Ingress",
           "headingVi": "2. NGINX Cốt Lõi: Cấu Trúc Hướng Sự Kiện, Upstream Load Balancing & Ingress K8s",
           "paragraphs": [
             "NGINX's legendary performance stems from its asynchronous, event-driven, non-blocking architecture. Traditional web servers (like classic Apache) spawned a new thread or process for each incoming HTTP connection, causing context-switching overhead and memory exhaustion at high concurrency.",
-            "NGINX uses a single Master process and a small number of Worker processes (typically one per CPU core). Each Worker process utilizes kernel multiplexing mechanisms like 'epoll' (Linux) or 'kqueue' (BSD) to process tens of thousands of simultaneous connections within a single thread without blocking.",
-            "In microservice environments, NGINX acts as a battle-tested load balancer. It supports multiple upstream distribution algorithms: Round Robin (default), Least Connections ('least_conn' for long-running transactions), and IP Hash ('ip_hash' for stateful sessions). When configured with 'keepalive', NGINX reuses TCP connections to backend services, slashing latency."
+            "NGINX uses a single Master process and a small number of Worker processes (typically one per CPU core). Each Worker process utilizes kernel multiplexing mechanisms like 'epoll' (Linux) to process tens of thousands of simultaneous connections within a single thread without blocking.",
+            "In microservice environments, NGINX acts as a battle-tested load balancer. It supports multiple upstream distribution algorithms: Round Robin (default), Least Connections ('least_conn' prefers the least busy server), and IP Hash ('ip_hash' for stateful sessions). When configured with 'keepalive', NGINX reuses TCP connections to backend services, eliminating TCP handshake latency."
           ],
           "paragraphsVi": [
             "Hiệu năng huyền thoại của NGINX bắt nguồn từ kiến trúc hướng sự kiện bất đồng bộ không chặn (Asynchronous Event-Driven Non-blocking). Các web server truyền thống (như Apache đời cũ) tạo một thread hoặc process riêng cho mỗi kết nối HTTP gửi đến, dẫn đến chi phí chuyển đổi ngữ cảnh (Context Switching) khổng lồ và làm sập RAM khi có hàng vạn người truy cập đồng thời.",
@@ -259,12 +259,12 @@
           "calloutTextVi": "Khi lưu lượng đi qua NGINX, các microservice backend sẽ chỉ nhìn thấy IP nội bộ của NGINX. Luôn thiết lập 'proxy_set_header X-Real-IP $remote_addr;' và 'proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;' để hệ thống ghi log và các bộ lọc chống gian lận bảo toàn được IP thật của người dùng."
         },
         {
-          "heading": "3. Kong API Gateway: OpenResty Engine, DB-less Mode & Enterprise Plugins",
+          "heading": "3. Kong API Gateway: OpenResty Foundation, DB-less Mode & Practical Plugin Ecosystem",
           "headingVi": "3. Kong API Gateway: Nền Tảng OpenResty, DB-less Mode & Hệ Sinh Thái Plugin Thực Chiến",
           "paragraphs": [
             "Kong builds directly on top of NGINX and OpenResty, embedding LuaJIT into NGINX worker processes. This architecture gives Kong the raw, blistering execution speed of NGINX while providing the dynamic programmability needed for modern cloud-native API management.",
             "Kong can run in two modes: with a PostgreSQL database backing its cluster configuration, or in modern 'DB-less mode' using declarative YAML configuration files (managed via decK or GitOps pipelines). DB-less mode is especially beloved in Kubernetes environments because it eliminates database operational dependencies, prevents configuration drift, and restarts in sub-seconds.",
-            "Kong's true superpower lies in its Plugin architecture. Rather than writing custom authentication, rate limiting, and observability logic in every microservice, you configure plugins at the Service, Route, or Global scope: 'key-auth', 'jwt', 'rate-limiting', 'request-transformer', and 'prometheus'."
+            "Kong's true superpower lies in its plugin ecosystem. Rather than writing custom token authentication, DDoS protection, and metrics export in every microservice, you simply enable plugins at the gateway layer: 'key-auth', 'jwt', 'rate-limiting', 'request-transformer' and 'prometheus'."
           ],
           "paragraphsVi": [
             "Kong được xây dựng trực tiếp trên nền tảng NGINX và OpenResty, nhúng trình thông dịch LuaJIT vào các worker process của NGINX. Kiến trúc này mang lại cho Kong cả hai ưu điểm tối thượng: tốc độ truyền tải mạng cực nhanh của NGINX kết hợp cùng khả năng lập trình động linh hoạt của ngôn ngữ Lua.",
@@ -277,7 +277,7 @@
           "calloutType": "tip",
           "calloutTitle": "Run Kong in DB-Less Mode with Docker",
           "calloutTitleVi": "Khởi Chạy Kong Gateway DB-Less Siêu Nhanh Bằng Docker",
-          "calloutText": "You can run a production-ready Kong API Gateway using Docker with a single command without installing PostgreSQL: 'docker run -d --name kong -e KONG_DATABASE=off -e KONG_DECLARATIVE_CONFIG=/kong/kong.yml -v ./kong.yml:/kong/kong.yml -p 8000:8000 -p 8001:8001 kong:latest'.",
+          "calloutText": "You can run Kong API Gateway in DB-less mode with a single Docker container, without installing PostgreSQL: 'docker run -d --name kong -e KONG_DATABASE=off -e KONG_DECLARATIVE_CONFIG=/kong/kong.yml -v ./kong.yml:/kong/kong.yml -p 8000:8000 -p 8001:8001 kong:latest'.",
           "calloutTextVi": "Bạn có thể khởi chạy Kong API Gateway chế độ DB-less bằng một container Docker duy nhất mà không cần cài đặt PostgreSQL: 'docker run -d --name kong -e KONG_DATABASE=off -e KONG_DECLARATIVE_CONFIG=/kong/kong.yml -v ./kong.yml:/kong/kong.yml -p 8000:8000 -p 8001:8001 kong:latest'."
         }
       ],
@@ -290,11 +290,11 @@
       "level": "Advanced",
       "levelVi": "Nâng cao",
       "levelOrder": 3,
-      "title": "Message Queues & Event Streaming: RabbitMQ vs Apache Kafka vs AWS SQS – Comprehensive Architectural Comparison",
+      "title": "Message Queues & Event Streaming: RabbitMQ vs Apache Kafka vs AWS SQS – Comprehensive Comparison & Infrastructure Selection",
       "titleVi": "Message Queue & Event Streaming: RabbitMQ vs Apache Kafka vs AWS SQS – So Sánh Toàn Diện & Lựa Chọn Chuẩn Hạ Tầng",
       "readingTime": "20 phút đọc",
       "publishedDate": "25/10/2026",
-      "summary": "Demystify asynchronous communication in distributed systems. Contrast the three foundational messaging paradigms: Smart Broker with Dumb Consumers (RabbitMQ / AMQP), Dumb Broker with Smart Consumers using Distributed Append-Only Logs (Apache Kafka), and Fully-Managed Cloud Queues (AWS SQS). Master Exchanges, Partitions, Consumer Groups, DLQs, and trade-off matrices.",
+      "summary": "Demystify asynchronous communication in distributed systems. Contrast the three foundational messaging paradigms: Traditional Message Broker with Smart Routing (RabbitMQ / AMQP), Extreme-Throughput Distributed Logs where Consumers Manage Their Own Read Position (Apache Kafka), and Serverless Cloud Queues with no server management (AWS SQS). Master Exchanges, Partitions, Consumer Groups, Dead Letter Queues (DLQ), and architecture decision matrices.",
       "summaryVi": "Giải mã các cơ chế truyền thông điệp bất đồng bộ trong hệ thống phân tán. So sánh đối đầu 3 mô hình kiến trúc cốt lõi: Message Broker truyền thống có bộ định tuyến thông minh (RabbitMQ / AMQP), Nhật ký phân tán hiệu năng cực đại với Consumer tự quản lý vị trí đọc (Apache Kafka), và Hàng đợi đám mây Serverless không cần quản trị máy chủ (AWS SQS). Làm chủ Exchanges, Partitions, Consumer Groups, Dead Letter Queues (DLQ) và ma trận ra quyết định kiến trúc.",
       "tags": [
         "RabbitMQ",
@@ -310,11 +310,11 @@
           "heading": "1. Three Messaging Paradigms: Traditional Broker vs Distributed Log vs Cloud Serverless",
           "headingVi": "1. Ba Triết Lý Nhắn Tin Khác Biệt: Broker Truyền Thống vs Distributed Log vs Cloud Serverless",
           "paragraphs": [
-            "Synchronous HTTP REST communication binds microservices in tight temporal coupling: if Service A calls Service B, and Service B calls Service C, any slow database query or network hiccup in Service C immediately blocks threads across the entire chain, creating cascading failures. Asynchronous messaging decouples systems in both time and space, smoothing out traffic spikes through peak shaving.",
+            "Synchronous HTTP REST communication binds microservices in tight temporal coupling: if Service A calls Service B, and Service B calls Service C, any slow query or network failure in Service C immediately blocks the threads of the entire call chain. Asynchronous messaging releases the time dependency and smooths out sudden traffic spikes through peak shaving.",
             "However, distributed infrastructure utilizes three profoundly different messaging architectures:",
             "1) Traditional Message Broker (RabbitMQ): Built on the AMQP standard with a 'Smart Broker, Dumb Consumer' philosophy. RabbitMQ actively routes messages using exchange rules, tracks acknowledgment per message, and deletes messages as soon as consumers acknowledge them.",
-            "2) Distributed Append-Only Commit Log (Apache Kafka): Built with a 'Dumb Broker, Smart Consumer' philosophy. Kafka does not treat messages as transient queue items; it appends them sequentially to immutable, partitioned commit logs on disk. Messages are retained for days or months, allowing consumers to read at their own pace and replay history arbitrarily.",
-            "3) Fully-Managed Cloud Serverless Queue (AWS SQS): Zero server maintenance, infinite auto-scaling, pay-per-request pricing, and native integration with cloud services like AWS Lambda, ECS, and S3."
+            "2) Distributed Append-Only Commit Log (Apache Kafka): Built with a 'Dumb Broker, Smart Consumer' philosophy. Kafka does not treat messages as transient queue items; it appends them sequentially to commit log files distributed across disks. Messages are retained for days or months, allowing consumers to manage their own read position (Offset) and replay historical data at any time.",
+            "3) Fully-Managed Cloud Serverless Queue (AWS SQS): Zero server maintenance, infinite auto-scaling, pay-per-request pricing, and tight integration with the cloud ecosystem."
           ],
           "paragraphsVi": [
             "Giao tiếp đồng bộ qua HTTP REST ràng buộc các microservice chặt chẽ về mặt thời gian: Nếu Dịch vụ A gọi Dịch vụ B, và Dịch vụ B lại gọi Dịch vụ C, thì bất kỳ một truy vấn chậm chạp hay sự cố mạng nào tại C cũng sẽ lập tức khóa chặt các luồng xử lý (threads) của toàn bộ chuỗi dịch vụ. Giao tiếp bất đồng bộ qua thông điệp (Asynchronous Messaging) giải phóng sự phụ thuộc thời gian và san phẳng các đỉnh tải đột biến (Peak Shaving).",
@@ -329,15 +329,15 @@
           "calloutType": "tip",
           "calloutTitle": "Rule of Thumb for Technology Selection",
           "calloutTitleVi": "Quy Tắc Vàng Khi Lựa Chọn Hạ Tầng Hàng Đợi",
-          "calloutText": "Choose RabbitMQ for transactional microservice workflows requiring complex routing, instant acknowledgments, and priority queues (e.g. Order processing, Payment notifications). Choose Kafka for high-throughput event streaming, telemetry ingestion, event sourcing, or real-time analytics. Choose AWS SQS if your architecture is entirely hosted on AWS and you want zero operational maintenance.",
+          "calloutText": "Choose RabbitMQ for transactional microservice workflows requiring complex routing, instant acknowledgments, and priority queues (e.g. Order processing, Email sending, Payment notifications). Choose Kafka for high-throughput event streaming, telemetry ingestion, event sourcing, or real-time analytics. Choose AWS SQS if your architecture is entirely hosted on AWS and you want zero operational maintenance.",
           "calloutTextVi": "Chọn RabbitMQ cho các quy trình giao dịch Microservices cần định tuyến phức tạp, xác nhận tin nhắn tức thì và hàng đợi ưu tiên (ví dụ: Xử lý đơn hàng, Gửi email, Thông báo thanh toán). Chọn Kafka cho luồng dữ liệu thông lượng cực lớn, thu thập telemetry, Event Sourcing hoặc phân tích dữ liệu thời gian thực. Chọn AWS SQS nếu toàn bộ hệ thống của bạn nằm trên AWS và không muốn tốn một giây nào cho việc bảo trì máy chủ."
         },
         {
           "heading": "2. Deep Dive: RabbitMQ Exchanges vs Kafka Partitions & Consumer Groups",
           "headingVi": "2. Giải Phẫu Chuyên Sâu: Cơ Chế Routing Trong RabbitMQ vs Phân Vùng Trong Kafka",
           "paragraphs": [
-            "In RabbitMQ, producers never publish directly to a queue. Instead, they publish to an 'Exchange'. The Exchange inspects message attributes and routing keys, distributing copies into queues based on 'Bindings'. A 'Direct' exchange matches exact routing keys; a 'Topic' exchange matches wildcards (e.g. 'order.*.europe'); a 'Fanout' exchange broadcasts to all bound queues. RabbitMQ's Dead Letter Exchange (DLX) automatically captures rejected, unacknowledged, or expired messages for safety.",
-            "In Apache Kafka, a 'Topic' is divided into multiple 'Partitions' spread across cluster brokers. Each message has a key: messages with the same key are guaranteed to land on the exact same partition in strict chronological order. Parallelism is achieved through 'Consumer Groups': each partition is read by exactly one consumer within the group, enabling seamless linear scaling."
+            "In RabbitMQ, producers never publish directly to a queue. Instead, they publish to an 'Exchange'. The Exchange inspects routing keys and distributes copies into queues based on 'Bindings'. A 'Direct' exchange matches exact routing keys; a 'Topic' exchange matches wildcards (e.g. 'order.*.europe'); a 'Fanout' exchange broadcasts to all bound queues. RabbitMQ's Dead Letter Exchange (DLX) automatically captures rejected or expired messages so they can be handled.",
+            "In Apache Kafka, a 'Topic' is divided into multiple 'Partitions' spread across cluster brokers. Each message has a key: messages with the same key are guaranteed to land on the exact same partition in strict chronological order. Parallelism is achieved through 'Consumer Groups': each partition is read by exactly one consumer within the group, enabling throughput to scale exponentially."
           ],
           "paragraphsVi": [
             "Trong RabbitMQ, Producer không bao giờ gửi tin nhắn trực tiếp vào Queue mà gửi qua 'Exchange'. Exchange phân tích routing key và chuyển tiếp tin nhắn vào các Queue dựa trên 'Bindings'. Exchange loại 'Direct' so khớp chính xác key; loại 'Topic' so khớp ký tự đại diện (ví dụ: 'order.*.europe'); loại 'Fanout' phát tán (broadcast) tới mọi queue. Cơ chế Dead Letter Exchange (DLX) tự động hứng các tin nhắn bị từ chối hoặc hết hạn để xử lý sự cố.",
@@ -349,11 +349,11 @@
           "calloutType": "warning",
           "calloutTitle": "Monitor Kafka Consumer Lag Constantly",
           "calloutTitleVi": "Cảnh Báo: Luôn Giám Sát Consumer Lag Trong Kafka",
-          "calloutText": "Consumer Lag is the delta between the latest offset produced in a partition and the offset committed by your consumer. A spiking consumer lag indicates your backend services cannot keep up with traffic, heralding message processing delays or eventual data dropouts.",
+          "calloutText": "Consumer Lag is the delta between the latest offset produced in a partition and the offset committed by your consumer. A spiking consumer lag indicates your backend services cannot keep up with traffic, leading to prolonged message processing delays.",
           "calloutTextVi": "Consumer Lag là khoảng cách giữa Offset tin nhắn mới nhất được ghi vào Kafka và Offset mà ứng dụng của bạn đã đọc. Khi Consumer Lag tăng vọt, điều đó báo hiệu backend của bạn đang quá tải nghiêm trọng, dẫn đến độ trễ xử lý dữ liệu kéo dài."
         },
         {
-          "heading": "3. AWS SQS & Dead Letter Queues (DLQ): Poison Message Resilience & Idempotency",
+          "heading": "3. AWS SQS & Dead Letter Queues (DLQ): Preventing Data Loss",
           "headingVi": "3. AWS SQS & Mô Hình Dead-Letter Queue (DLQ) Chống Mất Mát Dữ Liệu",
           "paragraphs": [
             "AWS SQS offers two queue types: Standard Queues (nearly unlimited throughput, at-least-once delivery, best-effort ordering) and FIFO Queues (guaranteed first-in-first-out ordering and strictly exactly-once processing, limited to 300 - 3000 msg/sec).",
@@ -369,9 +369,9 @@
           "codeLanguage": "json",
           "codeContent": "{\n  \"QueueName\": \"production-orders-queue\",\n  \"Attributes\": {\n    \"VisibilityTimeout\": \"30\",\n    \"MessageRetentionPeriod\": \"345600\",\n    \"RedrivePolicy\": \"{\\\"deadLetterTargetArn\\\":\\\"arn:aws:sqs:ap-southeast-1:123456789012:production-orders-dlq\\\",\\\"maxReceiveCount\\\":5}\"\n  },\n  \"IdempotencyNotice\": {\n    \"Problem\": \"Vì mạng phân tán sử dụng cơ chế At-Least-Once Delivery, một tin nhắn có thể được gửi tới Consumer 2 lần!\",\n    \"Solution\": \"Consumer bắt buộc phải kiểm tra MessageId hoặc Business TransactionId trong Redis/Database trước khi trừ tiền!\",\n    \"PseudoCode\": \"if (await redis.SetNxAsync(message.TransactionId, 'PROCESSED', TimeSpan.FromHours(24)) == false) return; // Đã xử lý rồi, bỏ qua!\"\n  }\n}",
           "calloutType": "tip",
-          "calloutTitle": "Never Trust Once-Only Delivery Blindly",
+          "calloutTitle": "Iron Rule: Every Consumer Must Be Idempotent",
           "calloutTitleVi": "Nguyên Tắc Bất Di Bất Dịch: Mọi Consumer Đều Phải Idempotent",
-          "calloutText": "In distributed systems, hardware failures and network timeouts make true once-and-only-once delivery physically impossible without consumer-side coordination. Always make your consumers idempotent by deduplicating idempotency keys in Redis or a relational database.",
+          "calloutText": "In distributed systems, connection failures and network timeouts make true once-and-only-once delivery physically impossible without consumer-side coordination. Always make your consumers idempotent by checking for duplicate Idempotency Keys in Redis or a Database.",
           "calloutTextVi": "Trong hệ thống mạng phân tán, lỗi kết nối khiến cơ chế gửi đúng-duy-nhất-1-lần (Once-Only Delivery) là điều bất khả thi về mặt vật lý nếu không có sự phối hợp từ Consumer. Luôn thiết kế Consumer có tính chất Idempotent bằng cách kiểm tra trùng lặp Idempotency Key trong Redis hoặc Database."
         }
       ],
@@ -384,7 +384,7 @@
       "level": "Production",
       "levelVi": "Thực chiến",
       "levelOrder": 4,
-      "title": "Production Observability: Prometheus, Grafana & ELK Stack – Metrics Monitoring, Alerts & Centralized Log Analytics",
+      "title": "Observability & Infrastructure Monitoring: Prometheus, Grafana & ELK Stack – Metrics Collection & Centralized Log Aggregation",
       "titleVi": "Observability & Giám Sát Hạ Tầng: Prometheus, Grafana & ELK Stack – Hệ Thống Thu Thập Metrics & Log Tập Trung",
       "readingTime": "22 phút đọc",
       "publishedDate": "25/10/2026",
@@ -403,13 +403,13 @@
       ],
       "sections": [
         {
-          "heading": "1. The Pillars of Observability: Metrics vs Logs in Modern Distributed Systems",
+          "heading": "1. The Three Pillars of Observability: Metrics, Logs & the Role of Monitoring Infrastructure",
           "headingVi": "1. Ba Trụ Cột Của Observability: Metrics, Logs & Vai Trò Của Hạ Tầng Giám Sát",
           "paragraphs": [
             "In monolithic applications, checking server CPU and reading local log files was often sufficient. In microservice and Kubernetes clusters running hundreds of ephemeral containers, traditional monitoring fails. When an incident occurs, you need full Observability—the capability to infer the internal health of a distributed system from its external telemetry outputs.",
             "Observability rests on three foundational pillars:",
             "1) Metrics: Numeric time-series values representing system behavior over time (e.g. CPU load, memory consumption, request rates, error counters). Metrics are cheap to store, aggregate efficiently across thousands of pods, and trigger instant alerts when system health degrades.",
-            "2) Logs: Rich, timestamped event records containing deep context (exception traces, customer IDs, SQL queries). Logs are high-volume and expensive to index, but they are essential for root-cause analysis after an alert fires.",
+            "2) Logs: Rich, timestamped event records containing deep context (exception traces, customer IDs, SQL queries). Logs are high-volume and consume considerable disk space, but they are the key to answering 'What happened and where did the error come from?'",
             "3) Traces: Distributed call chains tracking a single user request as it traverses across multiple microservices. A complete production stack combines Prometheus for metrics, Grafana for visualization, and the ELK Stack (Elasticsearch, Logstash, Kibana) for centralized full-text log analytics."
           ],
           "paragraphsVi": [
@@ -432,9 +432,9 @@
           "heading": "2. Prometheus & Grafana: Pull Model, Node Exporter & PromQL Analytics",
           "headingVi": "2. Prometheus & Grafana: Thu Thập Metrics Với Exporters & Truy Vấn PromQL Thần Tốc",
           "paragraphs": [
-            "Unlike push-based monitoring systems, Prometheus uses a 'Pull Model': it periodically scrapes HTTP '/metrics' endpoints exposed by target systems at configured intervals (e.g. scrape_interval: 15s). This design ensures that a slow or unresponsive microservice cannot overwhelm the monitoring server.",
+            "Unlike push-based monitoring systems, Prometheus uses a 'Pull Model': it periodically scrapes HTTP '/metrics' endpoints exposed by target systems at configured intervals (e.g. scrape_interval: 15s). This design keeps the monitoring server in control of the ingestion rate, so it does not get overwhelmed when the system faces heavy load.",
             "To monitor infrastructure components that don't natively expose Prometheus metrics, 'Exporters' act as translation proxies. 'Node Exporter' exposes Linux host OS metrics (CPU, RAM, disk I/O, network bandwidth); 'cAdvisor' (Container Advisor) exposes per-container resource metrics in Docker and Kubernetes.",
-            "Engineers write queries using PromQL (Prometheus Query Language) to compute critical operational signals: error rates over 5-minute rolling windows, and 95th/99th percentile latencies using histogram quantiles. Grafana connects to Prometheus as a datasource, rendering real-time dashboards and dispatching alerts to Slack or Telegram."
+            "Engineers write queries using PromQL (Prometheus Query Language) to compute critical operational signals: 5xx error rates over 5-minute rolling windows, and 95th/99th percentile latencies. Grafana connects to Prometheus as a datasource, rendering real-time dashboards and dispatching alerts to Slack, Discord or Telegram."
           ],
           "paragraphsVi": [
             "Khác với các hệ thống đẩy dữ liệu thụ động, Prometheus vận hành theo cơ chế Kéo (Pull Model): Định kỳ mỗi chu kỳ (ví dụ 15 giây), Prometheus chủ động gửi HTTP GET request tới các endpoint '/metrics' của từng dịch vụ để thu thập dữ liệu. Thiết kế này giúp máy chủ giám sát luôn kiểm soát được tốc độ nạp dữ liệu và không bị nghẽn khi hệ thống gặp tải lớn.",
@@ -454,11 +454,11 @@
           "heading": "3. The ELK Stack in Production: Elasticsearch, Filebeat & Kibana Log Analytics",
           "headingVi": "3. ELK Stack Trong Thực Chiến: Filebeat, Elasticsearch & Kibana Phân Tích Log Cụm",
           "paragraphs": [
-            "When an application scales across 50 container instances, finding why an order failed using 'docker logs' is impossible. The ELK Stack solves this by centralizing and indexing all container logs:",
-            "1) Filebeat: A lightweight, low-footprint log shipper written in Go. Installed as a daemon on each host node, it tails container log files from disk and forwards them with zero impact on host CPU/memory.",
-            "2) Logstash: An optional data processing pipeline that ingests data from Filebeat, parses complex formats (Grok patterns), masks sensitive customer information (PII), and normalizes structures before shipping to storage.",
-            "3) Elasticsearch: A distributed, JSON-based search engine built on Apache Lucene. It shards log data across nodes, builds inverted indexes, and delivers sub-second full-text searches across billions of log events.",
-            "4) Kibana: The web-based visualization UI where developers explore logs, filter by TraceId or Container Name, visualize error spikes, and isolate incidents in seconds."
+            "When an application scales across dozens of container instances, finding the cause of errors using 'docker logs' on each server is impossible. The ELK Stack solves this by centralizing and indexing all container logs:",
+            "1) Filebeat: A lightweight log shipper written in Go. Installed as a daemon on each host node, it reads Docker container log files directly from disk and forwards them with negligible impact on host CPU and RAM.",
+            "2) Logstash: A data processing pipeline that receives logs from Filebeat, parses their structure (Grok filter), masks sensitive payment information (PII masking), and normalizes data before loading it into storage.",
+            "3) Elasticsearch: A distributed search engine built on Apache Lucene. It shards data across nodes, builds inverted indexes, and enables full-text search across billions of records in just milliseconds.",
+            "4) Kibana: The web UI where developers search logs, filter by TraceId or Service Name, draw incident heatmaps, and isolate the cause of errors in a few steps."
           ],
           "paragraphsVi": [
             "Khi ứng dụng mở rộng ra hàng chục container phân tán, việc tìm kiếm nguyên nhân lỗi bằng lệnh 'docker logs' trên từng máy chủ là điều không tưởng. Bộ ba ELK Stack giải quyết triệt để vấn đề này bằng cách tập trung hóa và đánh chỉ mục toàn bộ log của hệ thống:",
@@ -471,9 +471,9 @@
           "codeLanguage": "yaml",
           "codeContent": "version: '3.8'\n\nservices:\n  # ==================== 1. HỆ THỐNG GIÁM SÁT METRICS (PROMETHEUS & GRAFANA) ====================\n  prometheus:\n    image: prom/prometheus:latest\n    container_name: obs-prometheus\n    restart: unless-stopped\n    ports:\n      - \"9090:9090\"\n    volumes:\n      - ./prometheus.yml:/etc/prometheus/prometheus.yml\n      - prometheus_data:/prometheus\n\n  node-exporter:\n    image: prom/node-exporter:latest\n    container_name: obs-node-exporter\n    restart: unless-stopped\n    ports:\n      - \"9100:9100\"\n\n  grafana:\n    image: grafana/grafana:latest\n    container_name: obs-grafana\n    restart: unless-stopped\n    ports:\n      - \"3000:3000\" # Web Dashboard (User/Pass mặc định: admin/admin)\n    environment:\n      - GF_SECURITY_ADMIN_PASSWORD=admin\n    volumes:\n      - grafana_data:/var/lib/grafana\n\n  # ==================== 2. HỆ THỐNG QUẢN LÝ LOG TẬP TRUNG (ELASTICSEARCH & KIBANA) ====================\n  elasticsearch:\n    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.0\n    container_name: obs-elasticsearch\n    restart: unless-stopped\n    environment:\n      - discovery.type=single-node\n      - xpack.security.enabled=false # Tắt xác thực cho môi trường Dev/Staging\n      - \"ES_JAVA_OPTS=-Xms1g -Xmx1g\" # Giới hạn 1GB Heap RAM\n    ports:\n      - \"9200:9200\"\n    volumes:\n      - es_data:/usr/share/elasticsearch/data\n\n  kibana:\n    image: docker.elastic.co/kibana/kibana:8.13.0\n    container_name: obs-kibana\n    restart: unless-stopped\n    ports:\n      - \"5601:5601\" # Giao diện Web Khám Phá Log\n    environment:\n      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200\n    depends_on:\n      - elasticsearch\n\nvolumes:\n  prometheus_data:\n  grafana_data:\n  es_data:",
           "calloutType": "tip",
-          "calloutTitle": "Configure Index Lifecycle Management (ILM) in Elasticsearch",
+          "calloutTitle": "Configure Index Lifecycle Management (ILM) in Elasticsearch to Prevent Disk Overflow",
           "calloutTitleVi": "Thiết Lập Vòng Đời Chỉ Mục (ILM) Chống Tràn Ổ Cứng",
-          "calloutText": "In high-throughput microservice clusters, log data can consume hundreds of gigabytes per week. Always configure Index Lifecycle Management (ILM) in Elasticsearch to automatically roll over indices daily, transition data from Hot (SSD) to Cold (HDD) tiers, and delete logs older than 30 days.",
+          "calloutText": "In high-traffic microservice clusters, log data can consume hundreds of gigabytes per week. Always configure Index Lifecycle Management (ILM) in Elasticsearch to automatically group logs by day, move old logs to cheaper storage, and delete data after 30 days to prevent the server disk from filling up.",
           "calloutTextVi": "Trong cụm microservices có lưu lượng lớn, dữ liệu log có thể ngốn hàng trăm gigabytes mỗi tuần. Luôn cấu hình Index Lifecycle Management (ILM) trong Elasticsearch để tự động gom log theo ngày, chuyển log cũ sang ổ cứng giá rẻ và tự động xóa dữ liệu sau 30 ngày để chống tràn ổ cứng máy chủ."
         }
       ],

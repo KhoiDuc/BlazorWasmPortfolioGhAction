@@ -20,7 +20,7 @@
       "titleVi": "Bản chất MVCC và Thảm họa Table Bloat: Postgres 10 triệu rows UPDATE liên tục phình từ 2GB lên 18GB!",
       "readingTime": "12 phút đọc",
       "publishedDate": "16/10/2026",
-      "summary": "Why is an UPDATE statement in PostgreSQL really a DELETE + INSERT? A 10-million-row table under constant updates turns into 18GB of garbage disk space (Dead Tuples), causing autovacuum I/O congestion and the risk of Transaction ID Wraparound, which forces the whole database into emergency read-only lock.",
+      "summary": "Why is an UPDATE statement in PostgreSQL really a DELETE + INSERT? A 10-million-row table under constant updates turns into 18GB of garbage disk space (Dead Tuples), causing autovacuum I/O congestion and the risk of Transaction ID Wraparound, which forces the whole database into emergency read-only mode.",
       "summaryVi": "Tại sao trong PostgreSQL câu lệnh UPDATE thực chất là DELETE + INSERT? Bảng 10 triệu dòng cập nhật liên tục biến thành 18GB đĩa cứng rác (Dead Tuples), gây nghẽn I/O autovacuum và nguy cơ Transaction ID Wraparound khiến toàn bộ database bị khóa read-only khẩn cấp.",
       "tags": [
         "Database",
@@ -94,7 +94,7 @@
           "paragraphs": [
             "#### Solution 1: Leverage the HOT (Heap-Only Tuples) mechanism\nThe HOT mechanism lets Postgres update a row **without updating any Index**, if:\n1. The new row fits in the same 8KB data page as the old row.\n2. No updated column is in the list of indexed columns.",
             "To make this work, we must proactively reserve free space on each disk page by lowering `fillfactor`:\n````\nAfter tuning: the HOT Update ratio jumps from 5% to **92%**, completely eliminating Index Bloat!",
-            "#### Solution 2: Tune Autovacuum for high-load tables\n```sql\nALTER TABLE wallets SET (\n    autovacuum_vacuum_scale_factor = 0.02, -- Only 2% dead tuples is needed to trigger the cleanup immediately\n    autovacuum_vacuum_cost_limit = 2000,   -- Raise the I/O budget for vacuum 10 times\n    autovacuum_vacuum_cost_delay = 2       -- Reduce the delay between batches\n);\n```"
+            "#### Solution 2: Tune Autovacuum for high-load tables\n```sql\nALTER TABLE wallets SET (\n    autovacuum_vacuum_scale_factor = 0.02, -- Only 2% dead tuples are needed to trigger the cleanup immediately\n    autovacuum_vacuum_cost_limit = 2000,   -- Raise the I/O budget for vacuum 10 times\n    autovacuum_vacuum_cost_delay = 2       -- Reduce the delay between batches\n);\n```"
           ],
           "paragraphsVi": [
             "#### Giải pháp 1: Tận dụng cơ chế HOT (Heap-Only Tuples)\nCơ chế HOT cho phép Postgres cập nhật dòng mà **không cần cập nhật bất kỳ Index nào**, nếu:\n1. Dòng mới được nhét vừa vào cùng một data page 8KB với dòng cũ.\n2. Không có cột nào được cập nhật nằm trong danh sách các cột có Index.",
@@ -276,7 +276,7 @@
           "calloutTextVi": ""
         },
         {
-          "heading": "2. Why you should NOT enable Synchronous Replication?",
+          "heading": "2. Why Should You NOT Enable Synchronous Replication?",
           "headingVi": "2. Tại sao KHÔNG NÊN bật Synchronous Replication?",
           "paragraphs": [
             "If you configure the Primary to wait for the Replica to finish writing before reporting success:\n- **Write latency jumps many times higher**: The Primary's write time is now tightly bound to the network latency (Network RTT) between servers.\n- **Loss of Availability**: If 1 Replica hangs, its disk fills up, or the network cable breaks, **the entire WRITE flow on the Primary will be hard-blocked**, bringing down the whole system!"
@@ -528,11 +528,11 @@
       "level": "Production",
       "levelVi": "Thực chiến",
       "levelOrder": 4,
-      "title": "Database Interview: Adding a Column to a 300-Million-Row Table with Zero Downtime",
+      "title": "Database Interview: Adding a Column to a 300-Million-Row Table Without Downtime? Lock Mechanics, Online DDL & the Expand-Contract Strategy",
       "titleVi": "Phỏng Vấn Database: Thêm Column Vào Table 300 Triệu Record Mà Không Downtime? Bản Chất Lock, Online DDL & Chiến Lược Expand-Contract",
       "readingTime": "18 phút đọc",
       "publishedDate": "27/10/2026",
-      "summary": "A legendary Senior/Principal interview question: How do you safely alter a schema with 300 million rows in active production? Mechanical breakdown of Metadata Locks (MDL) and Access Exclusive locks that freeze connection pools, version nuances (PostgreSQL 11+ vs MySQL 8 Instant DDL), the Expand and Contract pattern, throttled batch backfilling, and battle-tested tools like GitHub gh-ost and Percona pt-online-schema-change.",
+      "summary": "A legendary Senior/Principal interview question: How do you add a column to a 300-million-row table serving tens of thousands of TPS without any downtime, not even for 1 second? A mechanical breakdown of how Metadata Locks (MDL) freeze connection pools, the critical differences between database versions (PostgreSQL 11+ vs MySQL 8 Instant DDL), the Expand and Contract pattern, keyset-based batch backfilling, and Big Tech-grade tools such as GitHub gh-ost and Percona pt-online-schema-change.",
       "summaryVi": "Câu hỏi kinh điển bậc nhất trong các buổi phỏng vấn Senior/Principal Backend & DBA: Làm thế nào để thêm cột vào bảng 300 triệu bản ghi đang có hàng chục nghìn TPS truy vấn mà hệ thống không downtime dù chỉ 1 giây? Mổ xẻ bản chất cơ học của Metadata Lock (MDL) làm sập Connection Pool, sự khác biệt sống còn giữa các phiên bản DB (PostgreSQL 11+ vs MySQL 8 Instant DDL), chiến lược Expand-Contract, kỹ thuật Backfill chia batch theo Keyset và giải pháp cấp Big Tech với GitHub gh-ost & pt-online-schema-change.",
       "tags": [
         "Database",
@@ -595,11 +595,11 @@
           "calloutType": "tip",
           "calloutTitle": "Crucial Senior Defense: lock_timeout",
           "calloutTitleVi": "Vũ Khí Bắt Buộc Của Kỹ Sư Cấp Cao: lock_timeout",
-          "calloutText": "Always configure `SET lock_timeout = '2s';` before any DDL in PostgreSQL (or `lock_wait_timeout = 2` in MySQL). If the lock cannot be acquired within 2 seconds, the DDL fails immediately instead of queuing up and bringing down the entire application pool!",
+          "calloutText": "Always configure `SET lock_timeout = '2s';` before any DDL in PostgreSQL (or `SET lock_wait_timeout = 2;` in MySQL). If the lock cannot be acquired within 2 seconds, the DDL fails immediately instead of queuing up and bringing down the entire application pool!",
           "calloutTextVi": "Trước khi chạy bất kỳ câu lệnh DDL nào, luôn luôn thiết lập `SET lock_timeout = '2s';` (Postgres) hoặc `SET lock_wait_timeout = 2;` (MySQL). Nếu sau 2 giây không lấy được khóa, DDL sẽ tự động hủy ngay lập tức, tuyệt đối không tạo thành hàng đợi chặn các query khác và cứu sống connection pool của hệ thống!"
         },
         {
-          "heading": "2. Database Engine & Version Realities: PostgreSQL vs MySQL",
+          "heading": "2. Critical Differences Across Database Versions (PostgreSQL 11+ vs MySQL 8 Instant DDL)",
           "headingVi": "2. Sự khác biệt sống còn giữa các phiên bản Database (Postgres 11+ vs MySQL 8 Instant DDL)",
           "paragraphs": [
             "The interviewer wants to see whether you truly work with modern Databases or just read textbook theory from 10 years ago:",
@@ -665,7 +665,7 @@
           "calloutType": "tip",
           "calloutTitle": "Replication Lag Protection",
           "calloutTitleVi": "Quy Tắc Bảo Vệ Replication Lag",
-          "calloutText": "If your backfill script updates rows too fast, the Master can handle it, but the single-threaded SQL replication applier on Read Replicas will fall behind by thousands of seconds, causing stale reads on your read-heavy user dashboards!",
+          "calloutText": "If your backfill script updates rows too fast, the Master can handle it, but the replication process on Read Replicas will fall behind by thousands of seconds, causing stale reads on your read-heavy user dashboards!",
           "calloutTextVi": "Nếu script backfill chạy quá nhanh không có throttle nghỉ, Database Master có thể chịu được nhưng tiến trình đọc Replication trên các máy Read Replica sẽ bị tụt hậu hàng nghìn giây. Người dùng vào xem Dashboard đọc từ Replica sẽ nhìn thấy dữ liệu cũ bị sai lệch nghiêm trọng!"
         },
         {
@@ -705,7 +705,7 @@
           "codeLanguage": "bash",
           "codeContent": "# LỆNH THỰC THI GITHUB GH-OST TRÊN PRODUCTION\ngh-ost \\\n  --host=prod-db-primary.internal \\\n  --user=migration_user \\\n  --password=secret \\\n  --database=ecommerce \\\n  --table=orders \\\n  --alter=\"ADD COLUMN payment_tier VARCHAR(20) DEFAULT 'STANDARD'\" \\\n  --chunk-size=3000 \\\n  --max-load=Threads_running=50 \\\n  --critical-load=Threads_running=100 \\\n  --max-lag-millis=1500 \\\n  --throttle-control-replicas=prod-db-replica-1,prod-db-replica-2 \\\n  --verbose \\\n  --execute\n\n# Tính năng vượt trội của gh-ost:\n# 1. Không dùng Trigger -> Không gây lock hay deadlock trên app\n# 2. Tự động kiểm tra --max-lag-millis: Nếu replica chậm > 1.5s -> Tự động dừng copy!\n# 3. Tự động kiểm tra Threads_running: Nếu server bận -> Tự động giảm tốc độ copy!\n# 4. Atomic cut-over: Hoán đổi bảng trong microsecond mà app không hề nhận ra!",
           "calloutType": "tip",
-          "calloutTitle": "Architect Interview Closing Summary",
+          "calloutTitle": "Formula for a Complete, High-Scoring Interview Answer",
           "calloutTitleVi": "Công Thức Trả Lời Trọn Vẹn Khóa Điểm Phỏng Vấn",
           "calloutText": "Structure your response into 4 pillars: 1. Prevent lock queue cascading with lock_timeout. 2. Exploit database engine features (PG 11+ / MySQL 8 Instant DDL). 3. Use Expand & Contract with throttled keyset batching for backfills. 4. Employ battle-tested tools (GitHub gh-ost / Percona pt-osc) for zero-downtime cutover.",
           "calloutTextVi": "Hãy tóm gọn câu trả lời theo 4 trụ cột: 1. Chặn đứng hiệu ứng hàng đợi khóa bằng lock_timeout. 2. Khai thác tính năng của engine (Postgres 11+ metadata default hoặc MySQL 8 Instant DDL). 3. Quy trình Expand-Contract kết hợp backfill chia batch có throttle theo dõi Replica Lag. 4. Dùng bộ công cụ chuyên dụng như GitHub gh-ost để hoán đổi bảng nguyên tử không downtime."
