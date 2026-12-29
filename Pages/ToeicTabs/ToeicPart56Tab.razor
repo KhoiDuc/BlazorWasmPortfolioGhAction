@@ -1,0 +1,631 @@
+@using BlazorWasmPortfolioGhAction.Pages
+@using BlazorWasmPortfolioGhAction.Services.Toeic
+
+<div class="toeic-part56">
+    <div class="toeic-section-header">
+        <h2 class="toeic-section-title">
+            <i class="bi bi-collection-fill text-warning"></i>
+            @L["ToeicPart56_Title"]
+        </h2>
+        <p class="toeic-section-desc">@L["ToeicPart56_Desc"]</p>
+    </div>
+
+    @if (_loading)
+    {
+        <div style="text-align:center;padding:3rem 1rem;color:var(--color-text-muted);">
+            <div class="spinner-border text-warning" role="status" style="margin-bottom:.75rem;"></div>
+            <div>@L["ToeicPart56_Loading"]</div>
+        </div>
+    }
+    else if (_error || _data is null)
+    {
+        <div class="toeic-part56-error">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i> @L["ToeicPart56_LoadError"]
+        </div>
+    }
+    else
+    {
+        <div class="toeic-filter-pills" style="margin-bottom:1.5rem;">
+            <button type="button" class="toeic-filter-chip @(_view == "cards" ? "active" : "")" @onclick='() => SetView("cards")'>
+                <i class="bi bi-card-heading me-1"></i> @L["ToeicPart56_ViewCards"]
+            </button>
+            <button type="button" class="toeic-filter-chip @(_view == "reference" ? "active" : "")" @onclick='() => SetView("reference")'>
+                <i class="bi bi-journal-text me-1"></i> @L["ToeicPart56_ViewReference"]
+            </button>
+            <button type="button" class="toeic-filter-chip @(_view == "practice" ? "active" : "")" @onclick='() => SetView("practice")'>
+                <i class="bi bi-patch-question me-1"></i> @L["ToeicPart56_ViewPractice"]
+            </button>
+        </div>
+
+        @if (_view == "cards")
+        {
+            var deck = Deck;
+            <div class="toeic-part56-cards">
+                <div class="toeic-fc-toolbar">
+                    <div style="display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;">
+                        <button type="button" class="toeic-filter-chip @(_filter == "all" ? "active" : "")" @onclick='() => SetFilter("all")'>@L["ToeicPart56_FilterAll"]</button>
+                        <button type="button" class="toeic-filter-chip @(_filter == "words" ? "active" : "")" @onclick='() => SetFilter("words")'>@L["ToeicPart56_FilterWords"]</button>
+                        <button type="button" class="toeic-filter-chip @(_filter == "phrases" ? "active" : "")" @onclick='() => SetFilter("phrases")'>@L["ToeicPart56_FilterPhrases"]</button>
+                        <button type="button" class="toeic-filter-chip @(_hideLearned ? "active" : "")" @onclick="ToggleHideLearned">
+                            <i class="bi bi-eye-slash me-1"></i>@L["ToeicPart56_HideLearned"]
+                        </button>
+                    </div>
+                    <div class="toeic-part56-counter">
+                        @L["ToeicPart56_KnownOf", _learned.Count, _allCards.Count]
+                    </div>
+                </div>
+
+                @if (deck.Count == 0)
+                {
+                    <div class="toeic-part56-empty">
+                        <i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:.5rem;"></i>
+                        @L["ToeicPart56_NoResults"]
+                    </div>
+                }
+                else if (CurrentCard is { } card)
+                {
+                    <div class="toeic-part56-card @(card.IsPhrase ? "is-phrase" : "is-word") @(_flipped ? "is-flipped" : "")"
+                         role="button" tabindex="0" @onclick="ToggleFlip" @onkeydown="OnCardKeyDown">
+                        <div class="toeic-part56-card-top">
+                            <span class="toeic-tag @(card.IsPhrase ? "phrase" : "word")">
+                                @(card.IsPhrase ? L["ToeicPart56_PhraseBadge"] : L["ToeicPart56_WordBadge"])
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(card.Pos))
+                            {
+                                <span class="toeic-tag">@card.Pos</span>
+                            }
+                            @if (_learned.Contains(card.Id))
+                            {
+                                <span class="toeic-tag known"><i class="bi bi-check-circle-fill me-1"></i>@L["ToeicPart56_Known"]</span>
+                            }
+                        </div>
+
+                        @if (!_flipped)
+                        {
+                            <div class="toeic-part56-card-body front">
+                                <div class="toeic-part56-front @(card.Front.Length > 28 ? "long" : "")">@card.Front</div>
+                                <button type="button" class="toeic-tts-btn" title="@L["ToeicPart56_Listen"]"
+                                        @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                                        @onclick="() => OnSpeak.InvokeAsync(card.Front)">
+                                    <i class="bi bi-volume-up-fill"></i>
+                                </button>
+                                <div class="toeic-fc-hint"><i class="bi bi-hand-index-thumb me-1"></i> @L["ToeicPart56_TapToFlip"]</div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="toeic-part56-card-body back">
+                                <div class="toeic-part56-back-title">@card.Front</div>
+                                <div class="toeic-part56-meaning">
+                                    <span class="toeic-tag meaning">@L["ToeicPart56_MeaningBadge"]</span>
+                                    <span>@card.Meaning</span>
+                                </div>
+
+                                @if (card.Family.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-diagram-2-fill me-1"></i>@L["ToeicPart56_FamilyLabel"]</div>
+                                        <div class="toeic-wf-chips">
+                                            @foreach (var f in card.Family)
+                                            {
+                                                <span class="toeic-wf-chip @PosCss(f.Pos)" title="@f.Meaning">
+                                                    <b>@f.Pos</b> @f.Form <span class="wf-vi">— @f.Meaning</span>
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (card.Collocations.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-link-45deg me-1"></i>@L["ToeicPart56_CollocLabel"]</div>
+                                        <ul class="toeic-part56-colloc-list">
+                                            @foreach (var c in card.Collocations)
+                                            {
+                                                <li>
+                                                    <b>@c.En</b>
+                                                    <span class="vi">— @c.Vi</span>
+                                                    <button type="button" class="toeic-part56-mini-tts" title="@L["ToeicPart56_Listen"]"
+                                                            @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                                                            @onclick="() => OnSpeak.InvokeAsync(c.En)">
+                                                        <i class="bi bi-volume-up"></i>
+                                                    </button>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+
+                                @if (card.Variants.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-shuffle me-1"></i>@L["ToeicPart56_VariantsLabel"]</div>
+                                        <div class="toeic-part56-pills">
+                                            @foreach (var v in card.Variants)
+                                            {
+                                                <span class="toeic-part56-pill">@v</span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (card.Synonyms.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-arrow-left-right me-1"></i>@L["ToeicPart56_SynonymsLabel"]</div>
+                                        <div class="toeic-part56-pills">
+                                            @foreach (var s in card.Synonyms)
+                                            {
+                                                <span class="toeic-part56-pill syn">@s</span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (card.Examples.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-chat-quote me-1"></i>@L["ToeicPart56_ExamplesLabel"]</div>
+                                        @foreach (var ex in card.Examples)
+                                        {
+                                            <div class="toeic-part56-example">
+                                                <div class="en">@ex.En</div>
+                                                <div class="vi">@ex.Vi</div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(card.Note))
+                                {
+                                    <div class="toeic-part56-note">
+                                        <i class="bi bi-info-circle me-1"></i><b>@L["ToeicPart56_NoteLabel"]:</b> @card.Note
+                                    </div>
+                                }
+
+                                <div class="toeic-fc-hint"><i class="bi bi-hand-index-thumb me-1"></i> @L["ToeicPart56_TapBack"]</div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="toeic-fc-controls">
+                        <button type="button" class="toeic-timer-btn secondary" @onclick="PrevCard" disabled="@(_cardIndex <= 0)">
+                            <i class="bi bi-chevron-left me-1"></i>@L["ToeicPart56_Prev"]
+                        </button>
+                        <button type="button" class="toeic-timer-btn secondary" @onclick="ToggleFlip">
+                            <i class="bi bi-arrow-repeat me-1"></i>@L["ToeicPart56_Flip"]
+                        </button>
+                        <button type="button" class="toeic-timer-btn secondary @(_learned.Contains(card.Id) ? "known-btn" : "")" @onclick="() => ToggleLearned(card.Id)">
+                            <i class="bi @(_learned.Contains(card.Id) ? "bi-check-circle-fill" : "bi-circle") me-1"></i>
+                            @(_learned.Contains(card.Id) ? L["ToeicPart56_Known"] : L["ToeicPart56_MarkKnown"])
+                        </button>
+                        <button type="button" class="toeic-timer-btn primary" @onclick="NextCard" disabled="@(_cardIndex + 1 >= deck.Count)">
+                            @L["ToeicPart56_Next"]<i class="bi bi-chevron-right ms-1"></i>
+                        </button>
+                    </div>
+                    <div class="toeic-part56-counter" style="text-align:center;margin-top:.75rem;">
+                        @L["ToeicPart56_CardOf", _cardIndex + 1, deck.Count]
+                    </div>
+                }
+            </div>
+        }
+        else if (_view == "reference")
+        {
+            var filtered = RefFiltered;
+            var groups = filtered.Where(c => !c.IsPhrase).ToList();
+            var phrases = filtered.Where(c => c.IsPhrase).ToList();
+
+            <div class="toeic-part56-ref-toolbar">
+                <div class="toeic-search-box" style="flex:1;min-width:240px;">
+                    <i class="bi bi-search"></i>
+                    <input type="search" class="toeic-search-input" placeholder="@L["ToeicPart56_SearchPlaceholder"]"
+                           @bind="_search" @bind:event="oninput" />
+                </div>
+                <div class="toeic-filter-pills">
+                    <button type="button" class="toeic-filter-chip @(_refFilter == "all" ? "active" : "")" @onclick='() => SetRefFilter("all")'>@L["ToeicPart56_FilterAll"]</button>
+                    <button type="button" class="toeic-filter-chip @(_refFilter == "words" ? "active" : "")" @onclick='() => SetRefFilter("words")'>@L["ToeicPart56_FilterWords"]</button>
+                    <button type="button" class="toeic-filter-chip @(_refFilter == "phrases" ? "active" : "")" @onclick='() => SetRefFilter("phrases")'>@L["ToeicPart56_FilterPhrases"]</button>
+                </div>
+            </div>
+
+            @if (groups.Count == 0 && phrases.Count == 0)
+            {
+                <div class="toeic-part56-empty">
+                    <i class="bi bi-search" style="font-size:2rem;display:block;margin-bottom:.5rem;"></i>
+                    @L["ToeicPart56_NoResults"]
+                </div>
+            }
+
+            @if (groups.Count > 0)
+            {
+                <h3 class="toeic-part56-section-title">
+                    <i class="bi bi-card-text me-1"></i> @L["ToeicPart56_WordCount", groups.Count]
+                </h3>
+                <div class="toeic-part56-ref-grid">
+                    @foreach (var g in groups)
+                    {
+                        <div class="toeic-part56-ref-card" @key="g.Id">
+                            <div class="toeic-part56-ref-head">
+                                <div>
+                                    <b class="base">@g.Front</b>
+                                    <span class="toeic-tag ms-1">@g.Pos</span>
+                                </div>
+                                <div style="display:flex;gap:.35rem;align-items:center;">
+                                    <button type="button" class="toeic-part56-mini-tts" title="@L["ToeicPart56_Listen"]" @onclick="() => OnSpeak.InvokeAsync(g.Front)">
+                                        <i class="bi bi-volume-up"></i>
+                                    </button>
+                                    <button type="button" class="toeic-part56-mark @(_learned.Contains(g.Id) ? "known" : "")"
+                                            title="@L["ToeicPart56_MarkKnown"]" @onclick="() => ToggleLearned(g.Id)">
+                                        <i class="bi @(_learned.Contains(g.Id) ? "bi-check-circle-fill" : "bi-circle")"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="toeic-part56-ref-meaning">@g.Meaning</div>
+
+                            @if (g.Family.Count > 0)
+                            {
+                                <div class="toeic-wf-chips" style="margin-bottom:.5rem;">
+                                    @foreach (var f in g.Family)
+                                    {
+                                        <span class="toeic-wf-chip @PosCss(f.Pos)" title="@f.Meaning"><b>@f.Pos</b> @f.Form — @f.Meaning</span>
+                                    }
+                                </div>
+                            }
+                            @if (g.Collocations.Count > 0)
+                            {
+                                <ul class="toeic-part56-colloc-list compact">
+                                    @foreach (var c in g.Collocations)
+                                    {
+                                        <li><b>@c.En</b> <span class="vi">— @c.Vi</span></li>
+                                    }
+                                </ul>
+                            }
+                            @if (g.Examples.Count > 0)
+                            {
+                                @foreach (var ex in g.Examples)
+                                {
+                                    <div class="toeic-part56-example compact">
+                                        <div class="en">@ex.En</div>
+                                        <div class="vi">@ex.Vi</div>
+                                    </div>
+                                }
+                            }
+                            @if (!string.IsNullOrWhiteSpace(g.Note))
+                            {
+                                <div class="toeic-part56-note"><i class="bi bi-info-circle me-1"></i>@g.Note</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (phrases.Count > 0)
+            {
+                <h3 class="toeic-part56-section-title">
+                    <i class="bi bi-link-45deg me-1"></i> @L["ToeicPart56_PhraseCount", phrases.Count]
+                </h3>
+                <div class="toeic-part56-phrase-list">
+                    @for (var i = 0; i < phrases.Count; i++)
+                    {
+                        var p = phrases[i];
+                        var number = _data.CommonPhrases.FindIndex(x => x.Id == p.Id) + 1;
+                        <div class="toeic-part56-phrase-row" @key="p.Id">
+                            <span class="num">@(number > 0 ? number : i + 1)</span>
+                            <div class="body">
+                                <div class="en">
+                                    @p.Front
+                                    <button type="button" class="toeic-part56-mini-tts" title="@L["ToeicPart56_Listen"]" @onclick="() => OnSpeak.InvokeAsync(p.Front)">
+                                        <i class="bi bi-volume-up"></i>
+                                    </button>
+                                    <button type="button" class="toeic-part56-mark @(_learned.Contains(p.Id) ? "known" : "")"
+                                            title="@L["ToeicPart56_MarkKnown"]" @onclick="() => ToggleLearned(p.Id)">
+                                        <i class="bi @(_learned.Contains(p.Id) ? "bi-check-circle-fill" : "bi-circle")"></i>
+                                    </button>
+                                </div>
+                                <div class="vi">@p.Meaning</div>
+                                @if (p.Variants.Count > 0)
+                                {
+                                    <div class="extra"><b>@L["ToeicPart56_VariantsLabel"]:</b> @string.Join(" · ", p.Variants)</div>
+                                }
+                                @if (p.Synonyms.Count > 0)
+                                {
+                                    <div class="extra"><b>@L["ToeicPart56_SynonymsLabel"]:</b> @string.Join(" · ", p.Synonyms)</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(p.Note))
+                                {
+                                    <div class="toeic-part56-note"><i class="bi bi-info-circle me-1"></i>@p.Note</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <div class="toeic-filter-pills" style="margin-bottom:1.25rem;">
+                <button type="button" class="toeic-filter-chip @(_practiceTab == "quiz" ? "active" : "")" @onclick='() => SetPracticeTab("quiz")'>
+                    <i class="bi bi-patch-question me-1"></i>@L["ToeicPart56_PracticeQuiz"]
+                </button>
+                <button type="button" class="toeic-filter-chip @(_practiceTab == "srs" ? "active" : "")" @onclick='() => SetPracticeTab("srs")'>
+                    <i class="bi bi-calendar-check me-1"></i>@L["ToeicPart56_PracticeSrs"]
+                </button>
+            </div>
+
+            @if (_practiceTab == "quiz")
+            {
+                @if (_quiz.Count == 0)
+                {
+                    <div class="toeic-part56-empty">
+                        <div style="margin-bottom:.75rem;">@L["ToeicPart56_QuizEmpty"]</div>
+                        <button type="button" class="toeic-timer-btn primary" @onclick="StartQuiz">
+                            <i class="bi bi-play-fill me-1"></i>@L["ToeicPart56_QuizStart"]
+                        </button>
+                    </div>
+                }
+                else if (_quizFinished)
+                {
+                    <div class="toeic-part56-quiz-result">
+                        <div class="score-ring">
+                            <div class="score">@_quizCorrectCount<small>/@_quiz.Count</small></div>
+                            <div class="label">@L["ToeicPart56_QuizResultLabel"]</div>
+                        </div>
+                        <div class="toeic-fc-controls" style="margin:1rem 0 1.5rem;">
+                            <button type="button" class="toeic-timer-btn primary" @onclick="StartQuiz">
+                                <i class="bi bi-arrow-repeat me-1"></i>@L["ToeicPart56_QuizRetry"]
+                            </button>
+                        </div>
+                        <h3 class="toeic-part56-section-title"><i class="bi bi-list-check me-1"></i>@L["ToeicPart56_QuizReview"]</h3>
+                        <div class="toeic-part56-review-list">
+                            @for (var qi = 0; qi < _quiz.Count; qi++)
+                            {
+                                var q = _quiz[qi];
+                                var pick = qi < _quizPicks.Count ? _quizPicks[qi] : -1;
+                                var isRight = pick == q.CorrectIndex;
+                                <div class="toeic-part56-review-item @(isRight ? "ok" : "bad")">
+                                    <div class="review-head">
+                                        <span class="toeic-tag">@KindLabel(q.Kind)</span>
+                                        <span class="toeic-tag @(isRight ? "ok" : "bad")">@(isRight ? L["ToeicPart56_QuizCorrect"] : L["ToeicPart56_QuizWrong"])</span>
+                                    </div>
+                                    <div class="review-prompt">@q.Prompt</div>
+                                    <div class="review-line">
+                                        <b>@L["ToeicPart56_QuizCorrectAnswer"]:</b>
+                                        @(q.CorrectIndex >= 0 && q.CorrectIndex < q.Options.Count ? q.Options[q.CorrectIndex] : "")
+                                    </div>
+                                    @if (!isRight && pick >= 0 && pick < q.Options.Count)
+                                    {
+                                        <div class="review-line wrong">
+                                            <b>@L["ToeicPart56_QuizYourAnswer"]:</b> @q.Options[pick]
+                                        </div>
+                                    }
+                                    <div class="review-exp">@q.Explanation</div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    var q = _quiz[_quizIndex];
+                    var pick = _quizPicks.Count > _quizIndex ? _quizPicks[_quizIndex] : -1;
+                    var answered = pick >= 0;
+                    <div class="toeic-part56-quiz">
+                        <div class="toeic-part56-quiz-head">
+                            <span class="toeic-tag kind">@KindLabel(q.Kind)</span>
+                            <span class="toeic-part56-counter">@L["ToeicPart56_QuizQuestionOf", _quizIndex + 1, _quiz.Count]</span>
+                        </div>
+                        <div class="progress-track">
+                            <span style="width:@(((double)(_quizIndex + 1) / _quiz.Count * 100).ToString("F0", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                        </div>
+                        <div class="toeic-part56-quiz-prompt">@q.Prompt</div>
+                        <div class="toeic-part56-options">
+                            @for (var oi = 0; oi < q.Options.Count; oi++)
+                            {
+                                var idx = oi;
+                                <button type="button" class="toeic-part56-option @OptionClass(q, oi)" disabled="@answered" @onclick="() => SelectOption(idx)">
+                                    <span class="letter">@((char)('A' + oi))</span>
+                                    <span class="text">@q.Options[oi]</span>
+                                </button>
+                            }
+                        </div>
+                        @if (answered)
+                        {
+                            <div class="toeic-part56-feedback @(pick == q.CorrectIndex ? "ok" : "bad")">
+                                <div class="fb-title">
+                                    <i class="bi @(pick == q.CorrectIndex ? "bi-check-circle-fill" : "bi-x-circle-fill") me-1"></i>
+                                    @(pick == q.CorrectIndex ? L["ToeicPart56_QuizCorrect"] : L["ToeicPart56_QuizWrong"])
+                                </div>
+                                @if (pick != q.CorrectIndex)
+                                {
+                                    <div class="fb-correct"><b>@L["ToeicPart56_QuizCorrectAnswer"]:</b> @q.Options[q.CorrectIndex]</div>
+                                }
+                                <div class="fb-exp">@q.Explanation</div>
+                            </div>
+                            <div class="toeic-fc-controls" style="margin-top:1rem;">
+                                <button type="button" class="toeic-timer-btn primary" @onclick="NextQuiz">
+                                    @(_quizIndex + 1 >= _quiz.Count ? L["ToeicPart56_QuizFinish"] : L["ToeicPart56_QuizNext"])
+                                    <i class="bi bi-arrow-right ms-1"></i>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="toeic-fc-toolbar">
+                    <div class="toeic-part56-srs-stats">
+                        <span><i class="bi bi-clock-history me-1"></i>@L["ToeicPart56_SrsDue"]: <b class="text-warning">@SrsDueCount</b></span>
+                        <span>@L["ToeicPart56_SrsNew"]: <b>@SrsNewCount</b></span>
+                        <span>@L["ToeicPart56_SrsScheduled"]: <b class="text-success">@SrsScheduledCount</b></span>
+                    </div>
+                    <button type="button" class="toeic-tool-btn" @onclick="ResetSrs" disabled="@(_srs.Count == 0)">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>@L["ToeicPart56_SrsReset"]
+                    </button>
+                </div>
+
+                @if (_srsQueue.Count == 0)
+                {
+                    <div class="toeic-part56-empty">
+                        <i class="bi bi-check-circle-fill text-success" style="font-size:2.5rem;display:block;margin-bottom:.5rem;"></i>
+                        <h3 style="font-weight:800;margin:0 0 .5rem;">@(SrsDueCount == 0 ? L["ToeicPart56_SrsNothingDue"] : L["ToeicPart56_SrsSessionDone"])</h3>
+                        @if (SrsNewCount > 0)
+                        {
+                            <button type="button" class="toeic-timer-btn primary" @onclick="StartSrsNewBatch">
+                                <i class="bi bi-plus-circle me-1"></i>@L["ToeicPart56_SrsLearnNew", Math.Min(10, SrsNewCount)]
+                            </button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    var c = _srsQueue[0];
+                    var entry = _srs.TryGetValue(c.Id, out var srsEntry) ? srsEntry : null;
+                    <div class="toeic-part56-srs-progress">
+                        <div class="toeic-part56-counter">@L["ToeicPart56_SrsRemaining", _srsQueue.Count]</div>
+                        <div class="progress-track">
+                            <span style="width:@(((double)_srsDone / Math.Max(1, _srsDone + _srsQueue.Count) * 100).ToString("F0", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                        </div>
+                    </div>
+
+                    <div class="toeic-part56-card @(c.IsPhrase ? "is-phrase" : "is-word") @(_srsFlipped ? "is-flipped" : "")"
+                         role="button" tabindex="0" @onclick="() => _srsFlipped = !_srsFlipped" @onkeydown="OnSrsKeyDown">
+                        <div class="toeic-part56-card-top">
+                            <span class="toeic-tag @(c.IsPhrase ? "phrase" : "word")">
+                                @(c.IsPhrase ? L["ToeicPart56_PhraseBadge"] : L["ToeicPart56_WordBadge"])
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(c.Pos))
+                            {
+                                <span class="toeic-tag">@c.Pos</span>
+                            }
+                            <span class="toeic-tag" style="background:rgba(59,130,246,.12);color:#3b82f6;">
+                                @(entry is null ? L["ToeicPart56_SrsNewBadge"] : L["ToeicPart56_SrsStage", entry.Stage + 1])
+                            </span>
+                        </div>
+
+                        @if (!_srsFlipped)
+                        {
+                            <div class="toeic-part56-card-body front">
+                                <div class="toeic-part56-front @(c.Front.Length > 28 ? "long" : "")">@c.Front</div>
+                                <button type="button" class="toeic-tts-btn" title="@L["ToeicPart56_Listen"]"
+                                        @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                                        @onclick="() => OnSpeak.InvokeAsync(c.Front)">
+                                    <i class="bi bi-volume-up-fill"></i>
+                                </button>
+                                <div class="toeic-fc-hint"><i class="bi bi-hand-index-thumb me-1"></i> @L["ToeicPart56_TapToFlip"]</div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="toeic-part56-card-body back">
+                                <div class="toeic-part56-back-title">@c.Front</div>
+                                <div class="toeic-part56-meaning">
+                                    <span class="toeic-tag meaning">@L["ToeicPart56_MeaningBadge"]</span>
+                                    <span>@c.Meaning</span>
+                                </div>
+                                @if (c.Collocations.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-link-45deg me-1"></i>@L["ToeicPart56_CollocLabel"]</div>
+                                        <ul class="toeic-part56-colloc-list">
+                                            @foreach (var col in c.Collocations)
+                                            {
+                                                <li><b>@col.En</b> <span class="vi">— @col.Vi</span></li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+                                @if (c.Family.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-diagram-2-fill me-1"></i>@L["ToeicPart56_FamilyLabel"]</div>
+                                        <div class="toeic-wf-chips">
+                                            @foreach (var f in c.Family)
+                                            {
+                                                <span class="toeic-wf-chip @PosCss(f.Pos)" title="@f.Meaning"><b>@f.Pos</b> @f.Form — @f.Meaning</span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                @if (c.Variants.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-shuffle me-1"></i>@L["ToeicPart56_VariantsLabel"]</div>
+                                        <div class="toeic-part56-pills">
+                                            @foreach (var v in c.Variants) { <span class="toeic-part56-pill">@v</span> }
+                                        </div>
+                                    </div>
+                                }
+                                @if (c.Synonyms.Count > 0)
+                                {
+                                    <div class="toeic-part56-block">
+                                        <div class="toeic-part56-label"><i class="bi bi-arrow-left-right me-1"></i>@L["ToeicPart56_SynonymsLabel"]</div>
+                                        <div class="toeic-part56-pills">
+                                            @foreach (var syn in c.Synonyms) { <span class="toeic-part56-pill syn">@syn</span> }
+                                        </div>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(c.Note))
+                                {
+                                    <div class="toeic-part56-note"><i class="bi bi-info-circle me-1"></i>@c.Note</div>
+                                }
+                                <div class="toeic-fc-hint"><i class="bi bi-hand-index-thumb me-1"></i> @L["ToeicPart56_TapBack"]</div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="toeic-fc-controls">
+                        @if (!_srsFlipped)
+                        {
+                            <button type="button" class="toeic-timer-btn primary" @onclick="() => _srsFlipped = true">
+                                <i class="bi bi-arrow-repeat me-1"></i>@L["ToeicPart56_SrsFlip"]
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="toeic-timer-btn secondary" style="border-color:#ef4444;color:#ef4444;" @onclick="() => GradeSrs(0)">
+                                <i class="bi bi-x-circle me-1"></i>@L["ToeicPart56_SrsAgain"]
+                            </button>
+                            <button type="button" class="toeic-timer-btn secondary" style="border-color:#f59e0b;color:#f59e0b;" @onclick="() => GradeSrs(1)">
+                                <i class="bi bi-dash-circle me-1"></i>@L["ToeicPart56_SrsHard"]
+                            </button>
+                            <button type="button" class="toeic-timer-btn primary" @onclick="() => GradeSrs(2)">
+                                <i class="bi bi-check-circle me-1"></i>@L["ToeicPart56_SrsGood"]
+                            </button>
+                            <button type="button" class="toeic-timer-btn secondary" style="border-color:#16a34a;color:#16a34a;" @onclick="() => GradeSrs(3)">
+                                <i class="bi bi-stars me-1"></i>@L["ToeicPart56_SrsEasy"]
+                            </button>
+                        }
+                    </div>
+                }
+            }
+        }
+    }
+</div>
+
+@code {
+    private void OnCardKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" || e.Key == " ")
+        {
+            ToggleFlip();
+        }
+        else if (e.Key == "ArrowRight")
+        {
+            NextCard();
+        }
+        else if (e.Key == "ArrowLeft")
+        {
+            PrevCard();
+        }
+    }
+
+    private void OnSrsKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" || e.Key == " ")
+        {
+            _srsFlipped = !_srsFlipped;
+        }
+    }
+}
