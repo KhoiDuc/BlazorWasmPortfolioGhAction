@@ -1,6 +1,5 @@
 @using BlazorWasmPortfolioGhAction.Pages
 @using BlazorWasmPortfolioGhAction.Services.Toeic
-@using BlazorWasmPortfolioGhAction.Services.Trading.Broker
 @using BlazorWasmPortfolioGhAction.Pages.ToeicTabs
 @implements IAsyncDisposable
 
@@ -18,67 +17,37 @@
 
     <!-- Mode Selector -->
     <div class="toeic-filter-pills" style="margin-bottom: 2rem;">
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "daily" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("daily")'>
-            <i class="bi bi-stars me-1 text-info"></i> 🎯 @L["ToeicVocab_TodayChip", _dailyResult?.Words.Count ?? 0]
+        <button type="button" class="toeic-filter-chip @(_vocabMode == "daily" ? "active" : "")" @onclick='() => SwitchVocabMode("daily")'>
+            <i class="bi bi-stars me-1 text-info"></i> @L["ToeicVocab_TodayChip", _dailyResult?.Words.Count ?? 0]
         </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "flashcard" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("flashcard")'>
+        <button type="button" class="toeic-filter-chip @(_vocabMode == "flashcard" ? "active" : "")" @onclick='() => SwitchVocabMode("flashcard")'>
             <i class="bi bi-card-heading me-1 text-warning"></i> @L["ToeicVocab_FlashcardChip", AllWords.Count]
         </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "confusing" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("confusing")'>
-            <i class="bi bi-slash-circle me-1 text-danger"></i> @L["ToeicVocab_ConfusingChip", Data.ConfusingWords?.Count ?? 0]
+        <button type="button" class="toeic-filter-chip @(_vocabMode == "srs" ? "active" : "")" @onclick='() => SwitchVocabMode("srs")'>
+            <i class="bi bi-calendar-check me-1 text-success"></i> @L["ToeicVocab_SrsChip"]
         </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "phrasal" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("phrasal")'>
-            <i class="bi bi-lightning-charge-fill me-1 text-primary"></i> @L["ToeicVocab_PhrasalChip", Data.PhrasalVerbs?.Count ?? 0]
-        </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "srs" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("srs")'>
-            <i class="bi bi-calendar-check me-1 text-success"></i> 🧠 @L["ToeicVocab_SrsChip"]
-        </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "quiz" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("quiz")'>
-            <i class="bi bi-patch-question me-1 text-danger"></i> 📝 Quiz Word Form
-        </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "dictation" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("dictation")'>
-            <i class="bi bi-keyboard me-1 text-info"></i> ⌨️ Dictation
-        </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "game" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("game")'>
-            <i class="bi bi-controller me-1 text-success"></i> 🎮 @L["ToeicVocab_GameChip"]
-        </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "vocab" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("vocab")'>
+        <button type="button" class="toeic-filter-chip @(_vocabMode == "vocab" ? "active" : "")" @onclick='() => SwitchVocabMode("vocab")'>
             <i class="bi bi-grid-fill me-1"></i> @L["ToeicVocab_ListChip", Data.VocabCategories.Count]
         </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "paraphrase" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("paraphrase")'>
-            <i class="bi bi-arrow-left-right me-1"></i> @L["ToeicVocab_ParaphraseChip"]
-        </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "part56" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("part56")'>
-            <i class="bi bi-collection-fill me-1 text-warning"></i> @L["ToeicVocab_Part56Chip"]
-        </button>
-        <button type="button"
-                class="toeic-filter-chip @(_vocabMode == "part34" ? "active" : "")"
-                @onclick='() => SwitchVocabMode("part34")'>
-            <i class="bi bi-arrow-left-right me-1 text-warning"></i> @L["ToeicVocab_Part34Chip"]
+        <button type="button" class="toeic-filter-chip @(_vocabMode == "reference" ? "active" : "")" @onclick='() => SwitchVocabMode("reference")'>
+            <i class="bi bi-bookmarks-fill me-1 text-primary"></i> @L["ToeicVocab_ReferenceChip"]
         </button>
     </div>
+
+    @if (_vocabMode == "reference")
+    {
+        <div class="toeic-filter-pills" style="margin-bottom: 1.5rem;">
+            <button type="button" class="toeic-filter-chip @(_refSection == "paraphrase" ? "active" : "")" @onclick='() => _refSection = "paraphrase"'>
+                <i class="bi bi-arrow-left-right me-1"></i> @L["ToeicVocab_ParaphraseChip"]
+            </button>
+            <button type="button" class="toeic-filter-chip @(_refSection == "confusing" ? "active" : "")" @onclick='() => _refSection = "confusing"'>
+                <i class="bi bi-slash-circle me-1 text-danger"></i> @L["ToeicVocab_ConfusingChip", Data.ConfusingWords?.Count ?? 0]
+            </button>
+            <button type="button" class="toeic-filter-chip @(_refSection == "phrasal" ? "active" : "")" @onclick='() => _refSection = "phrasal"'>
+                <i class="bi bi-lightning-charge-fill me-1 text-primary"></i> @L["ToeicVocab_PhrasalChip", Data.PhrasalVerbs?.Count ?? 0]
+            </button>
+        </div>
+    }
 
     @if (_vocabMode == "daily")
     {
@@ -718,50 +687,7 @@
     {
         <ToeicSrsTab Data="@Data" OnSpeak="@PlayAudio" />
     }
-    else if (_vocabMode == "part56")
-    {
-        <ToeicPart56Tab OnSpeak="@PlayAudio" />
-    }
-    else if (_vocabMode == "part34")
-    {
-        <ToeicPart34Tab OnSpeak="@PlayAudio" />
-    }
-    else if (_vocabMode == "quiz")
-    {
-        <ToeicQuizTab Data="@Data" OnSpeak="@PlayAudio" />
-    }
-    else if (_vocabMode == "dictation")
-    {
-        <ToeicDictationTab Data="@Data" OnSpeak="@PlayAudio" />
-    }
-    else if (_vocabMode == "game")
-    {
-        <!-- Vocab Match Game Mode -->
-        <div class="toeic-fc-wrapper">
-            <div class="toeic-fc-toolbar">
-                <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                    <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" @bind="_gameCategoryId">
-                        @foreach (var cat in Data.VocabCategories)
-                        {
-                            <option value="@cat.Id">@cat.Name (@L["ToeicVocab_WordCount", cat.Items.Count])</option>
-                        }
-                    </select>
-                    <span class="toeic-tag" style="background: rgba(202, 138, 4, 0.15); color: var(--color-brand-symbol, #ca8a04); font-weight: 700;">
-                        <i class="bi bi-calendar-day me-1"></i> @L["ToeicVocab_TodayColon"] @GameTopicOfTheDay.Name
-                    </span>
-                </div>
-                <div style="font-size: 0.85rem; color: var(--color-text-secondary); font-weight: 600;">
-                    @L["ToeicVocab_GameHint"]
-                </div>
-            </div>
-
-            @{
-                var gameCat = Data.VocabCategories.FirstOrDefault(c => c.Id == _gameCategoryId) ?? GameTopicOfTheDay;
-            }
-            <VocabMatchGame Words="@gameCat.Items" CategoryId="@gameCat.Id" OnSpeak="@PlayAudio" @key="gameCat.Id" />
-        </div>
-    }
-    else if (_vocabMode == "paraphrase")
+    else if (_vocabMode == "reference" && _refSection == "paraphrase")
     {
         <!-- Paraphrase Matrix -->
         <div class="toeic-paraphrase-grid">
@@ -801,7 +727,7 @@
             }
         </div>
     }
-    else if (_vocabMode == "confusing")
+    else if (_vocabMode == "reference" && _refSection == "confusing")
     {
         <!-- Confusing Words Matrix -->
         <div class="toeic-confusing-section">
@@ -877,7 +803,7 @@
             </div>
         </div>
     }
-    else if (_vocabMode == "phrasal")
+    else if (_vocabMode == "reference" && _refSection == "phrasal")
     {
         <!-- Essential Phrasal Verbs -->
         <div class="toeic-phrasal-section">

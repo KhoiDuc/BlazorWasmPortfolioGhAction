@@ -410,6 +410,15 @@ window.ToeicAudio = (() => {
             }
         },
 
+        speak(text) {
+            if (!("speechSynthesis" in window) || !text) return;
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = "en-US";
+            u.rate = 0.88;
+            window.speechSynthesis.speak(u);
+        },
+
         dispose() {
             stopInternal(false);
             if ("speechSynthesis" in window) {

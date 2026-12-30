@@ -26,7 +26,7 @@ public partial class ToeicVocabTab : IAsyncDisposable
     private string _vocabMode = "daily";
     private string _selectedCatId = "cat-business";
     private string _selectedFlashcardCategory = "all";
-    private string _gameCategoryId = "";
+    private string _refSection = "paraphrase";
     private string _vocabSearchTerm = "";
     private bool _searchAcrossAllCategories = true;
 
@@ -84,16 +84,6 @@ public partial class ToeicVocabTab : IAsyncDisposable
 
     private List<ToeicWordItem> AllWords => Data.VocabCategories.SelectMany(c => c.Items).ToList();
 
-    private ToeicVocabCategory GameTopicOfTheDay
-    {
-        get
-        {
-            var dayOfYear = DateTime.UtcNow.DayOfYear;
-            var idx = (dayOfYear - 1) % Data.VocabCategories.Count;
-            return Data.VocabCategories[idx];
-        }
-    }
-
     private ToeicWordItem? CurrentWord => _currentDeck.Count > _currentCardIndex ? _currentDeck[_currentCardIndex] : null;
 
     private int LearnedCount => _currentDeck.Count(w => _learnedWords.Contains(w.En));
@@ -102,7 +92,6 @@ public partial class ToeicVocabTab : IAsyncDisposable
 
     protected override void OnInitialized()
     {
-        _gameCategoryId = GameTopicOfTheDay.Id;
         ResetDeck();
     }
 

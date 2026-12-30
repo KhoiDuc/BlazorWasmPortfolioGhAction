@@ -39,7 +39,7 @@
                     </div>
                     <div class="toeic-ticker-sep"></div>
                     <div class="toeic-ticker-item">
-                        <span class="toeic-ticker-val">@_data.Modules.Count</span>
+                        <span class="toeic-ticker-val">@_data.VocabCategories.Sum(c => c.Items.Count)</span>
                         <span class="toeic-ticker-lbl">@L["ToeicHub_LblTopics"]</span>
                     </div>
                     <div class="toeic-ticker-sep"></div>
@@ -108,8 +108,8 @@
                         <ToeicFormatTab Data="@_data" />
                         break;
 
-                    case "overview":
-                        <ToeicOverviewTab Data="@_data" />
+                    case "practice":
+                        <ToeicPracticeTab Data="@_data" OnSpeak="SpeakText" />
                         break;
 
                     case "traps":
@@ -151,13 +151,16 @@
     private string _activeTab = "format";
     private HashSet<string> _masteredTraps = new();
 
+    // ponytail: tang gia tri nay khi doi sample-data/toeic.*.json de trinh duyet tai lai. Nang cap: hash luc build.
+    private const string DataVersion = "2026-12-30";
+
     private readonly List<(string Key, string Label, string Icon, string Badge)> _tabs = new()
     {
         ("format", "ToeicTab_Format", "bi-compass-fill", "ToeicBadge_Standard"),
-        ("overview", "ToeicTab_Overview", "bi-grid-fill", "ToeicBadge_Topics"),
+        ("grammar", "ToeicTab_Grammar", "bi-diagram-3-fill", "ToeicBadge_Pillars"),
         ("traps", "ToeicTab_Traps", "bi-shield-exclamation", "ToeicBadge_Traps"),
         ("vocab", "ToeicTab_Vocab", "bi-card-heading", "ToeicBadge_Flashcards"),
-        ("grammar", "ToeicTab_Grammar", "bi-diagram-3-fill", "ToeicBadge_Pillars"),
+        ("practice", "ToeicTab_Practice", "bi-ui-checks-grid", "ToeicBadge_Practice"),
         ("speaking", "ToeicTab_Speaking", "bi-mic-fill", "ToeicBadge_Timer"),
         ("writing", "ToeicTab_Writing", "bi-pen-fill", "ToeicBadge_Blueprint"),
         ("mock", "ToeicTab_Mock", "bi-stopwatch-fill", "ToeicBadge_Timer"),
@@ -205,7 +208,7 @@
         try
         {
             var file = CultureService.IsEnglish ? "toeic.en.json" : "toeic.vi.json";
-            _data = await Http.GetFromJsonAsync<ToeicData>($"sample-data/{file}?v={DateTime.UtcNow.Ticks}", _jsonOpts);
+            _data = await Http.GetFromJsonAsync<ToeicData>($"sample-data/{file}?v={DataVersion}", _jsonOpts);
             if (_data is null) _loadError = true;
             else _data.IsEnglish = CultureService.IsEnglish;
         }
@@ -259,7 +262,7 @@
         if (string.IsNullOrWhiteSpace(text)) return;
         try
         {
-            await JS.InvokeVoidAsync("eval", $"speechSynthesis.cancel();var u=new SpeechSynthesisUtterance({JsonSerializer.Serialize(text)});u.lang='en-US';u.rate=0.88;speechSynthesis.speak(u)");
+            await JS.InvokeVoidAsync("ToeicAudio.speak", text);
         }
         catch { }
     }

@@ -1,0 +1,76 @@
+@using BlazorWasmPortfolioGhAction.Pages
+@using BlazorWasmPortfolioGhAction.Services.Toeic
+@inject IStringLocalizer<SharedResources> L
+
+<div class="toeic-practice-tab">
+    <div class="toeic-filter-pills" style="margin-bottom: 2rem;">
+        <button type="button" class="toeic-filter-chip @(_mode == "part56" ? "active" : "")" @onclick='() => _mode = "part56"'>
+            <i class="bi bi-collection-fill me-1 text-warning"></i> @L["ToeicVocab_Part56Chip"]
+        </button>
+        <button type="button" class="toeic-filter-chip @(_mode == "part34" ? "active" : "")" @onclick='() => _mode = "part34"'>
+            <i class="bi bi-arrow-left-right me-1 text-warning"></i> @L["ToeicVocab_Part34Chip"]
+        </button>
+        <button type="button" class="toeic-filter-chip @(_mode == "quiz" ? "active" : "")" @onclick='() => _mode = "quiz"'>
+            <i class="bi bi-patch-question me-1 text-danger"></i> @L["ToeicPractice_Quiz"]
+        </button>
+        <button type="button" class="toeic-filter-chip @(_mode == "dictation" ? "active" : "")" @onclick='() => _mode = "dictation"'>
+            <i class="bi bi-keyboard me-1 text-info"></i> @L["ToeicPractice_Dictation"]
+        </button>
+        <button type="button" class="toeic-filter-chip @(_mode == "game" ? "active" : "")" @onclick='() => _mode = "game"'>
+            <i class="bi bi-controller me-1 text-success"></i> @L["ToeicVocab_GameChip"]
+        </button>
+    </div>
+
+    @if (_mode == "part56")
+    {
+        <ToeicPart56Tab OnSpeak="OnSpeak" />
+    }
+    else if (_mode == "part34")
+    {
+        <ToeicPart34Tab OnSpeak="OnSpeak" />
+    }
+    else if (_mode == "quiz")
+    {
+        <ToeicQuizTab Data="@Data" OnSpeak="OnSpeak" />
+    }
+    else if (_mode == "dictation")
+    {
+        <ToeicDictationTab Data="@Data" OnSpeak="OnSpeak" />
+    }
+    else if (_mode == "game")
+    {
+        var gameCat = Data.VocabCategories.FirstOrDefault(c => c.Id == _gameCategoryId) ?? GameTopicOfTheDay;
+        <div class="toeic-fc-wrapper">
+            <div class="toeic-fc-toolbar">
+                <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                    <select class="toeic-search-input" style="width: auto; padding: 0.4rem 1rem;" @bind="_gameCategoryId">
+                        @foreach (var cat in Data.VocabCategories)
+                        {
+                            <option value="@cat.Id">@cat.Name (@L["ToeicVocab_WordCount", cat.Items.Count])</option>
+                        }
+                    </select>
+                    <span class="toeic-tag" style="background: rgba(202, 138, 4, 0.15); color: var(--color-brand-symbol, #ca8a04); font-weight: 700;">
+                        <i class="bi bi-calendar-day me-1"></i> @L["ToeicVocab_TodayColon"] @GameTopicOfTheDay.Name
+                    </span>
+                </div>
+                <div style="font-size: 0.85rem; color: var(--color-text-secondary); font-weight: 600;">
+                    @L["ToeicVocab_GameHint"]
+                </div>
+            </div>
+            <VocabMatchGame Words="@gameCat.Items" CategoryId="@gameCat.Id" OnSpeak="OnSpeak" @key="gameCat.Id" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public ToeicData Data { get; set; } = default!;
+    [Parameter] public EventCallback<string> OnSpeak { get; set; }
+
+    private string _mode = "part56";
+    private string _gameCategoryId = "";
+
+    private ToeicVocabCategory GameTopicOfTheDay =>
+        Data.VocabCategories[(DateTime.UtcNow.DayOfYear - 1) % Data.VocabCategories.Count];
+
+    protected override void OnInitialized() => _gameCategoryId = GameTopicOfTheDay.Id;
+}
