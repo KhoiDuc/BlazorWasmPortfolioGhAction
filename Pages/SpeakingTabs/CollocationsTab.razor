@@ -1,0 +1,512 @@
+@using BlazorWasmPortfolioGhAction.Pages
+@using BlazorWasmPortfolioGhAction.Services.Speaking
+
+<div class="colloc-hub">
+    @if (_loading)
+    {
+        <div class="colloc-loading">
+            <div class="studio-spinner"></div>
+            <p>@L["SpeakingCollocations_Loading"]</p>
+        </div>
+    }
+    else if (_error || _data is null)
+    {
+        <div class="colloc-error" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>@L["SpeakingCollocations_LoadError"]</span>
+        </div>
+    }
+    else
+    {
+        <section class="colloc-hero">
+            <div class="colloc-hero-main">
+                <span class="colloc-kicker">IELTS WRITING · 1000 COLLOCATIONS</span>
+                <h2 class="colloc-hero-title">@_data.Title</h2>
+                <p class="colloc-hero-desc">@L["SpeakingCollocations_Desc", _data.Items.Count, _data.Topics.Count]</p>
+            </div>
+            <div class="colloc-stats">
+                <div class="colloc-stat">
+                    <span class="colloc-stat-val">@_learned.Count<small>/@_data.Items.Count</small></span>
+                    <span class="colloc-stat-lbl">@L["SpeakingCollocations_StatLearned"]</span>
+                </div>
+                <div class="colloc-stat">
+                    <span class="colloc-stat-val">@SrsDueCount</span>
+                    <span class="colloc-stat-lbl">@L["SpeakingCollocations_StatDue"]</span>
+                </div>
+                <div class="colloc-stat">
+                    <span class="colloc-stat-val">@SrsScheduledCount</span>
+                    <span class="colloc-stat-lbl">@L["SpeakingCollocations_StatScheduled"]</span>
+                </div>
+            </div>
+        </section>
+
+        <div class="vocab-chips-bar colloc-view-tabs" role="tablist" aria-label="@L["SpeakingCollocations_ViewCards"]">
+            <button type="button" role="tab" aria-selected="@(_view == "cards")"
+                    class="vocab-chip @(_view == "cards" ? "active" : "")" @onclick='() => SetView("cards")'>
+                <i class="bi bi-card-heading me-1"></i>@L["SpeakingCollocations_ViewCards"]
+            </button>
+            <button type="button" role="tab" aria-selected="@(_view == "reference")"
+                    class="vocab-chip @(_view == "reference" ? "active" : "")" @onclick='() => SetView("reference")'>
+                <i class="bi bi-journal-text me-1"></i>@L["SpeakingCollocations_ViewReference"]
+            </button>
+            <button type="button" role="tab" aria-selected="@(_view == "practice")"
+                    class="vocab-chip @(_view == "practice" ? "active" : "")" @onclick='() => SetView("practice")'>
+                <i class="bi bi-patch-question me-1"></i>@L["SpeakingCollocations_ViewPractice"]
+            </button>
+        </div>
+
+        @if (_view == "cards")
+        {
+            var deck = Deck;
+            <div class="colloc-panel">
+                <div class="vocab-hub-toolbar colloc-toolbar">
+                    <div class="colloc-toolbar-row">
+                        <select class="vocab-select" @bind="_topicFilter" @bind:after="ResetDeck" aria-label="@L["SpeakingCollocations_TopicLabel"]">
+                            <option value="all">@L["SpeakingCollocations_TopicAll", _data.Items.Count]</option>
+                            @foreach (var t in _data.Topics)
+                            {
+                                <option value="@t.Id">@t.Number. @t.Name (@t.Count)</option>
+                            }
+                        </select>
+                        <div class="colloc-filter-row">
+                            <button type="button" class="vocab-chip @(_levelFilter == "all" ? "active" : "")" @onclick='() => SetLevel("all")'>@L["SpeakingCollocations_LevelAll"]</button>
+                            @foreach (var lv in Levels)
+                            {
+                                <button type="button" class="vocab-chip @(_levelFilter == lv ? "active" : "")" @onclick="() => SetLevel(lv)">@lv</button>
+                            }
+                        </div>
+                    </div>
+                    <div class="colloc-toolbar-row">
+                        <div class="colloc-filter-row">
+                            <button type="button" class="vocab-chip @(_filter == "all" ? "active" : "")" @onclick='() => SetFilter("all")'>@L["SpeakingCollocations_FilterAll"]</button>
+                            <button type="button" class="vocab-chip @(_filter == "unlearned" ? "active" : "")" @onclick='() => SetFilter("unlearned")'>@L["SpeakingCollocations_FilterUnlearned"]</button>
+                            <button type="button" class="vocab-chip @(_filter == "learned" ? "active" : "")" @onclick='() => SetFilter("learned")'>@L["SpeakingCollocations_FilterLearned"]</button>
+                            <button type="button" class="vocab-chip @(_hideLearned ? "active" : "")" @onclick="ToggleHideLearned">
+                                <i class="bi bi-eye-slash me-1"></i>@L["SpeakingCollocations_HideLearned"]
+                            </button>
+                            <button type="button" class="vocab-chip @(_reverse ? "active" : "")" @onclick="ToggleReverse">
+                                <i class="bi bi-arrow-left-right me-1"></i>@L["SpeakingCollocations_Reverse"]
+                            </button>
+                            <button type="button" class="vocab-chip @(_shuffleOn ? "active" : "")" @onclick="ToggleShuffle">
+                                <i class="bi bi-shuffle me-1"></i>@L["SpeakingCollocations_Shuffle"]
+                            </button>
+                        </div>
+                        <div class="colloc-toolbar-count">@L["SpeakingCollocations_KnownOf", _learned.Count, _data.Items.Count]</div>
+                    </div>
+                </div>
+
+                @if (deck.Count == 0)
+                {
+                    <div class="colloc-empty">
+                        <i class="bi bi-inbox"></i>
+                        <p>@L["SpeakingCollocations_NoResults"]</p>
+                    </div>
+                }
+                else if (CurrentCard is { } card)
+                {
+                    var front = _reverse ? card.Meaning : card.Collocation;
+                    <div class="colloc-card-wrap">
+                        <div class="colloc-card @(_flipped ? "is-flipped" : "")"
+                             role="button" tabindex="0" @onclick="ToggleFlip" @onkeydown="OnCardKeyDown">
+                            <div class="colloc-card-top">
+                                <span class="colloc-tag accent">@L["SpeakingCollocations_Badge"]</span>
+                                <span class="colloc-tag">#@card.Number</span>
+                                <span class="colloc-tag topic">@card.Topic</span>
+                                <span class="colloc-tag level">@card.Level</span>
+                                @if (_learned.Contains(card.Id))
+                                {
+                                    <span class="colloc-tag known"><i class="bi bi-check-circle-fill me-1"></i>@L["SpeakingCollocations_Known"]</span>
+                                }
+                            </div>
+
+                            @if (!_flipped)
+                            {
+                                <div class="colloc-card-body front">
+                                    <div class="colloc-card-label">@(_reverse ? L["SpeakingCollocations_MeaningLabel"] : L["SpeakingCollocations_CollocationLabel"])</div>
+                                    <div class="colloc-front-text @(front.Length > 42 ? "long" : "")">@front</div>
+                                    @if (!_reverse)
+                                    {
+                                        <button type="button" class="colloc-round-btn" title="@L["SpeakingCollocations_Listen"]"
+                                                @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                                                @onclick="() => SpeakAsync(card.Collocation)">
+                                            <i class="bi bi-volume-up-fill"></i>
+                                        </button>
+                                    }
+                                    <div class="colloc-hint"><i class="bi bi-hand-index-thumb me-1"></i>@L["SpeakingCollocations_TapToFlip"]</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="colloc-card-body back">
+                                    @if (_reverse)
+                                    {
+                                        <div class="colloc-back-title">@card.Collocation</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="colloc-back-title meaning">@card.Meaning</div>
+                                    }
+                                    <div class="colloc-meta-box">
+                                        <span><b>@L["SpeakingCollocations_TopicLabel"]:</b> @card.Topic</span>
+                                        <span><b>@L["SpeakingCollocations_LevelLabel"]:</b> @card.Level</span>
+                                    </div>
+                                    <div class="colloc-hint"><i class="bi bi-hand-index-thumb me-1"></i>@L["SpeakingCollocations_TapBack"]</div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="colloc-controls">
+                            <button type="button" class="tool-btn" @onclick="PrevCard" disabled="@(_cardIndex <= 0)">
+                                <i class="bi bi-chevron-left me-1"></i>@L["SpeakingCollocations_Prev"]
+                            </button>
+                            <button type="button" class="tool-btn" @onclick="ToggleFlip">
+                                <i class="bi bi-arrow-repeat me-1"></i>@L["SpeakingCollocations_Flip"]
+                            </button>
+                            <button type="button" class="tool-btn" @onclick="() => ToggleLearned(card.Id)">
+                                <i class="bi @(_learned.Contains(card.Id) ? "bi-check-circle-fill" : "bi-circle") me-1"></i>
+                                @(_learned.Contains(card.Id) ? L["SpeakingCollocations_Known"] : L["SpeakingCollocations_MarkKnown"])
+                            </button>
+                            <button type="button" class="tool-btn tool-btn-primary" @onclick="NextCard" disabled="@(_cardIndex + 1 >= deck.Count)">
+                                @L["SpeakingCollocations_Next"]<i class="bi bi-chevron-right ms-1"></i>
+                            </button>
+                        </div>
+                        <div class="colloc-counter">@L["SpeakingCollocations_CardOf", _cardIndex + 1, deck.Count]</div>
+                    </div>
+                }
+            </div>
+        }
+        else if (_view == "reference")
+        {
+            <div class="vocab-hub-toolbar colloc-toolbar">
+                <div class="colloc-toolbar-row">
+                    <div class="vocab-search-box">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" placeholder="@L["SpeakingCollocations_SearchPlaceholder"]"
+                               @bind="_search" @bind:event="oninput" @bind:after="ResetRefPage" />
+                        @if (!string.IsNullOrWhiteSpace(_search))
+                        {
+                            <button type="button" class="vocab-clear-btn" aria-label="@L["SpeakingCollocations_ClearSearch"]" @onclick="ClearSearch">
+                                <i class="bi bi-x-circle-fill"></i>
+                            </button>
+                        }
+                    </div>
+                    <select class="vocab-select" @bind="_refTopic" @bind:after="ResetRefPage" aria-label="@L["SpeakingCollocations_TopicLabel"]">
+                        <option value="all">@L["SpeakingCollocations_TopicAll", _data.Items.Count]</option>
+                        @foreach (var t in _data.Topics)
+                        {
+                            <option value="@t.Id">@t.Number. @t.Name (@t.Count)</option>
+                        }
+                    </select>
+                </div>
+                <div class="colloc-toolbar-row">
+                    <div class="colloc-filter-row">
+                        <button type="button" class="vocab-chip @(_refLevel == "all" ? "active" : "")" @onclick='() => SetRefLevel("all")'>@L["SpeakingCollocations_LevelAll"]</button>
+                        @foreach (var lv in Levels)
+                        {
+                            <button type="button" class="vocab-chip @(_refLevel == lv ? "active" : "")" @onclick="() => SetRefLevel(lv)">@lv</button>
+                        }
+                        <span class="colloc-divider" aria-hidden="true"></span>
+                        <button type="button" class="vocab-chip @(_refFilter == "all" ? "active" : "")" @onclick='() => SetRefFilter("all")'>@L["SpeakingCollocations_FilterAll"]</button>
+                        <button type="button" class="vocab-chip @(_refFilter == "unlearned" ? "active" : "")" @onclick='() => SetRefFilter("unlearned")'>@L["SpeakingCollocations_FilterUnlearned"]</button>
+                        <button type="button" class="vocab-chip @(_refFilter == "learned" ? "active" : "")" @onclick='() => SetRefFilter("learned")'>@L["SpeakingCollocations_FilterLearned"]</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="vocab-meta-bar">
+                <div class="vocab-count-info">
+                    @L["SpeakingCollocations_Count", RefFiltered.Count]
+                    @if (RefTotalPages > 1)
+                    {
+                        <span class="vocab-page-info">@L["SpeakingCollocations_PageOf", RefPage, RefTotalPages]</span>
+                    }
+                </div>
+            </div>
+
+            @if (RefFiltered.Count == 0)
+            {
+                <div class="colloc-empty">
+                    <i class="bi bi-search"></i>
+                    <p>@L["SpeakingCollocations_NoResults"]</p>
+                </div>
+            }
+            else
+            {
+                <div class="vocab-grid">
+                    @foreach (var item in PagedRef)
+                    {
+                        var isLearned = _learned.Contains(item.Id);
+                        <article class="colloc-item-card @(isLearned ? "is-learned" : "")" @key="item.Id">
+                            <div class="colloc-item-head">
+                                <span class="colloc-item-num">#@item.Number</span>
+                                <div class="colloc-item-actions">
+                                    <button type="button" class="colloc-icon-btn" title="@L["SpeakingCollocations_Listen"]"
+                                            @onclick="() => SpeakAsync(item.Collocation)">
+                                        <i class="bi bi-volume-up-fill"></i>
+                                    </button>
+                                    <button type="button" class="colloc-mark-btn @(isLearned ? "active" : "")"
+                                            title="@(isLearned ? L["SpeakingCollocations_Known"] : L["SpeakingCollocations_MarkKnown"])"
+                                            @onclick="() => ToggleLearned(item.Id)">
+                                        <i class="bi @(isLearned ? "bi-check-circle-fill" : "bi-circle")"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="colloc-item-tags">
+                                <span class="colloc-tag topic">@item.Topic</span>
+                                <span class="colloc-tag level">@item.Level</span>
+                            </div>
+                            <h3 class="colloc-item-title" lang="en">@item.Collocation</h3>
+                            <p class="colloc-item-meaning">@item.Meaning</p>
+                        </article>
+                    }
+                </div>
+
+                @if (RefTotalPages > 1)
+                {
+                    <nav class="vocab-pager" aria-label="@L["SpeakingCollocations_ViewReference"]">
+                        <button type="button" class="vocab-pager-btn" disabled="@(RefPage <= 1)"
+                                @onclick="() => GoToRefPage(RefPage - 1)" aria-label="@L["SpeakingCollocations_PrevPage"]">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                        </button>
+                        @foreach (var p in RefPageWindow)
+                        {
+                            if (p == 0)
+                            {
+                                <span class="vocab-pager-gap" aria-hidden="true">…</span>
+                            }
+                            else
+                            {
+                                <button type="button" class="vocab-pager-btn @(p == RefPage ? "active" : "")"
+                                        aria-current="@(p == RefPage ? "page" : null)"
+                                        aria-label="@L["SpeakingCollocations_PageLabel", p]"
+                                        @onclick="() => GoToRefPage(p)">@p</button>
+                            }
+                        }
+                        <button type="button" class="vocab-pager-btn" disabled="@(RefPage >= RefTotalPages)"
+                                @onclick="() => GoToRefPage(RefPage + 1)" aria-label="@L["SpeakingCollocations_NextPage"]">
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </button>
+                    </nav>
+                }
+            }
+        }
+        else
+        {
+            <div class="vocab-chips-bar">
+                <button type="button" class="vocab-chip @(_practiceTab == "quiz" ? "active" : "")" @onclick='() => SetPracticeTab("quiz")'>
+                    <i class="bi bi-patch-question me-1"></i>@L["SpeakingCollocations_PracticeQuiz"]
+                </button>
+                <button type="button" class="vocab-chip @(_practiceTab == "srs" ? "active" : "")" @onclick='() => SetPracticeTab("srs")'>
+                    <i class="bi bi-calendar-check me-1"></i>@L["SpeakingCollocations_PracticeSrs"]
+                </button>
+            </div>
+
+            @if (_practiceTab == "quiz")
+            {
+                @if (_quiz.Count == 0)
+                {
+                    <div class="colloc-empty">
+                        <p style="margin-bottom:.75rem;">@L["SpeakingCollocations_QuizEmpty"]</p>
+                        <button type="button" class="tool-btn tool-btn-primary" @onclick="StartQuiz">
+                            <i class="bi bi-play-fill me-1"></i>@L["SpeakingCollocations_QuizStart"]
+                        </button>
+                    </div>
+                }
+                else if (_quizFinished)
+                {
+                    <div class="colloc-result">
+                        <div class="colloc-score-ring">
+                            <div class="score">@_quizCorrectCount<small>/@_quiz.Count</small></div>
+                            <div class="label">@L["SpeakingCollocations_QuizResultLabel"]</div>
+                        </div>
+                        <div class="colloc-controls">
+                            <button type="button" class="tool-btn tool-btn-primary" @onclick="StartQuiz">
+                                <i class="bi bi-arrow-repeat me-1"></i>@L["SpeakingCollocations_QuizRetry"]
+                            </button>
+                        </div>
+                        <h3 class="colloc-section-title"><i class="bi bi-list-check me-1"></i>@L["SpeakingCollocations_QuizReview"]</h3>
+                        <div class="colloc-review-list">
+                            @for (var qi = 0; qi < _quiz.Count; qi++)
+                            {
+                                var q = _quiz[qi];
+                                var pick = qi < _quizPicks.Count ? _quizPicks[qi] : -1;
+                                var isRight = pick == q.CorrectIndex;
+                                <div class="colloc-review-item @(isRight ? "ok" : "bad")">
+                                    <div class="colloc-review-head">
+                                        <span class="colloc-tag accent">@KindLabel(q.Kind)</span>
+                                        <span class="colloc-tag @(isRight ? "ok" : "bad")">@(isRight ? L["SpeakingCollocations_QuizCorrect"] : L["SpeakingCollocations_QuizWrong"])</span>
+                                        <span class="colloc-tag topic">@q.Topic</span>
+                                    </div>
+                                    <div class="colloc-review-prompt">@q.Prompt</div>
+                                    <div class="colloc-review-line">
+                                        <b>@L["SpeakingCollocations_QuizCorrectAnswer"]:</b>
+                                        @(q.CorrectIndex >= 0 && q.CorrectIndex < q.Options.Count ? q.Options[q.CorrectIndex] : "")
+                                    </div>
+                                    @if (!isRight && pick >= 0 && pick < q.Options.Count)
+                                    {
+                                        <div class="colloc-review-line wrong">
+                                            <b>@L["SpeakingCollocations_QuizYourAnswer"]:</b> @q.Options[pick]
+                                        </div>
+                                    }
+                                    <div class="colloc-review-exp">@q.Explanation</div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    var q = _quiz[_quizIndex];
+                    var pick = _quizPicks.Count > _quizIndex ? _quizPicks[_quizIndex] : -1;
+                    var answered = pick >= 0;
+                    <div class="colloc-quiz-card">
+                        <div class="colloc-quiz-head">
+                            <span class="colloc-tag accent">@KindLabel(q.Kind)</span>
+                            <span class="colloc-counter">@L["SpeakingCollocations_QuizQuestionOf", _quizIndex + 1, _quiz.Count]</span>
+                        </div>
+                        <div class="colloc-progress-track">
+                            <span style="width:@(((double)(_quizIndex + 1) / _quiz.Count * 100).ToString("F0", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                        </div>
+                        <div class="colloc-quiz-meta">
+                            <span class="colloc-tag topic">@q.Topic</span>
+                            <span class="colloc-tag level">@q.Level</span>
+                        </div>
+                        <div class="colloc-quiz-prompt">@q.Prompt</div>
+                        @if (q.Kind == CollocationQuestionKind.MissingWord)
+                        {
+                            <div class="colloc-quiz-hint">@L["SpeakingCollocations_MissingWordHint"]</div>
+                        }
+                        <div class="colloc-options">
+                            @for (var oi = 0; oi < q.Options.Count; oi++)
+                            {
+                                var idx = oi;
+                                <button type="button" class="colloc-option @OptionClass(q, oi)" disabled="@answered" @onclick="() => SelectOption(idx)">
+                                    <span class="letter">@((char)('A' + oi))</span>
+                                    <span class="text">@q.Options[oi]</span>
+                                </button>
+                            }
+                        </div>
+                        @if (answered)
+                        {
+                            <div class="colloc-feedback @(pick == q.CorrectIndex ? "ok" : "bad")">
+                                <div class="fb-title">
+                                    <i class="bi @(pick == q.CorrectIndex ? "bi-check-circle-fill" : "bi-x-circle-fill") me-1"></i>
+                                    @(pick == q.CorrectIndex ? L["SpeakingCollocations_QuizCorrect"] : L["SpeakingCollocations_QuizWrong"])
+                                </div>
+                                @if (pick != q.CorrectIndex)
+                                {
+                                    <div class="fb-correct"><b>@L["SpeakingCollocations_QuizCorrectAnswer"]:</b> @q.Options[q.CorrectIndex]</div>
+                                }
+                                <div class="fb-exp">@q.Explanation</div>
+                            </div>
+                            <div class="colloc-controls" style="margin-top:1rem;">
+                                <button type="button" class="tool-btn tool-btn-primary" @onclick="NextQuiz">
+                                    @(_quizIndex + 1 >= _quiz.Count ? L["SpeakingCollocations_QuizFinish"] : L["SpeakingCollocations_QuizNext"])
+                                    <i class="bi bi-arrow-right ms-1"></i>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="colloc-srs-head">
+                    <div class="colloc-srs-stats">
+                        <span><i class="bi bi-clock-history me-1"></i>@L["SpeakingCollocations_SrsDue"]: <b>@SrsDueCount</b></span>
+                        <span>@L["SpeakingCollocations_SrsNew"]: <b>@SrsNewCount</b></span>
+                        <span>@L["SpeakingCollocations_SrsScheduled"]: <b>@SrsScheduledCount</b></span>
+                    </div>
+                    <button type="button" class="tool-btn" @onclick="ResetSrs" disabled="@(_srs.Count == 0)">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>@L["SpeakingCollocations_SrsReset"]
+                    </button>
+                </div>
+
+                @if (_srsQueue.Count == 0)
+                {
+                    <div class="colloc-empty">
+                        <i class="bi bi-check-circle-fill" style="color:var(--color-success);"></i>
+                        <h3>@(SrsDueCount == 0 ? L["SpeakingCollocations_SrsNothingDue"] : L["SpeakingCollocations_SrsSessionDone"])</h3>
+                        @if (SrsNewCount > 0)
+                        {
+                            <button type="button" class="tool-btn tool-btn-primary" @onclick="StartSrsNewBatch">
+                                <i class="bi bi-plus-circle me-1"></i>@L["SpeakingCollocations_SrsLearnNew", Math.Min(10, SrsNewCount)]
+                            </button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    var c = _srsQueue[0];
+                    var entry = _srs.TryGetValue(c.Id, out var srsEntry) ? srsEntry : null;
+                    <div class="colloc-card-wrap">
+                        <div class="colloc-counter">@L["SpeakingCollocations_SrsRemaining", _srsQueue.Count]</div>
+                        <div class="colloc-progress-track">
+                            <span style="width:@(((double)_srsDone / Math.Max(1, _srsDone + _srsQueue.Count) * 100).ToString("F0", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                        </div>
+                        <div class="colloc-card @(_srsFlipped ? "is-flipped" : "")"
+                             role="button" tabindex="0" @onclick="ToggleSrsFlip" @onkeydown="OnSrsKeyDown">
+                            <div class="colloc-card-top">
+                                <span class="colloc-tag accent">@L["SpeakingCollocations_Badge"]</span>
+                                <span class="colloc-tag">#@c.Number</span>
+                                <span class="colloc-tag topic">@c.Topic</span>
+                                <span class="colloc-tag level">@c.Level</span>
+                                <span class="colloc-tag stage">
+                                    @(entry is null ? L["SpeakingCollocations_SrsNewBadge"] : L["SpeakingCollocations_SrsStage", entry.Stage + 1])
+                                </span>
+                            </div>
+                            @if (!_srsFlipped)
+                            {
+                                <div class="colloc-card-body front">
+                                    <div class="colloc-card-label">@L["SpeakingCollocations_CollocationLabel"]</div>
+                                    <div class="colloc-front-text @(c.Collocation.Length > 42 ? "long" : "")">@c.Collocation</div>
+                                    <button type="button" class="colloc-round-btn" title="@L["SpeakingCollocations_Listen"]"
+                                            @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                                            @onclick="() => SpeakAsync(c.Collocation)">
+                                        <i class="bi bi-volume-up-fill"></i>
+                                    </button>
+                                    <div class="colloc-hint"><i class="bi bi-hand-index-thumb me-1"></i>@L["SpeakingCollocations_TapToFlip"]</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="colloc-card-body back">
+                                    <div class="colloc-back-title meaning">@c.Meaning</div>
+                                    <div class="colloc-meta-box">
+                                        <span><b>@L["SpeakingCollocations_TopicLabel"]:</b> @c.Topic</span>
+                                        <span><b>@L["SpeakingCollocations_LevelLabel"]:</b> @c.Level</span>
+                                    </div>
+                                    <div class="colloc-hint"><i class="bi bi-hand-index-thumb me-1"></i>@L["SpeakingCollocations_TapBack"]</div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="colloc-controls">
+                            @if (!_srsFlipped)
+                            {
+                                <button type="button" class="tool-btn tool-btn-primary" @onclick="ToggleSrsFlip">
+                                    <i class="bi bi-arrow-repeat me-1"></i>@L["SpeakingCollocations_SrsFlip"]
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="tool-btn colloc-grade-again" @onclick="() => GradeSrs(0)">
+                                    <i class="bi bi-x-circle me-1"></i>@L["SpeakingCollocations_SrsAgain"]
+                                </button>
+                                <button type="button" class="tool-btn colloc-grade-hard" @onclick="() => GradeSrs(1)">
+                                    <i class="bi bi-dash-circle me-1"></i>@L["SpeakingCollocations_SrsHard"]
+                                </button>
+                                <button type="button" class="tool-btn tool-btn-primary" @onclick="() => GradeSrs(2)">
+                                    <i class="bi bi-check-circle me-1"></i>@L["SpeakingCollocations_SrsGood"]
+                                </button>
+                                <button type="button" class="tool-btn colloc-grade-easy" @onclick="() => GradeSrs(3)">
+                                    <i class="bi bi-stars me-1"></i>@L["SpeakingCollocations_SrsEasy"]
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        }
+    }
+</div>
