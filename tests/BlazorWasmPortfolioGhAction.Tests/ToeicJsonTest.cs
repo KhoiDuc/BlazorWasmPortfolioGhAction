@@ -216,4 +216,90 @@ public class ToeicJsonTest
 
         Assert.Equal(2300, seenGlobal.Count);
     }
+
+    private static string NormKey(string s) => Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]", "");
+
+    [Fact]
+    public void TestNoNearDuplicateWordsAcrossCategories()
+    {
+        var data = LoadToeicData();
+        var seen = new Dictionary<string, string>();
+        foreach (var cat in data.VocabCategories.Where(c => c.Id != "cat-confusable"))
+            foreach (var item in cat.Items)
+            {
+                var key = NormKey(item.En);
+                Assert.False(seen.TryGetValue(key, out var first), $"Near-duplicate '{item.En}' in {cat.Id} (already '{first}')");
+                seen[key] = $"{cat.Id}:{item.En}";
+            }
+    }
+
+    [Fact]
+    public void TestNoDuplicateExamples()
+    {
+        var data = LoadToeicData();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in data.VocabCategories.SelectMany(c => c.Items))
+            Assert.True(seen.Add(item.Example), $"Duplicate example sentence: {item.Example}");
+    }
+
+    [Fact]
+    public void TestWordFamilyHasNoTruncatedOrEmptyEntries()
+    {
+        var data = LoadToeicData();
+        var truncated = new Regex(@"\s[a-z]$", RegexOptions.IgnoreCase);
+        foreach (var item in data.VocabCategories.SelectMany(c => c.Items))
+            foreach (var slot in new[] { item.WordFamily!.N, item.WordFamily.V, item.WordFamily.Adj, item.WordFamily.Adv })
+            {
+                if (slot == null) continue;
+                Assert.False(string.IsNullOrWhiteSpace(slot), $"{item.En}: empty wordFamily slot (use null)");
+                foreach (var part in slot.Split(','))
+                    Assert.False(truncated.IsMatch(part.Trim()), $"{item.En}: truncated wordFamily entry '{part.Trim()}'");
+            }
+    }
+
+    [Theory]
+    [InlineData("toeic.vi.json")]
+    [InlineData("toeic.en.json")]
+    public void TestNoDuplicateSegmentsInMeaning(string file)
+    {
+        var data = JsonSerializer.Deserialize<ToeicData>(File.ReadAllText(FindDataPath(file)),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        foreach (var cat in data.VocabCategories.Where(c => c.Id != "cat-confusable"))
+            foreach (var item in cat.Items)
+            {
+                var segs = item.Vi.Split(';').Select(s => s.Trim().ToLowerInvariant()).ToList();
+                Assert.True(segs.Distinct().Count() == segs.Count, $"{file}: duplicate meaning segment in '{item.En}'");
+            }
+    }
+
+    [Fact]
+    public void TestEnglishMeaningIsNotCircular()
+    {
+        var en = JsonSerializer.Deserialize<ToeicData>(File.ReadAllText(FindDataPath("toeic.en.json")),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        foreach (var cat in en.VocabCategories.Where(c => c.Id != "cat-confusable"))
+            foreach (var item in cat.Items)
+            {
+                var first = item.Vi.Split(';')[0].Trim().ToLowerInvariant();
+                var head = item.En.ToLowerInvariant();
+                Assert.False(first == head || first == "to " + head, $"Circular English meaning for '{item.En}': {item.Vi}");
+            }
+    }
+
+    [Fact]
+    public void TestMustKnowFlagIsSelective()
+    {
+        var items = LoadToeicData().VocabCategories.SelectMany(c => c.Items).ToList();
+        var ratio = (double)items.Count(i => i.IsMustKnow) / items.Count;
+        Assert.InRange(ratio, 0.30, 0.55);
+    }
+
+    [Fact]
+    public void TestPartOfSpeechIsBalanced()
+    {
+        var items = LoadToeicData().VocabCategories.SelectMany(c => c.Items).ToList();
+        Assert.True(items.Count(i => i.Pos == "adv") >= 60, "Too few adverbs");
+        Assert.True(items.Count(i => i.Pos == "adj") >= 200, "Too few adjectives");
+        Assert.True(items.Count(i => i.Pos == "v") >= 300, "Too few verbs");
+    }
 }
