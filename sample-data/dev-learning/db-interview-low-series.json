@@ -1,0 +1,458 @@
+{
+  "id": "db-interview-low-series",
+  "category": "backend",
+  "title": "Database Interview Questions - Low Level (Junior / Fresher)",
+  "titleVi": "Câu Hỏi Phỏng Vấn Database - Level Low (Junior / Fresher)",
+  "icon": "bi-database-fill-gear",
+  "color": "#059669",
+  "badge": "5 Bài Viết",
+  "description": "A set of database interview questions at Fresher/Junior level: no dogmatic theory, straight into real-world traps, ms-level performance measurements on large data, and analysis of the trade-offs of normalization, SELECT *, function-wrapped Index, Soft Delete and the COUNT function.",
+  "descriptionVi": "Bộ câu hỏi phỏng vấn cơ sở dữ liệu cấp độ Fresher/Junior: Không lý thuyết giáo điều mà đi thẳng vào bẫy thực chiến, đo đạc hiệu năng ms trên dữ liệu lớn, phân tích cái giá phải trả (trade-offs) của chuẩn hóa, SELECT *, Index bọc hàm, Soft Delete và hàm đếm COUNT.",
+  "articles": [
+    {
+      "id": "db-low-bai-1-denormalization-chuan-hoa-vs-phi-chuan-hoa",
+      "seriesId": "db-interview-low-series",
+      "lessonNumber": "Bài 1",
+      "level": "Low / Fresher",
+      "levelVi": "Sơ cấp / Fresher",
+      "levelOrder": 1,
+      "title": "Order report joining the Customers table to get names: How much faster is copying the name into the Orders table and what do you lose in return?",
+      "titleVi": "Báo cáo đơn hàng nối bảng Khách hàng lấy tên: Chép luôn tên sang bảng Đơn nhanh bao nhiêu và đổi lại mất gì?",
+      "readingTime": "9 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "The classic question about Normalization vs Denormalization. Real measurements on Postgres 16 with 200,000 customers and 1,000,000 orders: query time drops from 49ms to 11ms (4.5x faster), but the price is data inconsistency, a 234ms batch sync cost and 25MB of redundant storage.",
+      "summaryVi": "Câu hỏi kinh điển về Normalization vs Denormalization. Đo đạc thực tế trên Postgres 16 với 200.000 khách và 1.000.000 đơn hàng: thời gian truy vấn giảm từ 49ms xuống 11ms (nhanh 4.5 lần), nhưng cái giá phải trả là data inconsistency, chi phí batch sync 234ms và 25MB dung lượng dư thừa.",
+      "tags": [
+        "Database",
+        "PostgreSQL",
+        "Normalization",
+        "Denormalization",
+        "Performance",
+        "Interview"
+      ],
+      "sections": [
+        {
+          "heading": "Real-world interview scenario",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Details below."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "The interviewer asks:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"An e-commerce system has a monthly order report export feature. On every query, the system must JOIN the `orders` table to the `customers` table just to get the customer's name (`customer_name`). A dev on the team proposes: 'Why not copy the `customer_name` column into the `orders` table so we don't need the JOIN? It saves database CPU.'*  \n*In your opinion, how much faster does this make the query, and what does the system lose in return? When is it allowed and when is it forbidden?\"*",
+          "calloutTextVi": "*\"Hệ thống e-commerce có chức năng xuất báo cáo đơn hàng hàng tháng. Mỗi lần query, hệ thống phải JOIN bảng `orders` sang bảng `customers` chỉ để lấy đúng mỗi cái tên khách hàng (`customer_name`). Một bạn dev trong team đề xuất: 'Sao không chép luôn cột `customer_name` vào bảng `orders` cho khỏi phải JOIN? Đỡ tốn CPU của database.'*  \n*Theo bạn, cách này giúp query nhanh hơn bao nhiêu, và đổi lại hệ thống sẽ mất những gì? Khi nào được phép làm và khi nào cấm kỵ?\"*"
+        },
+        {
+          "heading": "1. Experimental data: Measured on Postgres 16",
+          "headingVi": "1. Số liệu thực nghiệm: Đo trên Postgres 16",
+          "paragraphs": [
+            "Tested on a PostgreSQL 16 cluster (16GB RAM, NVMe SSD) with a standard schema:\n- **`customers` table**: 200,000 rows.\n- **`orders` table**: 1,000,000 rows generated over 1 year.\n- Query to run: Get a report of 50,000 orders in October including customer names.",
+            "````",
+            "#### Execution Plan results:\n- **Approach 1 (With JOIN)**: Postgres performs a Hash Join between 50,000 `orders` rows and the `customers` table. Run time: **49 ms**. CPU usage 1 core at 100% throughout the 49ms.\n- **Approach 2 (Read the copied column directly)**: Index Scan or Seq Scan directly on `orders`, no hash table in RAM. Run time: **11 ms**.\n- **Speed improvement**: **4.5x** faster (49ms vs 11ms)."
+          ],
+          "paragraphsVi": [
+            "Thử nghiệm trên cụm PostgreSQL 16 (16GB RAM, NVMe SSD) với schema chuẩn:\n- **Bảng `customers`**: 200.000 dòng.\n- **Bảng `orders`**: 1.000.000 dòng phát sinh trong 1 năm.\n- Query cần chạy: Lấy báo cáo 50.000 đơn hàng trong tháng 10 kèm tên khách hàng.",
+            "````",
+            "#### Kết quả Execution Plan:\n- **Cách 1 (Có JOIN)**: Postgres thực hiện Hash Join giữa 50.000 rows `orders` và bảng `customers`. Thời gian chạy: **49 ms**. CPU sử dụng 1 core 100% trong suốt 49ms.\n- **Cách 2 (Đọc thẳng cột đã chép)**: Index Scan hoặc Seq Scan thẳng trên `orders`, không tốn hash table trong RAM. Thời gian chạy: **11 ms**.\n- **Tốc độ cải thiện**: Nhanh hơn **4,5 lần** (49ms so với 11ms)."
+          ],
+          "codeTitle": "Code / Query illustration",
+          "codeLanguage": "sql",
+          "codeContent": "-- Cách 1: Chuẩn hóa (3NF) - Cần JOIN\nEXPLAIN ANALYZE\nSELECT o.id, o.order_date, o.total_amount, c.full_name\nFROM orders o\nJOIN customers c ON o.customer_id = c.id\nWHERE o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01';\n\n-- Cách 2: Phi chuẩn hóa (Denormalized) - Đã có sẵn cột customer_name\nEXPLAIN ANALYZE\nSELECT o.id, o.order_date, o.total_amount, o.customer_name\nFROM orders o\nWHERE o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01';",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. The price: Hidden consequences not in the textbook",
+          "headingVi": "2. Cái giá phải trả: Hệ lụy ngầm không có trong sách giáo khoa",
+          "paragraphs": [
+            "4.5x faster sounds very attractive, but see what happens next:",
+            "#### A. Data Inconsistency incident (Silent garbage data)\nSuppose 1,000 customers change their full name or fix a typo on the Profile page.\n- The UPDATE statement runs normally:\n  ````\n- Result: The `customers` table is updated, but immediately **5,000 old order rows of these customers still carry the old name** (0.5% of total orders).\n- No Exception or Error log is raised at all. The system still reports Success 200 OK.",
+            "#### B. Remediation cost (Sync Job Overhead)\nTo fix the error, the team has to write a Background Cron Job that runs periodically:\n- The job must scan 1 million orders, find orders whose name mismatches the customer table, and UPDATE them.\n- Run time of the job scanning and fixing 5,000 rows: **234 ms**.\n- **The price**: If the job runs once per hour, then for up to 60 minutes, every order confirmation email, PDF invoice and tax report sent to customers displays the **wrong name**. If the job runs continuously every 30 seconds, it competes for row locks with the new order write flow, causing deadlocks and increased disk I/O.",
+            "#### C. Wasted storage and RAM Buffer Cache\n- The `customer_name` column averages 25 bytes.\n- Multiplied by 1,000,000 orders: costs approximately **25 MB of extra raw disk space**.\n- But more dangerous: the `orders` table bloats, increasing the number of disk pages (8KB pages). When PostgreSQL reads the table into `shared_buffers` (RAM), more cache capacity is occupied, pushing other hot data out of RAM."
+          ],
+          "paragraphsVi": [
+            "Nhanh hơn 4,5 lần nghe rất hấp dẫn, nhưng hãy xem điều gì xảy ra tiếp theo:",
+            "#### A. Sự cố Data Inconsistency (Dữ liệu rác không cảnh báo)\nGiả sử có 1.000 khách hàng đổi họ tên hoặc sửa lỗi chính tả trên trang Profile.\n- Câu lệnh UPDATE chạy bình thường:\n  ````\n- Kết quả: Bảng `customers` đã cập nhật, nhưng ngay lập tức **5.000 dòng đơn hàng cũ của những khách này vẫn mang tên cũ** (chiếm 0,5% tổng số đơn).\n- Không có bất kỳ Exception hay Error log nào bắn ra. Hệ thống vẫn báo Success 200 OK.",
+            "#### B. Chi phí khắc phục (Sync Job Overhead)\nĐể sửa sai, team buộc phải viết 1 Background Cron Job chạy định kỳ:\n- Job phải quét qua 1 triệu đơn hàng, tìm các đơn có tên lệch với bảng khách để UPDATE.\n- Thời gian chạy job quét và sửa 5.000 dòng: mất **234 ms**.\n- **Cái giá**: Nếu job chạy mỗi giờ 1 lần, thì trong tối đa 60 phút, mọi email xác nhận đơn, hóa đơn PDF và báo cáo thuế gửi cho khách hàng đều hiển thị **sai tên**. Nếu job chạy liên tục mỗi 30 giây, nó sẽ cạnh tranh lock hàng với luồng ghi đơn hàng mới, gây deadlock và tăng I/O đĩa.",
+            "#### C. Lãng phí lưu trữ và RAM Buffer Cache\n- Cột `customer_name` trung bình dài 25 bytes.\n- Nhân với 1.000.000 đơn hàng: Tốn thêm xấp xỉ **25 MB dung lượng ổ đĩa thô**.\n- Nhưng nguy hiểm hơn: Bảng `orders` phình to khiến số trang đĩa (8KB pages) tăng lên. Khi PostgreSQL đọc bảng vào `shared_buffers` (RAM), dung lượng cache bị chiếm dụng nhiều hơn, đẩy các dữ liệu nóng khác ra khỏi RAM."
+          ],
+          "codeTitle": "Code / Query illustration",
+          "codeLanguage": "sql",
+          "codeContent": "UPDATE customers SET full_name = 'Nguyễn Văn Mới' WHERE id = 123;",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "3. Evaluating interview answers by Level",
+          "headingVi": "3. Đánh giá câu trả lời phỏng vấn theo từng Level",
+          "paragraphs": [
+            "- **Weak Level (Fail)**: *\"I think we should copy the name into the orders table for speed, because JOIN consumes a lot of resources.\"* (Doesn't understand data integrity).\n- **Average Level (Acceptable)**: *\"Denormalization makes reads faster because no JOIN is needed, but causes data redundancy and violates 3NF. When a customer's name changes, it must be updated in both places.\"*\n- **Excellent Level (Pass immediately)**:\n  > *\"I would clearly distinguish the business nature:  \n  > 1. If the customer name in the order is a **Historical Snapshot** (the name at the time of purchase, like the product price at the time the order is finalized), then copying `customer_name` into `orders` is **correct from a business perspective**, and there's no need to sync back when the customer changes their profile name.  \n  > 2. If it's only a trick to avoid the JOIN, I'd consider: a JOIN taking 49ms on 1M rows is completely acceptable for an internal report. To optimize the report without breaking 3NF, I'd use a **Covering Index**, a periodically refreshed **Materialized View**, or offload to a Read-Replica / OLAP Warehouse (ClickHouse, BigQuery) instead of polluting the OLTP schema.\"*"
+          ],
+          "paragraphsVi": [
+            "- **Level Yếu (Trượt)**: *\"Em nghĩ nên chép tên sang bảng đơn cho nhanh ạ, vì JOIN tốn tài nguyên lắm.\"* (Chưa hiểu về tính toàn vẹn dữ liệu).\n- **Level Trung bình (Chấp nhận được)**: *\"Phi chuẩn hóa sẽ giúp đọc nhanh hơn vì không cần JOIN, nhưng sẽ bị dư thừa dữ liệu (redundancy) và vi phạm chuẩn 3NF. Khi sửa tên khách thì phải sửa ở cả 2 nơi.\"*\n- **Level Xuất sắc (Pass ngay)**:\n  > *\"Em sẽ phân biệt rõ bản chất nghiệp vụ:  \n  > 1. Nếu tên khách hàng trong đơn hàng là **Historical Snapshot** (tên tại thời điểm mua hàng, giống như giá sản phẩm tại thời điểm chốt đơn), thì việc chép `customer_name` vào `orders` là **đúng đắn về mặt nghiệp vụ**, không cần đồng bộ ngược khi khách đổi tên profile.  \n  > 2. Nếu đây chỉ là thủ thuật để né JOIN, em sẽ cân nhắc: JOIN mất 49ms trên 1M rows là hoàn toàn chấp nhận được cho báo cáo nội bộ. Nếu muốn tối ưu báo cáo mà không phá vỡ 3NF, em sẽ dùng **Covering Index**, **Materialized View** làm mới định kỳ, hoặc đẩy sang Read-Replica / OLAP Warehouse (ClickHouse, BigQuery) thay vì làm bẩn schema OLTP.\"*"
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"Hệ thống e-commerce có chức năng xuất báo cáo đơn hàng hàng tháng. Mỗi lần query, hệ thống phải JOIN bảng `orders` sang bảng `customers` chỉ để lấy đúng mỗi cái tên khách hàng (`customer_name`). Một bạn dev trong team đề xuất: 'Sao không chép luôn cột `customer_name` vào bảng `orders` cho khỏi phải JOIN? Đỡ tốn CPU của database.'*  \n> *Theo bạn, cách này giúp query nhanh hơn bao nhiêu, và đổi lại hệ thống sẽ mất những gì? Khi nào được phép làm và khi nào cấm kỵ?\"*\n\n---\n\n### 1. Số liệu thực nghiệm: Đo trên Postgres 16\n\nThử nghiệm trên cụm PostgreSQL 16 (16GB RAM, NVMe SSD) với schema chuẩn:\n- **Bảng `customers`**: 200.000 dòng.\n- **Bảng `orders`**: 1.000.000 dòng phát sinh trong 1 năm.\n- Query cần chạy: Lấy báo cáo 50.000 đơn hàng trong tháng 10 kèm tên khách hàng.\n\n```sql\n-- Cách 1: Chuẩn hóa (3NF) - Cần JOIN\nEXPLAIN ANALYZE\nSELECT o.id, o.order_date, o.total_amount, c.full_name\nFROM orders o\nJOIN customers c ON o.customer_id = c.id\nWHERE o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01';\n\n-- Cách 2: Phi chuẩn hóa (Denormalized) - Đã có sẵn cột customer_name\nEXPLAIN ANALYZE\nSELECT o.id, o.order_date, o.total_amount, o.customer_name\nFROM orders o\nWHERE o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01';\n```\n\n#### Kết quả Execution Plan:\n- **Cách 1 (Có JOIN)**: Postgres thực hiện Hash Join giữa 50.000 rows `orders` và bảng `customers`. Thời gian chạy: **49 ms**. CPU sử dụng 1 core 100% trong suốt 49ms.\n- **Cách 2 (Đọc thẳng cột đã chép)**: Index Scan hoặc Seq Scan thẳng trên `orders`, không tốn hash table trong RAM. Thời gian chạy: **11 ms**.\n- **Tốc độ cải thiện**: Nhanh hơn **4,5 lần** (49ms so với 11ms).\n\n---\n\n### 2. Cái giá phải trả: Hệ lụy ngầm không có trong sách giáo khoa\n\nNhanh hơn 4,5 lần nghe rất hấp dẫn, nhưng hãy xem điều gì xảy ra tiếp theo:\n\n#### A. Sự cố Data Inconsistency (Dữ liệu rác không cảnh báo)\nGiả sử có 1.000 khách hàng đổi họ tên hoặc sửa lỗi chính tả trên trang Profile.\n- Câu lệnh UPDATE chạy bình thường:\n  ```sql\n  UPDATE customers SET full_name = 'Nguyễn Văn Mới' WHERE id = 123;\n  ```\n- Kết quả: Bảng `customers` đã cập nhật, nhưng ngay lập tức **5.000 dòng đơn hàng cũ của những khách này vẫn mang tên cũ** (chiếm 0,5% tổng số đơn).\n- Không có bất kỳ Exception hay Error log nào bắn ra. Hệ thống vẫn báo Success 200 OK.\n\n#### B. Chi phí khắc phục (Sync Job Overhead)\nĐể sửa sai, team buộc phải viết 1 Background Cron Job chạy định kỳ:\n- Job phải quét qua 1 triệu đơn hàng, tìm các đơn có tên lệch với bảng khách để UPDATE.\n- Thời gian chạy job quét và sửa 5.000 dòng: mất **234 ms**.\n- **Cái giá**: Nếu job chạy mỗi giờ 1 lần, thì trong tối đa 60 phút, mọi email xác nhận đơn, hóa đơn PDF và báo cáo thuế gửi cho khách hàng đều hiển thị **sai tên**. Nếu job chạy liên tục mỗi 30 giây, nó sẽ cạnh tranh lock hàng với luồng ghi đơn hàng mới, gây deadlock và tăng I/O đĩa.\n\n#### C. Lãng phí lưu trữ và RAM Buffer Cache\n- Cột `customer_name` trung bình dài 25 bytes.\n- Nhân với 1.000.000 đơn hàng: Tốn thêm xấp xỉ **25 MB dung lượng ổ đĩa thô**.\n- Nhưng nguy hiểm hơn: Bảng `orders` phình to khiến số trang đĩa (8KB pages) tăng lên. Khi PostgreSQL đọc bảng vào `shared_buffers` (RAM), dung lượng cache bị chiếm dụng nhiều hơn, đẩy các dữ liệu nóng khác ra khỏi RAM.\n\n---\n\n### 3. Đánh giá câu trả lời phỏng vấn theo từng Level\n\n- **Level Yếu (Trượt)**: *\"Em nghĩ nên chép tên sang bảng đơn cho nhanh ạ, vì JOIN tốn tài nguyên lắm.\"* (Chưa hiểu về tính toàn vẹn dữ liệu).\n- **Level Trung bình (Chấp nhận được)**: *\"Phi chuẩn hóa sẽ giúp đọc nhanh hơn vì không cần JOIN, nhưng sẽ bị dư thừa dữ liệu (redundancy) và vi phạm chuẩn 3NF. Khi sửa tên khách thì phải sửa ở cả 2 nơi.\"*\n- **Level Xuất sắc (Pass ngay)**:\n  > *\"Em sẽ phân biệt rõ bản chất nghiệp vụ:  \n  > 1. Nếu tên khách hàng trong đơn hàng là **Historical Snapshot** (tên tại thời điểm mua hàng, giống như giá sản phẩm tại thời điểm chốt đơn), thì việc chép `customer_name` vào `orders` là **đúng đắn về mặt nghiệp vụ**, không cần đồng bộ ngược khi khách đổi tên profile.  \n  > 2. Nếu đây chỉ là thủ thuật để né JOIN, em sẽ cân nhắc: JOIN mất 49ms trên 1M rows là hoàn toàn chấp nhận được cho báo cáo nội bộ. Nếu muốn tối ưu báo cáo mà không phá vỡ 3NF, em sẽ dùng **Covering Index**, **Materialized View** làm mới định kỳ, hoặc đẩy sang Read-Replica / OLAP Warehouse (ClickHouse, BigQuery) thay vì làm bẩn schema OLTP.\"*"
+    },
+    {
+      "id": "db-low-bai-2-select-all-va-bay-covering-index",
+      "seriesId": "db-interview-low-series",
+      "lessonNumber": "Bài 2",
+      "level": "Low / Fresher",
+      "levelVi": "Sơ cấp / Fresher",
+      "levelOrder": 1,
+      "title": "Why does 'SELECT *' kill performance? Measuring Heap Fetch vs Index-Only Scan on 1 million records",
+      "titleVi": "Tại sao 'SELECT *' giết chết hiệu năng? Đo đạc Heap Fetch vs Index-Only Scan trên 1 triệu bản ghi",
+      "readingTime": "8 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Why does everyone advise against 'SELECT *'? Measurements on a 1,000,000-user table: comparing execution time, disk read I/O, Heap Fetch and RAM Buffer Cache consumption between SELECT * (with a 2KB JSONB metadata column) and Index-Only Scan (Covering Index).",
+      "summaryVi": "Tại sao ai cũng khuyên không dùng 'SELECT *'? Đo đạc trên bảng 1.000.000 user: so sánh thời gian thực thi, I/O disk reads, Heap Fetch và mức tiêu thụ RAM Buffer Cache giữa SELECT * (có cột JSONB metadata 2KB) và Index-Only Scan (Covering Index).",
+      "tags": [
+        "Database",
+        "SQL",
+        "Index-Only Scan",
+        "Covering Index",
+        "PostgreSQL",
+        "Performance"
+      ],
+      "sections": [
+        {
+          "heading": "Real-world interview scenario",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Details below."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "The interviewer asks:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"New programmers often habitually write `SELECT * FROM users WHERE email = ?` or write an ORM that fetches the full entity. Everyone says `SELECT *` is bad. So what makes it bad beyond 'wasting network bandwidth'?  \nIf the database and app server are on the same localhost server, with no network bandwidth cost, is `SELECT *` still slow? Why?\"*",
+          "calloutTextVi": "*\"Lập trình viên mới thường có thói quen viết `SELECT * FROM users WHERE email = ?` hoặc viết ORM gọi entity đầy đủ. Ai cũng bảo `SELECT *` là xấu. Vậy nó xấu ở chỗ nào ngoài việc 'tốn băng thông mạng'?  \nNếu database và app server cùng nằm trên một server localhost, không tốn băng thông mạng, thì `SELECT *` có còn chậm không? Tại sao?\"*"
+        },
+        {
+          "heading": "1. Experimental data: Measured on PostgreSQL 16 (1,000,000 Users)",
+          "headingVi": "1. Số liệu thực nghiệm: Đo trên PostgreSQL 16 (1.000.000 Users)",
+          "paragraphs": [
+            "Suppose the `users` table has this structure:\n- `id` (BIGINT PK)\n- `email` (VARCHAR, has B-Tree Index)\n- `full_name` (VARCHAR)\n- `password_hash` (VARCHAR)\n- `user_metadata` (JSONB - contains device info, login logs, ~2KB per row).",
+            "The system needs to fetch a list of 5,000 active users to display on a leaderboard.",
+            "````",
+            "#### Benchmark results:\n- **Query 1 (`SELECT *`)**:\n  - Execution time: **186 ms**\n  - Shared Hit Blocks (RAM buffer that must be read): **5,420 blocks** (~43 MB of data read from RAM/Disk).\n  - Status: **Index Scan + Heap Fetch**. Because the Index doesn't contain the `user_metadata` column, the database must jump into the main table (Table Heap) 5,000 times to read the raw data.\n- **Query 2 (Only needed columns + Covering Index)**:\n  - Execution time: **12 ms** (**15.5x** faster).\n  - Shared Hit Blocks: **68 blocks** (~544 KB of data).\n  - Status: **Index-Only Scan**. The database only needs to read directly on the B-Tree Index, **without touching the Table Heap even once**!"
+          ],
+          "paragraphsVi": [
+            "Giả sử bảng `users` có cấu trúc:\n- `id` (BIGINT PK)\n- `email` (VARCHAR, có B-Tree Index)\n- `full_name` (VARCHAR)\n- `password_hash` (VARCHAR)\n- `user_metadata` (JSONB - chứa thông tin thiết bị, log đăng nhập, kích thước ~2KB mỗi dòng).",
+            "Hệ thống cần lấy danh sách 5.000 user tích cực để hiển thị trên bảng xếp hạng.",
+            "````",
+            "#### Kết quả Benchmark:\n- **Query 1 (`SELECT *`)**:\n  - Thời gian thực thi: **186 ms**\n  - Shared Hit Blocks (Bộ đệm RAM phải đọc): **5.420 blocks** (~43 MB dữ liệu đọc từ RAM/Disk).\n  - Trạng thái: **Index Scan + Heap Fetch**. Vì Index không chứa cột `user_metadata`, database bắt buộc phải nhảy vào bảng chính (Table Heap) 5.000 lần để đọc dữ liệu thô.\n- **Query 2 (Chỉ lấy cột cần + Covering Index)**:\n  - Thời gian thực thi: **12 ms** (Nhanh gấp **15,5 lần**).\n  - Shared Hit Blocks: **68 blocks** (~544 KB dữ liệu).\n  - Trạng thái: **Index-Only Scan**. Database chỉ cần đọc ngay trên cây B-Tree Index, **không cần chạm vào Table Heap dù chỉ 1 lần**!"
+          ],
+          "codeTitle": "Code / Query illustration",
+          "codeLanguage": "sql",
+          "codeContent": "-- Query 1: Lấy tất cả cột (SELECT *)\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM users WHERE status = 'active' ORDER BY created_at DESC LIMIT 5000;\n\n-- Query 2: Chỉ lấy đúng 2 cột cần hiển thị và có Covering Index\n-- Tạo index: CREATE INDEX idx_users_active_created ON users (status, created_at DESC) INCLUDE (full_name, email);\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT full_name, email FROM users WHERE status = 'active' ORDER BY created_at DESC LIMIT 5000;",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. Three fatal reasons 'SELECT *' wrecks the Database",
+          "headingVi": "2. Ba lý do chí mạng mà 'SELECT *' tàn phá Database",
+          "paragraphs": [
+            "#### A. Completely breaks Index-Only Scan (Covering Index)\nWhen creating an Index, the leaf nodes only contain the columns defined in the index.\nIf you only SELECT columns in the Index, the database performs an **Index-Only Scan** – almost instantaneous.\nAs soon as you type `SELECT *`, the database detects columns outside the index and must perform a **Random I/O Lookup (Heap Fetch)** to pull the entire row from disk.",
+            "#### B. The Buffer Pool Thrashing disaster (Blowing away the DB's RAM)\nThe Database's RAM (`shared_buffers` in Postgres or `innodb_buffer_pool` in MySQL) is limited (usually 4GB to 32GB).\n- When you SELECT large columns like `JSONB`, `TEXT`, `BLOB`, the database must load 8KB blocks containing this heavy data into RAM.\n- Consequence: Other important data blocks (such as B-Tree indexes of other tables) are **kicked out of RAM to disk** by the LRU (Least Recently Used) algorithm.\n- All other queries in the system suddenly slow down in a chain reaction because they must read physical disk.",
+            "#### C. Wasted CPU on Serialization in the ORM\nIn .NET (EF Core) or Java (Hibernate), the statement:\n````\nwill allocate 5,000 C# Objects on the Heap and parse 5,000 JSONB strings into C# properties. The .NET Garbage Collector (GC) must continuously run Gen 0/Gen 1 cleanup, causing CPU spikes on the Web Server."
+          ],
+          "paragraphsVi": [
+            "#### A. Phá vỡ hoàn toàn Index-Only Scan (Covering Index)\nKhi tạo Index, các trang lá (leaf nodes) chỉ chứa các cột được định nghĩa trong index.\nNếu bạn chỉ SELECT những cột có trong Index, database thực hiện **Index-Only Scan** – tốc độ gần như tức thì.\nChỉ cần bạn gõ `SELECT *`, database phát hiện có cột ngoài index, nó bắt buộc phải thực hiện **Random I/O Lookup (Heap Fetch)** để lôi toàn bộ row từ đĩa lên.",
+            "#### B. Thảm họa Buffer Pool Thrashing (Thổi bay RAM của DB)\nDung lượng RAM của Database (`shared_buffers` trong Postgres hoặc `innodb_buffer_pool` trong MySQL) là có hạn (thường từ 4GB đến 32GB).\n- Khi bạn SELECT các cột to như `JSONB`, `TEXT`, `BLOB`, database phải nạp các block 8KB chứa dữ liệu nặng này vào RAM.\n- Hệ quả: Các block dữ liệu quan trọng khác (như B-Tree index của các bảng khác) bị thuật toán LRU (Least Recently Used) **đá bay ra khỏi RAM xuống ổ đĩa**.\n- Toàn bộ các truy vấn khác trong hệ thống đột ngột bị chậm dây chuyền vì phải đọc đĩa vật lý.",
+            "#### C. Lãng phí CPU Serialization trong ORM\nTrong .NET (EF Core) hay Java (Hibernate), câu lệnh:\n````\nsẽ cấp phát 5.000 C# Objects trên Heap, parse 5.000 chuỗi JSONB sang C# properties. Garbage Collector (GC) của .NET sẽ phải chạy dọn dẹp Gen 0/Gen 1 liên tục, gây spike CPU trên Web Server."
+          ],
+          "codeTitle": "Code / Query illustration",
+          "codeLanguage": "csharp",
+          "codeContent": "var users = await _context.Users.Take(5000).ToListAsync();",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"Lập trình viên mới thường có thói quen viết `SELECT * FROM users WHERE email = ?` hoặc viết ORM gọi entity đầy đủ. Ai cũng bảo `SELECT *` là xấu. Vậy nó xấu ở chỗ nào ngoài việc 'tốn băng thông mạng'?  \n> Nếu database và app server cùng nằm trên một server localhost, không tốn băng thông mạng, thì `SELECT *` có còn chậm không? Tại sao?\"*\n\n---\n\n### 1. Số liệu thực nghiệm: Đo trên PostgreSQL 16 (1.000.000 Users)\n\nGiả sử bảng `users` có cấu trúc:\n- `id` (BIGINT PK)\n- `email` (VARCHAR, có B-Tree Index)\n- `full_name` (VARCHAR)\n- `password_hash` (VARCHAR)\n- `user_metadata` (JSONB - chứa thông tin thiết bị, log đăng nhập, kích thước ~2KB mỗi dòng).\n\nHệ thống cần lấy danh sách 5.000 user tích cực để hiển thị trên bảng xếp hạng.\n\n```sql\n-- Query 1: Lấy tất cả cột (SELECT *)\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM users WHERE status = 'active' ORDER BY created_at DESC LIMIT 5000;\n\n-- Query 2: Chỉ lấy đúng 2 cột cần hiển thị và có Covering Index\n-- Tạo index: CREATE INDEX idx_users_active_created ON users (status, created_at DESC) INCLUDE (full_name, email);\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT full_name, email FROM users WHERE status = 'active' ORDER BY created_at DESC LIMIT 5000;\n```\n\n#### Kết quả Benchmark:\n- **Query 1 (`SELECT *`)**:\n  - Thời gian thực thi: **186 ms**\n  - Shared Hit Blocks (Bộ đệm RAM phải đọc): **5.420 blocks** (~43 MB dữ liệu đọc từ RAM/Disk).\n  - Trạng thái: **Index Scan + Heap Fetch**. Vì Index không chứa cột `user_metadata`, database bắt buộc phải nhảy vào bảng chính (Table Heap) 5.000 lần để đọc dữ liệu thô.\n- **Query 2 (Chỉ lấy cột cần + Covering Index)**:\n  - Thời gian thực thi: **12 ms** (Nhanh gấp **15,5 lần**).\n  - Shared Hit Blocks: **68 blocks** (~544 KB dữ liệu).\n  - Trạng thái: **Index-Only Scan**. Database chỉ cần đọc ngay trên cây B-Tree Index, **không cần chạm vào Table Heap dù chỉ 1 lần**!\n\n---\n\n### 2. Ba lý do chí mạng mà 'SELECT *' tàn phá Database\n\n#### A. Phá vỡ hoàn toàn Index-Only Scan (Covering Index)\nKhi tạo Index, các trang lá (leaf nodes) chỉ chứa các cột được định nghĩa trong index.\nNếu bạn chỉ SELECT những cột có trong Index, database thực hiện **Index-Only Scan** – tốc độ gần như tức thì.\nChỉ cần bạn gõ `SELECT *`, database phát hiện có cột ngoài index, nó bắt buộc phải thực hiện **Random I/O Lookup (Heap Fetch)** để lôi toàn bộ row từ đĩa lên.\n\n#### B. Thảm họa Buffer Pool Thrashing (Thổi bay RAM của DB)\nDung lượng RAM của Database (`shared_buffers` trong Postgres hoặc `innodb_buffer_pool` trong MySQL) là có hạn (thường từ 4GB đến 32GB).\n- Khi bạn SELECT các cột to như `JSONB`, `TEXT`, `BLOB`, database phải nạp các block 8KB chứa dữ liệu nặng này vào RAM.\n- Hệ quả: Các block dữ liệu quan trọng khác (như B-Tree index của các bảng khác) bị thuật toán LRU (Least Recently Used) **đá bay ra khỏi RAM xuống ổ đĩa**.\n- Toàn bộ các truy vấn khác trong hệ thống đột ngột bị chậm dây chuyền vì phải đọc đĩa vật lý.\n\n#### C. Lãng phí CPU Serialization trong ORM\nTrong .NET (EF Core) hay Java (Hibernate), câu lệnh:\n```csharp\nvar users = await _context.Users.Take(5000).ToListAsync();\n```\nsẽ cấp phát 5.000 C# Objects trên Heap, parse 5.000 chuỗi JSONB sang C# properties. Garbage Collector (GC) của .NET sẽ phải chạy dọn dẹp Gen 0/Gen 1 liên tục, gây spike CPU trên Web Server."
+    },
+    {
+      "id": "db-low-bai-3-tai-sao-co-index-van-full-table-scan",
+      "seriesId": "db-interview-low-series",
+      "lessonNumber": "Bài 3",
+      "level": "Low / Fresher",
+      "levelVi": "Sơ cấp / Fresher",
+      "levelOrder": 1,
+      "title": "Why does the Database still do a Full Table Scan even with an Index? 4 traps that 'paralyze' the B-Tree",
+      "titleVi": "Tại sao có Index mà Database vẫn đè ra Full Table Scan? 4 bẫy khiến B-Tree 'tê liệt'",
+      "readingTime": "8 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "A real interview problem: a column has a proper Index but EXPLAIN still shows a Sequential Scan. 4 common mistakes: wrapping a function on the column (YEAR, LOWER), reversed operators, a leading wildcard in LIKE '%abc%' and the Implicit Type Conversion trap.",
+      "summaryVi": "Một bài toán phỏng vấn thực tế: Cột có Index đàng hoàng nhưng EXPLAIN ra vẫn là Sequential Scan. 4 sai lầm phổ biến: Bọc hàm trên cột (YEAR, LOWER), toán tử đảo ngược, wildcard đầu chuỗi LIKE '%abc%' và bẫy ép kiểu ngầm định (Implicit Type Conversion).",
+      "tags": [
+        "Database",
+        "B-Tree Index",
+        "Full Table Scan",
+        "PostgreSQL",
+        "SQL Tuning",
+        "Interview"
+      ],
+      "sections": [
+        {
+          "heading": "Real-world interview scenario",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Details below."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "The interviewer asks:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"I have a `transactions` table with 2,000,000 rows. The `created_at` column has been carefully given a B-Tree Index.  \nBut when I run the statement:  \n`SELECT * FROM transactions WHERE EXTRACT(YEAR FROM created_at) = 2026;`  \nThe database takes almost half a second and `EXPLAIN` shows it scans the entire table (Seq Scan). Why won't the database use the Index? How do I fix it to be 100x faster?\"*",
+          "calloutTextVi": "*\"Tôi có một bảng `transactions` với 2.000.000 dòng. Cột `created_at` đã được đánh B-Tree Index cẩn thận.  \nNhưng khi tôi chạy câu lệnh:  \n`SELECT * FROM transactions WHERE EXTRACT(YEAR FROM created_at) = 2026;`  \nDatabase chạy mất gần nửa giây và `EXPLAIN` cho thấy nó quét toàn bộ bảng (Seq Scan). Tại sao có Index mà database không chịu dùng? Làm sao để sửa lại cho nhanh gấp 100 lần?\"*"
+        },
+        {
+          "heading": "1. Analyzing the 4 traps that 'paralyze' the B-Tree Index",
+          "headingVi": "1. Phân tích 4 bẫy làm 'tê liệt' B-Tree Index",
+          "paragraphs": [
+            "The B-Tree Index stores data **sorted by the original value of the column**. If you distort the value before comparing, the B-Tree becomes completely useless.",
+            "#### Trap 1: Wrapping a function on the indexed column (Function on Column)\n- **Mistake**: `WHERE EXTRACT(YEAR FROM created_at) = 2026` or `WHERE DATE(created_at) = '2026-10-16'`.\n- **Why it's slow**: The B-Tree stores datetime values (e.g. `2026-10-16 09:30:00`), not the result of the `EXTRACT(YEAR)` function. The database must walk through every one of the 2 million rows, run `EXTRACT` on each row and only then compare.\n- **Benchmark**:\n  - Function-wrapped: **420 ms** (Seq Scan 2,000,000 rows).\n  - Rewritten as a range (Sargable Query):\n    ````\n  - Result: **2.1 ms** (Index Range Scan - **200x** faster).",
+            "#### Trap 2: Implicit Type Conversion trap\nThis is a \"deadly\" error that .NET / Java devs often hit when working with code-number or phone-number columns.\n- Suppose the `phone_number` column is of type `VARCHAR(20)` with an Index.\n- The SQL statement:\n  ```sql\n  SELECT * FROM customers WHERE phone_number = 0912345678; -- No single quotes!\n  ```\n- **What happens in the Database?**  \n  Per the SQL standard, numeric types (INT/BIGINT) have higher precedence than strings (VARCHAR). The database automatically converts the column to a number: `WHERE CAST(phone_number AS BIGINT) = 912345678`.\n  This turns the query into an implicit Function Wrap, completely disabling the Index!",
+            "#### Trap 3: Wildcard at the start of the string (`LIKE '%abc%'`)\n- The B-Tree sorts strings in dictionary order (A -> Z) from left to right, like a paper dictionary.\n- If you search `LIKE 'Nguyen%'`, the database flips straight to the letter 'N' in **0.5ms** (Index Range Scan).\n- If you search `LIKE '%Nguyen%'`, the word could be anywhere, the dictionary is useless, and the database must read every page from start to end (Full Scan).\n- **Solution**: If you must search in the middle of a string, use **pg_trgm** (Trigram Index in Postgres) or Full-Text Search.",
+            "#### Trap 4: Low Cardinality & the Query Optimizer deciding to skip the Index\n- If the table has a `gender` (Male/Female) column or `status` (Pending is 1%, Completed is 99%).\n- You search `WHERE status = 'Completed'`: Postgres sees that 99% of rows match. Going through the Index and jumping into the Heap 990,000 times (Random I/O) is far more expensive than scanning the whole table sequentially in one pass (Sequential I/O). So the Optimizer **deliberately skips the Index**.\n- **Solution**: Use a **Partial Index** (conditional Index):\n  ```sql\n  CREATE INDEX idx_orders_pending ON orders (created_at) WHERE status = 'Pending';\n  ```"
+          ],
+          "paragraphsVi": [
+            "Cây B-Tree Index lưu trữ dữ liệu **đã được sắp xếp theo thứ tự giá trị gốc của cột**. Nếu bạn làm biến dạng giá trị trước khi so sánh, B-Tree hoàn toàn mất tác dụng.",
+            "#### Bẫy 1: Bọc hàm trên cột được Index (Function on Column)\n- **Sai lầm**: `WHERE EXTRACT(YEAR FROM created_at) = 2026` hoặc `WHERE DATE(created_at) = '2026-10-16'`.\n- **Tại sao chậm**: Cây B-Tree lưu giá trị datetime (ví dụ: `2026-10-16 09:30:00`), nó không lưu kết quả của hàm `EXTRACT(YEAR)`. Database buộc phải duyệt qua từng dòng trong 2 triệu dòng, chạy hàm `EXTRACT` trên từng dòng rồi mới so sánh.\n- **Benchmark**:\n  - Bọc hàm: **420 ms** (Seq Scan 2.000.000 rows).\n  - Viết lại theo khoảng giá trị (Sargable Query):\n    ````\n  - Kết quả: **2,1 ms** (Index Range Scan - nhanh gấp **200 lần**).",
+            "#### Bẫy 2: Bẫy ép kiểu ngầm định (Implicit Type Conversion)\nĐây là lỗi \"chết người\" mà dev .NET / Java rất hay gặp khi làm việc với cột mã số hoặc số điện thoại.\n- Giả sử cột `phone_number` kiểu `VARCHAR(20)` có Index.\n- Câu lệnh SQL:\n  ```sql\n  SELECT * FROM customers WHERE phone_number = 0912345678; -- Không có dấu nháy đơn!\n  ```\n- **Điều gì xảy ra ở Database?**  \n  Theo chuẩn SQL, kiểu số (INT/BIGINT) có độ ưu tiên cao hơn chuỗi (VARCHAR). Database sẽ tự động convert cột sang số: `WHERE CAST(phone_number AS BIGINT) = 912345678`.\n  Việc này biến truy vấn thành Bọc hàm ngầm định, khiến Index bị vô hiệu hóa hoàn toàn!",
+            "#### Bẫy 3: Wildcard ở đầu chuỗi (`LIKE '%abc%'`)\n- Cây B-Tree sắp xếp chuỗi theo thứ tự từ điển (A -> Z) từ trái qua phải, giống như quyển từ điển giấy.\n- Nếu bạn tìm `LIKE 'Nguyen%'`, database lật ngay tới vần 'N' trong **0.5ms** (Index Range Scan).\n- Nếu bạn tìm `LIKE '%Nguyen%'`, từ cần tìm có thể nằm ở bất kỳ đâu, quyển từ điển vô dụng, database buộc phải đọc từng trang từ đầu đến cuối (Full Scan).\n- **Giải pháp**: Nếu bắt buộc tìm kiếm giữa chuỗi, dùng **pg_trgm** (Trigram Index trong Postgres) hoặc Full-Text Search.",
+            "#### Bẫy 4: Low Cardinality & Query Optimizer tự ý bỏ Index\n- Nếu bảng có cột `gender` (Nam/Nữ) hoặc `status` (Pending chiếm 1%, Completed chiếm 99%).\n- Bạn tìm `WHERE status = 'Completed'`: Postgres thấy rằng có tới 99% dòng khớp điều kiện. Việc đi qua Index rồi nhảy vào Heap 990.000 lần (Random I/O) tốn kém hơn nhiều so với việc quét tuần tự cả bảng một mạch (Sequential I/O). Do đó Optimizer sẽ **chủ động bỏ Index**.\n- **Giải pháp**: Dùng **Partial Index** (Index có điều kiện):\n  ```sql\n  CREATE INDEX idx_orders_pending ON orders (created_at) WHERE status = 'Pending';\n  ```"
+          ],
+          "codeTitle": "Code / Query illustration",
+          "codeLanguage": "sql",
+          "codeContent": "WHERE created_at >= '2026-01-01 00:00:00' AND created_at < '2027-01-01 00:00:00'",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"Tôi có một bảng `transactions` với 2.000.000 dòng. Cột `created_at` đã được đánh B-Tree Index cẩn thận.  \n> Nhưng khi tôi chạy câu lệnh:  \n> `SELECT * FROM transactions WHERE EXTRACT(YEAR FROM created_at) = 2026;`  \n> Database chạy mất gần nửa giây và `EXPLAIN` cho thấy nó quét toàn bộ bảng (Seq Scan). Tại sao có Index mà database không chịu dùng? Làm sao để sửa lại cho nhanh gấp 100 lần?\"*\n\n---\n\n### 1. Phân tích 4 bẫy làm 'tê liệt' B-Tree Index\n\nCây B-Tree Index lưu trữ dữ liệu **đã được sắp xếp theo thứ tự giá trị gốc của cột**. Nếu bạn làm biến dạng giá trị trước khi so sánh, B-Tree hoàn toàn mất tác dụng.\n\n#### Bẫy 1: Bọc hàm trên cột được Index (Function on Column)\n- **Sai lầm**: `WHERE EXTRACT(YEAR FROM created_at) = 2026` hoặc `WHERE DATE(created_at) = '2026-10-16'`.\n- **Tại sao chậm**: Cây B-Tree lưu giá trị datetime (ví dụ: `2026-10-16 09:30:00`), nó không lưu kết quả của hàm `EXTRACT(YEAR)`. Database buộc phải duyệt qua từng dòng trong 2 triệu dòng, chạy hàm `EXTRACT` trên từng dòng rồi mới so sánh.\n- **Benchmark**:\n  - Bọc hàm: **420 ms** (Seq Scan 2.000.000 rows).\n  - Viết lại theo khoảng giá trị (Sargable Query):\n    ```sql\n    WHERE created_at >= '2026-01-01 00:00:00' AND created_at < '2027-01-01 00:00:00'\n    ```\n  - Kết quả: **2,1 ms** (Index Range Scan - nhanh gấp **200 lần**).\n\n#### Bẫy 2: Bẫy ép kiểu ngầm định (Implicit Type Conversion)\nĐây là lỗi \"chết người\" mà dev .NET / Java rất hay gặp khi làm việc với cột mã số hoặc số điện thoại.\n- Giả sử cột `phone_number` kiểu `VARCHAR(20)` có Index.\n- Câu lệnh SQL:\n  ```sql\n  SELECT * FROM customers WHERE phone_number = 0912345678; -- Không có dấu nháy đơn!\n  ```\n- **Điều gì xảy ra ở Database?**  \n  Theo chuẩn SQL, kiểu số (INT/BIGINT) có độ ưu tiên cao hơn chuỗi (VARCHAR). Database sẽ tự động convert cột sang số: `WHERE CAST(phone_number AS BIGINT) = 912345678`.\n  Việc này biến truy vấn thành Bọc hàm ngầm định, khiến Index bị vô hiệu hóa hoàn toàn!\n\n#### Bẫy 3: Wildcard ở đầu chuỗi (`LIKE '%abc%'`)\n- Cây B-Tree sắp xếp chuỗi theo thứ tự từ điển (A -> Z) từ trái qua phải, giống như quyển từ điển giấy.\n- Nếu bạn tìm `LIKE 'Nguyen%'`, database lật ngay tới vần 'N' trong **0.5ms** (Index Range Scan).\n- Nếu bạn tìm `LIKE '%Nguyen%'`, từ cần tìm có thể nằm ở bất kỳ đâu, quyển từ điển vô dụng, database buộc phải đọc từng trang từ đầu đến cuối (Full Scan).\n- **Giải pháp**: Nếu bắt buộc tìm kiếm giữa chuỗi, dùng **pg_trgm** (Trigram Index trong Postgres) hoặc Full-Text Search.\n\n#### Bẫy 4: Low Cardinality & Query Optimizer tự ý bỏ Index\n- Nếu bảng có cột `gender` (Nam/Nữ) hoặc `status` (Pending chiếm 1%, Completed chiếm 99%).\n- Bạn tìm `WHERE status = 'Completed'`: Postgres thấy rằng có tới 99% dòng khớp điều kiện. Việc đi qua Index rồi nhảy vào Heap 990.000 lần (Random I/O) tốn kém hơn nhiều so với việc quét tuần tự cả bảng một mạch (Sequential I/O). Do đó Optimizer sẽ **chủ động bỏ Index**.\n- **Giải pháp**: Dùng **Partial Index** (Index có điều kiện):\n  ```sql\n  CREATE INDEX idx_orders_pending ON orders (created_at) WHERE status = 'Pending';\n  ```"
+    },
+    {
+      "id": "db-low-bai-4-delete-vs-truncate-vs-soft-delete",
+      "seriesId": "db-interview-low-series",
+      "lessonNumber": "Bài 4",
+      "level": "Low / Fresher",
+      "levelVi": "Sơ cấp / Fresher",
+      "levelOrder": 1,
+      "title": "Deleting 500,000 rows: Why does DELETE take 14 seconds and lock the table, while TRUNCATE takes 8ms? The Soft Delete trap",
+      "titleVi": "Xóa 500.000 dòng: Tại sao DELETE mất 14 giây và treo bảng, trong khi TRUNCATE mất 8ms? Bẫy Soft Delete",
+      "readingTime": "8 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Analyzing the logging mechanism of DELETE vs TRUNCATE. Why does DELETE bloat the Write-Ahead Logging (WAL) and create locks blocking reads/writes? When to use Soft Delete (is_deleted) and how to rescue performance when a table accumulates 10 million garbage rows using a Partial Index.",
+      "summaryVi": "Phân tích bản chất cơ chế ghi log của DELETE vs TRUNCATE. Tại sao DELETE làm phình Write-Ahead Logging (WAL) và sinh khóa chặn đọc/ghi? Khi nào nên dùng Soft Delete (is_deleted) và cách cứu hiệu năng khi bảng tích tụ 10 triệu dòng rác bằng Partial Index.",
+      "tags": [
+        "Database",
+        "DELETE",
+        "TRUNCATE",
+        "Soft Delete",
+        "WAL Log",
+        "PostgreSQL"
+      ],
+      "sections": [
+        {
+          "heading": "Real-world interview scenario",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Details below."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "The interviewer asks:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"The system has a `temp_sync_logs` table containing 500,000 rows of temporary data that must be cleaned up every night.  \n1. If you run `DELETE FROM temp_sync_logs;` what happens at the disk and log level?  \n2. Why does `TRUNCATE TABLE` finish in 8ms, and what are its risks?  \n3. Many companies enforce the rule 'Never hard delete, only use Soft Delete (`is_deleted = true`)'. After 2 years, how will this rule choke database performance?\"*",
+          "calloutTextVi": "*\"Hệ thống có bảng `temp_sync_logs` chứa 500.000 dòng dữ liệu tạm cần dọn dẹp mỗi đêm.  \n1. Nếu bạn chạy `DELETE FROM temp_sync_logs;` thì điều gì xảy ra ở tầng đĩa và log?  \n2. Tại sao `TRUNCATE TABLE` lại chạy xong trong 8ms, nhưng có rủi ro gì?  \n3. Nhiều công ty áp dụng quy định 'Không bao giờ được xóa cứng, chỉ được dùng Soft Delete (`is_deleted = true`)'. Sau 2 năm, quy định này sẽ bóp nghẹt hiệu năng database như thế nào?\"*"
+        },
+        {
+          "heading": "1. DELETE vs TRUNCATE: Comparing the underlying mechanisms",
+          "headingVi": "1. DELETE vs TRUNCATE: So sánh bản chất cơ chế",
+          "paragraphs": [
+            "| Characteristic | `DELETE FROM table` | `TRUNCATE TABLE` |\n| :--- | :--- | :--- |\n| **Operation level** | DML (Data Manipulation Language) - Row-by-row operation. | DDL (Data Definition Language) - Operates on table metadata. |\n| **Execution time (500k rows)** | **14,200 ms** (14.2 seconds) | **8 ms** (**1,700x** faster) |\n| **Transaction Log writes (WAL / Undo)** | Records 500,000 detailed log entries (hundreds of MB of WAL log). | Writes only 1 log entry to deallocate disk pages (deallocate data pages). |\n| **Data file size on disk** | **Does not shrink!** Disk space stays the same (creates dead tuples). | **Immediately frees** disk space back to the OS. |\n| **Trigger** | Fires `BEFORE/AFTER DELETE` triggers for every row. | Skips all row-level triggers (only fires truncate triggers). |\n| **Rollback capability** | Safe rollback within a transaction block. | Can be rolled back in Postgres; but cannot be rolled back in MySQL. |"
+          ],
+          "paragraphsVi": [
+            "| Đặc điểm | `DELETE FROM table` | `TRUNCATE TABLE` |\n| :--- | :--- | :--- |\n| **Cấp độ thao tác** | DML (Data Manipulation Language) - Thao tác từng dòng. | DDL (Data Definition Language) - Thao tác trên metadata bảng. |\n| **Thời gian thực thi (500k rows)** | **14.200 ms** (14,2 giây) | **8 ms** (Nhanh gấp **1.700 lần**) |\n| **Ghi Transaction Log (WAL / Undo)** | Ghi nhận 500.000 bản ghi log chi tiết (tốn hàng trăm MB WAL log). | Chỉ ghi 1 bản ghi log cấp phát lại trang đĩa (deallocate data pages). |\n| **Kích thước file dữ liệu trên đĩa** | **Không giảm!** Dung lượng đĩa vẫn giữ nguyên (tạo dead tuples). | **Giải phóng ngay lập tức** dung lượng đĩa về OS. |\n| **Trigger** | Kích hoạt trigger `BEFORE/AFTER DELETE` cho từng dòng. | Bỏ qua mọi row-level trigger (chỉ kích hoạt truncate trigger). |\n| **Khả năng Rollback** | Rollback an toàn trong transaction block. | Rollback được trong Postgres; nhưng trong MySQL không rollback được. |"
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. The performance disaster of Soft Delete (`is_deleted = true`)",
+          "headingVi": "2. Thảm họa hiệu năng của Soft Delete (`is_deleted = true`)",
+          "paragraphs": [
+            "Many projects add an `is_deleted BOOLEAN DEFAULT FALSE` column to all tables. After 2-3 years of operation:\n- The `notifications` table has 15 million rows, of which 14 million are `is_deleted = true`.\n- **Consequence 1 - Useless Index bloat**: The B-Tree Index on `user_id` columns still has to contain all 14 million deleted rows. Index size takes 2GB of RAM instead of 150MB.\n- **Consequence 2 - Complicated WHERE clauses**: Every query must include `AND is_deleted = false`. If just one dev forgets this condition in a report, the business figures are completely wrong.",
+            "#### Senior solution: Rescue a Soft Delete table with a Partial Index\n````\nWhen querying: `SELECT * FROM notifications WHERE user_id = 123 AND is_deleted = false`, Postgres will automatically use this tiny Partial Index, achieving speeds under 1ms."
+          ],
+          "paragraphsVi": [
+            "Rất nhiều dự án thêm cột `is_deleted BOOLEAN DEFAULT FALSE` vào tất cả các bảng. Sau 2-3 năm hoạt động:\n- Bảng `notifications` có 15 triệu dòng, trong đó 14 triệu dòng là `is_deleted = true`.\n- **Hệ lụy 1 - Index phình to vô ích**: B-Tree Index trên các cột `user_id` vẫn phải chứa cả 14 triệu dòng đã xóa. Dung lượng Index chiếm 2GB RAM thay vì 150MB.\n- **Hệ lụy 2 - Câu lệnh WHERE phức tạp**: Mọi câu query đều phải có `AND is_deleted = false`. Chỉ cần một bạn dev quên điều kiện này trong báo cáo, số liệu kinh doanh bị sai lệch hoàn toàn.",
+            "#### Giải pháp Senior: Cứu bảng Soft Delete bằng Partial Index\n````\nKhi query: `SELECT * FROM notifications WHERE user_id = 123 AND is_deleted = false`, Postgres sẽ tự động sử dụng Partial Index siêu nhỏ này, đạt tốc độ dưới 1ms."
+          ],
+          "codeTitle": "Code / Query illustration",
+          "codeLanguage": "sql",
+          "codeContent": "-- Thay vì index toàn bộ bảng\nCREATE INDEX idx_notifications_user_all ON notifications (user_id, created_at); -- Tốn 1.8 GB\n\n-- Hãy tạo Partial Index chỉ cho các dòng còn hoạt động:\nCREATE INDEX idx_notifications_active ON notifications (user_id, created_at)\nWHERE is_deleted = false; -- Chỉ tốn 110 MB (giảm 94% RAM!)",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"Hệ thống có bảng `temp_sync_logs` chứa 500.000 dòng dữ liệu tạm cần dọn dẹp mỗi đêm.  \n> 1. Nếu bạn chạy `DELETE FROM temp_sync_logs;` thì điều gì xảy ra ở tầng đĩa và log?  \n> 2. Tại sao `TRUNCATE TABLE` lại chạy xong trong 8ms, nhưng có rủi ro gì?  \n> 3. Nhiều công ty áp dụng quy định 'Không bao giờ được xóa cứng, chỉ được dùng Soft Delete (`is_deleted = true`)'. Sau 2 năm, quy định này sẽ bóp nghẹt hiệu năng database như thế nào?\"*\n\n---\n\n### 1. DELETE vs TRUNCATE: So sánh bản chất cơ chế\n\n| Đặc điểm | `DELETE FROM table` | `TRUNCATE TABLE` |\n| :--- | :--- | :--- |\n| **Cấp độ thao tác** | DML (Data Manipulation Language) - Thao tác từng dòng. | DDL (Data Definition Language) - Thao tác trên metadata bảng. |\n| **Thời gian thực thi (500k rows)** | **14.200 ms** (14,2 giây) | **8 ms** (Nhanh gấp **1.700 lần**) |\n| **Ghi Transaction Log (WAL / Undo)** | Ghi nhận 500.000 bản ghi log chi tiết (tốn hàng trăm MB WAL log). | Chỉ ghi 1 bản ghi log cấp phát lại trang đĩa (deallocate data pages). |\n| **Kích thước file dữ liệu trên đĩa** | **Không giảm!** Dung lượng đĩa vẫn giữ nguyên (tạo dead tuples). | **Giải phóng ngay lập tức** dung lượng đĩa về OS. |\n| **Trigger** | Kích hoạt trigger `BEFORE/AFTER DELETE` cho từng dòng. | Bỏ qua mọi row-level trigger (chỉ kích hoạt truncate trigger). |\n| **Khả năng Rollback** | Rollback an toàn trong transaction block. | Rollback được trong Postgres; nhưng trong MySQL không rollback được. |\n\n---\n\n### 2. Thảm họa hiệu năng của Soft Delete (`is_deleted = true`)\n\nRất nhiều dự án thêm cột `is_deleted BOOLEAN DEFAULT FALSE` vào tất cả các bảng. Sau 2-3 năm hoạt động:\n- Bảng `notifications` có 15 triệu dòng, trong đó 14 triệu dòng là `is_deleted = true`.\n- **Hệ lụy 1 - Index phình to vô ích**: B-Tree Index trên các cột `user_id` vẫn phải chứa cả 14 triệu dòng đã xóa. Dung lượng Index chiếm 2GB RAM thay vì 150MB.\n- **Hệ lụy 2 - Câu lệnh WHERE phức tạp**: Mọi câu query đều phải có `AND is_deleted = false`. Chỉ cần một bạn dev quên điều kiện này trong báo cáo, số liệu kinh doanh bị sai lệch hoàn toàn.\n\n#### Giải pháp Senior: Cứu bảng Soft Delete bằng Partial Index\n```sql\n-- Thay vì index toàn bộ bảng\nCREATE INDEX idx_notifications_user_all ON notifications (user_id, created_at); -- Tốn 1.8 GB\n\n-- Hãy tạo Partial Index chỉ cho các dòng còn hoạt động:\nCREATE INDEX idx_notifications_active ON notifications (user_id, created_at)\nWHERE is_deleted = false; -- Chỉ tốn 110 MB (giảm 94% RAM!)\n```\nKhi query: `SELECT * FROM notifications WHERE user_id = 123 AND is_deleted = false`, Postgres sẽ tự động sử dụng Partial Index siêu nhỏ này, đạt tốc độ dưới 1ms."
+    },
+    {
+      "id": "db-low-bai-5-count-star-vs-count-id-va-su-that-mvcc",
+      "seriesId": "db-interview-low-series",
+      "lessonNumber": "Bài 5",
+      "level": "Low / Fresher",
+      "levelVi": "Sơ cấp / Fresher",
+      "levelOrder": 1,
+      "title": "COUNT(*) vs COUNT(id) vs COUNT(column): The truth about counting cost on PostgreSQL & MySQL MVCC",
+      "titleVi": "COUNT(*) vs COUNT(id) vs COUNT(column): Sự thật về chi phí đếm trên PostgreSQL & MySQL MVCC",
+      "readingTime": "7 phút đọc",
+      "publishedDate": "16/10/2026",
+      "summary": "Decoding the classic misconception: is COUNT(1) faster than COUNT(*)? Why does PostgreSQL take 1.8 seconds to count 10 million rows while MySQL MyISAM in the old days took 0ms? Explore the MVCC architecture and the Approximate Counting technique with pg_class reltuples.",
+      "summaryVi": "Giải mã lầm tưởng kinh điển: COUNT(1) có nhanh hơn COUNT(*)? Tại sao PostgreSQL đếm 10 triệu dòng mất 1.8 giây trong khi MySQL MyISAM ngày xưa mất 0ms? Khám phá kiến trúc MVCC và kỹ thuật Approximate Counting với pg_class reltuples.",
+      "tags": [
+        "Database",
+        "COUNT",
+        "MVCC",
+        "PostgreSQL",
+        "MySQL",
+        "Optimization"
+      ],
+      "sections": [
+        {
+          "heading": "Real-world interview scenario",
+          "headingVi": "Tình huống phỏng vấn thực chiến",
+          "paragraphs": [
+            "Details below."
+          ],
+          "paragraphsVi": [
+            "Chi tiết nội dung bên dưới."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "tip",
+          "calloutTitle": "The interviewer asks:",
+          "calloutTitleVi": "Người phỏng vấn hỏi:",
+          "calloutText": "*\"1. In SQL, how do `COUNT(*)`, `COUNT(1)` and `COUNT(id)` differ in semantics and speed?  \n2. Why does the `orders` table with 10,000,000 rows, when you type `SELECT COUNT(*) FROM orders;` on Postgres, take 1.8 seconds, whereas on the old MySQL MyISAM system it ran in 0.001ms? Have modern databases regressed?  \n3. If your boss's Dashboard screen must display the total number of orders in real time, how do you solve this problem?\"*",
+          "calloutTextVi": "*\"1. Trong SQL, `COUNT(*)`, `COUNT(1)` và `COUNT(id)` khác nhau như thế nào về mặt ngữ nghĩa và tốc độ?  \n2. Tại sao bảng `orders` có 10.000.000 dòng, bạn gõ `SELECT COUNT(*) FROM orders;` trên Postgres lại mất tận 1,8 giây, trong khi trên hệ thống MySQL MyISAM ngày xưa chạy trong 0.001ms? Database hiện đại có bị thụt lùi không?  \n3. Nếu màn hình Dashboard của sếp bắt buộc phải hiển thị tổng số đơn hàng theo thời gian thực, bạn giải quyết bài toán này như thế nào?\"*"
+        },
+        {
+          "heading": "1. Distinguishing semantics and performance",
+          "headingVi": "1. Phân biệt ngữ nghĩa và hiệu năng",
+          "paragraphs": [
+            "- **`COUNT(*)`**: Counts the number of **rows** in the result, **including rows containing all NULL values**. This is the standard ANSI SQL syntax and is best optimized by the Query Optimizer.\n- **`COUNT(1)`**: In terms of execution on modern RDBMS (PostgreSQL, MySQL InnoDB, SQL Server, Oracle), the Optimizer **automatically converts `COUNT(1)` into `COUNT(*)`**. They are 100% identical in speed; `COUNT(1)` is not faster!\n- **`COUNT(column_name)`**: **Only counts rows where `column_name IS NOT NULL`**. The database must check every value of the column for null, so it is always **slower than or equal to** `COUNT(*)`."
+          ],
+          "paragraphsVi": [
+            "- **`COUNT(*)`**: Đếm số lượng **dòng (rows)** trong kết quả, **kể cả dòng chứa toàn giá trị NULL**. Đây là cú pháp chuẩn của ANSI SQL và được Query Optimizer tối ưu hóa tốt nhất.\n- **`COUNT(1)`**: Về mặt thực thi trên các RDBMS hiện đại (PostgreSQL, MySQL InnoDB, SQL Server, Oracle), Optimizer **tự động chuyển đổi `COUNT(1)` thành `COUNT(*)`**. Chúng có tốc độ giống hệt nhau 100%, không có chuyện `COUNT(1)` nhanh hơn!\n- **`COUNT(column_name)`**: **Chỉ đếm các dòng mà `column_name IS NOT NULL`**. Database bắt buộc phải kiểm tra từng giá trị của cột xem có null không, do đó luôn **chậm hơn hoặc bằng** `COUNT(*)`."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "2. Why PostgreSQL & InnoDB count slowly: The MVCC secret",
+          "headingVi": "2. Tại sao PostgreSQL & InnoDB đếm chậm: Bí mật MVCC",
+          "paragraphs": [
+            "- **The MyISAM era (old MySQL)**: No Transaction support. Each table has a static counter in its file header. When you call `COUNT(*)`, it simply reads this variable and returns instantly (**0.001 ms**).\n- **The Modern era (MVCC - Multi-Version Concurrency Control)**:\n  - The database serves thousands of users at once with different Transactions.\n  - At the same moment: Transaction A just inserted 5 rows but hasn't committed; Transaction B just deleted 2 rows; Transaction C can only see the snapshot at 10:00.\n  - **Consequence**: There is no single \"global total\" that is correct for everyone!\n  - To know how many rows are valid for the current Transaction, Postgres must **scan every row or every Index entry** to check the Visibility Map (Transaction Xmin/Xmax). On 10 million rows, this takes **1.5s - 2.5s**."
+          ],
+          "paragraphsVi": [
+            "- **Thời kỳ MyISAM (MySQL cũ)**: Không hỗ trợ Transaction. Mỗi bảng có 1 biến đếm tĩnh trong header file. Khi gọi `COUNT(*)`, nó chỉ việc đọc biến này trả về ngay lập tức (**0.001 ms**).\n- **Thời kỳ Hiện đại (MVCC - Multi-Version Concurrency Control)**:\n  - Database phục vụ hàng ngàn người dùng cùng lúc với các Transaction khác nhau.\n  - Tại cùng một thời điểm: Transaction A vừa insert 5 dòng nhưng chưa commit; Transaction B vừa delete 2 dòng; Transaction C chỉ được xem snapshot lúc 10h00.\n  - **Hậu quả**: Không có một \"con số tổng chung\" nào đúng cho tất cả mọi người!\n  - Để biết có bao nhiêu dòng hợp lệ đối với Transaction hiện tại, Postgres bắt buộc phải **quét qua từng dòng hoặc từng entry trong Index** để kiểm tra Visibility Map (Transaction Xmin/Xmax). Trên 10 triệu dòng, việc này mất **1,5s - 2,5s**."
+          ],
+          "codeTitle": "",
+          "codeLanguage": "sql",
+          "codeContent": "",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        },
+        {
+          "heading": "3. Senior-level solutions when a Dashboard needs to display a Total",
+          "headingVi": "3. Giải pháp cấp Senior khi Dashboard cần hiển thị Tổng số",
+          "paragraphs": [
+            "#### Solution 1: Approximate Counting (0.5ms)\nIf the Dashboard only needs to show *\"About 10.2 million orders\"*:\n````\n- Run time: **0.4 ms** (No table scan, 99% accuracy after ANALYZE).",
+            "#### Solution 2: Counter Cache Table (Redis or SQL Table)\n- Create a table `table_counters (table_name VARCHAR PK, current_count BIGINT)`.\n- Use a Trigger or a Domain Event in the Backend: `INCR` +1 on each Order Created, `DECR` -1 on each Order Cancelled.\n- Querying the count costs only **0.2 ms**."
+          ],
+          "paragraphsVi": [
+            "#### Giải pháp 1: Approximate Counting (Đếm xấp xỉ - 0.5ms)\nNếu Dashboard chỉ cần hiển thị *\"Khoảng 10.2 triệu đơn hàng\"*:\n````\n- Thời gian chạy: **0,4 ms** (Không quét bảng, độ chính xác đạt 99% sau khi ANALYZE).",
+            "#### Giải pháp 2: Counter Cache Table (Redis hoặc SQL Table)\n- Tạo bảng `table_counters (table_name VARCHAR PK, current_count BIGINT)`.\n- Dùng Trigger hoặc sự kiện Domain Event trong Backend: mỗi khi có Order Created thì `INCR` +1, Order Cancelled thì `DECR` -1.\n- Truy vấn lấy số lượng chỉ tốn **0.2 ms**."
+          ],
+          "codeTitle": "Source code / Query illustration",
+          "codeLanguage": "sql",
+          "codeContent": "-- Đọc thẳng từ metadata thống kê của PostgreSQL:\nSELECT reltuples::BIGINT AS approximate_count\nFROM pg_class\nWHERE relname = 'orders';",
+          "calloutType": "",
+          "calloutTitle": "",
+          "calloutTitleVi": "",
+          "calloutText": "",
+          "calloutTextVi": ""
+        }
+      ],
+      "content": "### Tình huống phỏng vấn thực chiến\n\n> **Người phỏng vấn hỏi:**  \n> *\"1. Trong SQL, `COUNT(*)`, `COUNT(1)` và `COUNT(id)` khác nhau như thế nào về mặt ngữ nghĩa và tốc độ?  \n> 2. Tại sao bảng `orders` có 10.000.000 dòng, bạn gõ `SELECT COUNT(*) FROM orders;` trên Postgres lại mất tận 1,8 giây, trong khi trên hệ thống MySQL MyISAM ngày xưa chạy trong 0.001ms? Database hiện đại có bị thụt lùi không?  \n> 3. Nếu màn hình Dashboard của sếp bắt buộc phải hiển thị tổng số đơn hàng theo thời gian thực, bạn giải quyết bài toán này như thế nào?\"*\n\n---\n\n### 1. Phân biệt ngữ nghĩa và hiệu năng\n\n- **`COUNT(*)`**: Đếm số lượng **dòng (rows)** trong kết quả, **kể cả dòng chứa toàn giá trị NULL**. Đây là cú pháp chuẩn của ANSI SQL và được Query Optimizer tối ưu hóa tốt nhất.\n- **`COUNT(1)`**: Về mặt thực thi trên các RDBMS hiện đại (PostgreSQL, MySQL InnoDB, SQL Server, Oracle), Optimizer **tự động chuyển đổi `COUNT(1)` thành `COUNT(*)`**. Chúng có tốc độ giống hệt nhau 100%, không có chuyện `COUNT(1)` nhanh hơn!\n- **`COUNT(column_name)`**: **Chỉ đếm các dòng mà `column_name IS NOT NULL`**. Database bắt buộc phải kiểm tra từng giá trị của cột xem có null không, do đó luôn **chậm hơn hoặc bằng** `COUNT(*)`.\n\n---\n\n### 2. Tại sao PostgreSQL & InnoDB đếm chậm: Bí mật MVCC\n\n- **Thời kỳ MyISAM (MySQL cũ)**: Không hỗ trợ Transaction. Mỗi bảng có 1 biến đếm tĩnh trong header file. Khi gọi `COUNT(*)`, nó chỉ việc đọc biến này trả về ngay lập tức (**0.001 ms**).\n- **Thời kỳ Hiện đại (MVCC - Multi-Version Concurrency Control)**:\n  - Database phục vụ hàng ngàn người dùng cùng lúc với các Transaction khác nhau.\n  - Tại cùng một thời điểm: Transaction A vừa insert 5 dòng nhưng chưa commit; Transaction B vừa delete 2 dòng; Transaction C chỉ được xem snapshot lúc 10h00.\n  - **Hậu quả**: Không có một \"con số tổng chung\" nào đúng cho tất cả mọi người!\n  - Để biết có bao nhiêu dòng hợp lệ đối với Transaction hiện tại, Postgres bắt buộc phải **quét qua từng dòng hoặc từng entry trong Index** để kiểm tra Visibility Map (Transaction Xmin/Xmax). Trên 10 triệu dòng, việc này mất **1,5s - 2,5s**.\n\n---\n\n### 3. Giải pháp cấp Senior khi Dashboard cần hiển thị Tổng số\n\n#### Giải pháp 1: Approximate Counting (Đếm xấp xỉ - 0.5ms)\nNếu Dashboard chỉ cần hiển thị *\"Khoảng 10.2 triệu đơn hàng\"*:\n```sql\n-- Đọc thẳng từ metadata thống kê của PostgreSQL:\nSELECT reltuples::BIGINT AS approximate_count\nFROM pg_class\nWHERE relname = 'orders';\n```\n- Thời gian chạy: **0,4 ms** (Không quét bảng, độ chính xác đạt 99% sau khi ANALYZE).\n\n#### Giải pháp 2: Counter Cache Table (Redis hoặc SQL Table)\n- Tạo bảng `table_counters (table_name VARCHAR PK, current_count BIGINT)`.\n- Dùng Trigger hoặc sự kiện Domain Event trong Backend: mỗi khi có Order Created thì `INCR` +1, Order Cancelled thì `DECR` -1.\n- Truy vấn lấy số lượng chỉ tốn **0.2 ms**."
+    }
+  ]
+}

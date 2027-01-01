@@ -1,0 +1,1043 @@
+{
+  "id": "9router-ai-gateway-series",
+  "category": "ai",
+  "title": "9Router AI Gateway: From Local Setup to Production Routing",
+  "titleVi": "9Router AI Gateway: Từ Cài Đặt Cục Bộ đến Production Routing",
+  "icon": "bi-shuffle",
+  "color": "#7c3aed",
+  "badge": "10 Bài Viết",
+  "description": "A practical bilingual series on 9Router architecture, safe installation, providers, OpenAI-compatible clients, aliases, fallback, cost controls, Hermes Agent, deployment, observability, security, and production rollout.",
+  "descriptionVi": "Series song ngữ thực chiến về kiến trúc 9Router, cài đặt an toàn, provider, client OpenAI-compatible, alias, fallback, kiểm soát chi phí, Hermes Agent, triển khai, observability, bảo mật và rollout production.",
+  "articles": [
+    {
+      "id": "9r-bai-1-architecture",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 1",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "What Is 9Router? Local AI Gateway Architecture",
+      "titleVi": "9Router là gì? Kiến trúc AI gateway cục bộ",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Understand 9Router as an OpenAI-compatible gateway between AI tools and upstream providers; separate routing, translation, fallback, and model intelligence.",
+      "summaryVi": "Hiểu 9Router như gateway OpenAI-compatible giữa công cụ AI và nhiều upstream provider; phân biệt routing, translation, fallback và model intelligence.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "architecture"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Understand 9Router as an OpenAI-compatible gateway between AI tools and upstream providers; separate routing, translation, fallback, and model intelligence.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Hiểu 9Router như gateway OpenAI-compatible giữa công cụ AI và nhiều upstream provider; phân biệt routing, translation, fallback và model intelligence.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "CLIENT (IDE / CLI / Agent)\n  |  OpenAI-compatible /v1/*\n  v\n9ROUTER : auth -> alias/combo -> translator -> fallback -> usage\n  |\n  +-- Provider account A\n  +-- Provider account B\n  '-- Provider/model C",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-2-install",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 2",
+      "level": "Beginner",
+      "levelVi": "Cơ bản",
+      "levelOrder": 1,
+      "title": "Safe Installation: npm, Docker, and Local Data",
+      "titleVi": "Cài đặt an toàn: npm, Docker và dữ liệu cục bộ",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Install through npm or Docker, immediately change the default password, bind locally, and back up the data directory containing SQLite, tokens, and configuration.",
+      "summaryVi": "Cài bằng npm hoặc Docker, đổi mật khẩu mặc định ngay, bind localhost và sao lưu thư mục dữ liệu chứa SQLite, token, cấu hình.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "install"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Install through npm or Docker, immediately change the default password, bind locally, and back up the data directory containing SQLite, tokens, and configuration.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Cài bằng npm hoặc Docker, đổi mật khẩu mặc định ngay, bind localhost và sao lưu thư mục dữ liệu chứa SQLite, token, cấu hình.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "# npm: Node.js 20+\nnpm install -g 9router\n9router\n# Dashboard: http://localhost:20128\n\n# Docker: expose locally, persist state\ndocker run -d --name 9router \\\n  -p 127.0.0.1:20128:20128 \\\n  -v \"$HOME/.9router:/app/data\" \\\n  -e DATA_DIR=/app/data decolua/9router:latest",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-3-providers",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 3",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Providers, Accounts, and Credentials: Connect Correctly",
+      "titleVi": "Provider, account và credential: kết nối đúng cách",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Choose API keys or OAuth per provider, separate accounts by environment, and verify quota and terms before routing real traffic.",
+      "summaryVi": "Chọn API key hoặc OAuth theo provider, tách account theo môi trường, kiểm tra quota và điều khoản sử dụng trước khi đưa traffic thật vào router.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "providers"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Choose API keys or OAuth per provider, separate accounts by environment, and verify quota and terms before routing real traffic.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Chọn API key hoặc OAuth theo provider, tách account theo môi trường, kiểm tra quota và điều khoản sử dụng trước khi đưa traffic thật vào router.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "PROVIDER CHECKLIST\n[ ] Official API or supported OAuth flow\n[ ] Provider terms permit intended client and workload\n[ ] Credential scoped to one environment\n[ ] Billing/quota alerts enabled upstream\n[ ] Refresh and revocation tested\n[ ] No token copied into prompts or source control",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-4-clients",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 4",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "One OpenAI-Compatible Endpoint for CLIs, IDEs, and Apps",
+      "titleVi": "Một endpoint OpenAI-compatible cho CLI, IDE và ứng dụng",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Point clients at the local base URL, use a 9Router-issued API key, and test model discovery, streaming, and tool calling instead of assuming every extension is compatible.",
+      "summaryVi": "Trỏ client vào base URL cục bộ, dùng API key do 9Router cấp và kiểm tra model discovery, streaming, tool calling thay vì giả định mọi extension đều tương thích.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "clients"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Point clients at the local base URL, use a 9Router-issued API key, and test model discovery, streaming, and tool calling instead of assuming every extension is compatible.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Trỏ client vào base URL cục bộ, dùng API key do 9Router cấp và kiểm tra model discovery, streaming, tool calling thay vì giả định mọi extension đều tương thích.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "export OPENAI_BASE_URL=http://127.0.0.1:20128/v1\nexport OPENAI_API_KEY='<9router-api-key>'\n\ncurl \"$OPENAI_BASE_URL/models\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\"\n\n# Never publish 20128 directly to the internet.",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-5-fallback",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 5",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Aliases, Combos, and Three-Tier Fallback",
+      "titleVi": "Alias, combo và fallback ba tầng",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Design stable model names, capability-equivalent fallback chains, and explicit budgets; prevent silent fallback from changing quality or semantics.",
+      "summaryVi": "Thiết kế tên model ổn định, chuỗi fallback có capability tương đương và ngân sách rõ; tránh fallback âm thầm làm đổi chất lượng hoặc semantics.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "fallback"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Design stable model names, capability-equivalent fallback chains, and explicit budgets; prevent silent fallback from changing quality or semantics.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Thiết kế tên model ổn định, chuỗi fallback có capability tương đương và ngân sách rõ; tránh fallback âm thầm làm đổi chất lượng hoặc semantics.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "REQUEST model=code-production\n  1. Alias resolves to combo\n  2. Try preferred model/account\n  3. Try another account in same provider\n  4. Try compatible model/provider\n  5. Return explicit terminal error\n\nNever retry non-idempotent tool side effects blindly.",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-6-cost",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 6",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Quota, Cost, Tokens, and Routing Policy",
+      "titleVi": "Quota, chi phí, token và chính sách định tuyến",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Reconcile gateway usage logs with upstream invoices, set cost ceilings and workload priority; translator token estimates do not replace official billing.",
+      "summaryVi": "Kết hợp usage log của gateway với hóa đơn upstream, đặt trần chi phí và ưu tiên workload; số token do translator ước lượng không thay thế billing chính thức.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "cost"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Reconcile gateway usage logs with upstream invoices, set cost ceilings and workload priority; translator token estimates do not replace official billing.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Kết hợp usage log của gateway với hóa đơn upstream, đặt trần chi phí và ưu tiên workload; số token do translator ước lượng không thay thế billing chính thức.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "POLICY\ninteractive-code: latency < 8s, premium then standard\nbatch-summary: cost-first, no premium fallback\nembeddings: fixed provider + fixed dimensions\nproduction: approved providers only\n\nALERTS\nquota remaining < 20%\ndaily cost > budget\nfallback rate > baseline\nunknown model or provider",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-7-hermes",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 7",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Integrating Hermes Agent and Agent Frameworks",
+      "titleVi": "Tích hợp Hermes Agent và agent framework",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Use the OpenAI-compatible endpoint as a Hermes model backend when supported by the installed version; keep MCP tools separate from model routing and test the tool-call loop end to end.",
+      "summaryVi": "Dùng endpoint OpenAI-compatible làm model backend cho Hermes khi cấu hình phiên bản hỗ trợ; giữ MCP tools tách khỏi model routing và kiểm thử tool-call loop end-to-end.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "hermes"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Use the OpenAI-compatible endpoint as a Hermes model backend when supported by the installed version; keep MCP tools separate from model routing and test the tool-call loop end to end.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Dùng endpoint OpenAI-compatible làm model backend cho Hermes khi cấu hình phiên bản hỗ trợ; giữ MCP tools tách khỏi model routing và kiểm thử tool-call loop end-to-end.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "# Conceptual Hermes/provider configuration\nbase_url: http://127.0.0.1:20128/v1\napi_key: ${NINE_ROUTER_API_KEY}\nmodel: code-production\n\n# Validate, do not assume:\n# 1. system messages  2. streaming\n# 3. tool schemas     4. tool results\n# 5. context limits   6. cancellation",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-8-deployment",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 8",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Docker, Reverse Proxy, and Multi-Machine Deployment",
+      "titleVi": "Docker, reverse proxy và triển khai nhiều máy",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Keep the dashboard private, terminate TLS and authentication at a reverse proxy, restrict network ingress, persist the data volume, and test restore before upgrades.",
+      "summaryVi": "Giữ dashboard private, đặt TLS và authentication ở reverse proxy, hạn chế network ingress, mount volume bền vững và thử restore trước khi nâng cấp.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "deployment"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Keep the dashboard private, terminate TLS and authentication at a reverse proxy, restrict network ingress, persist the data volume, and test restore before upgrades.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Giữ dashboard private, đặt TLS và authentication ở reverse proxy, hạn chế network ingress, mount volume bền vững và thử restore trước khi nâng cấp.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "INTERNET\n  | TLS + identity-aware access\nREVERSE PROXY\n  | private network + rate limit\n9ROUTER CONTAINER\n  | encrypted host volume\nSQLite / tokens / configuration\n\nPreferred: VPN or private LAN.\nAvoid: raw public :20128 exposure.",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-9-observability",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 9",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Observability and Routing Failure Diagnosis",
+      "titleVi": "Observability và xử lý lỗi routing",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Track latency, status, provider, model, account, fallback hop, tokens, and cost while redacting prompts, responses, API keys, and OAuth tokens.",
+      "summaryVi": "Theo dõi latency, status, provider, model, account, fallback hop, token và chi phí nhưng redact prompt, response, API key, OAuth token khỏi log.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "observability"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Track latency, status, provider, model, account, fallback hop, tokens, and cost while redacting prompts, responses, API keys, and OAuth tokens.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Theo dõi latency, status, provider, model, account, fallback hop, token và chi phí nhưng redact prompt, response, API key, OAuth token khỏi log.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "TRACE FIELDS\nrequest_id, client_id, route_alias\nselected_provider, selected_model, account_id_hash\nfallback_hop, status, latency_ms\ninput_tokens, output_tokens, estimated_cost\n\nDO NOT LOG\nAuthorization headers, OAuth refresh tokens, full prompts,\nfull responses, secrets embedded in tool arguments.",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "9r-bai-10-hardening",
+      "seriesId": "9router-ai-gateway-series",
+      "lessonNumber": "Bài 10",
+      "level": "Production",
+      "levelVi": "Thực chiến",
+      "levelOrder": 4,
+      "title": "Production Hardening: Security, Terms, and Rollout",
+      "titleVi": "Production hardening: bảo mật, điều khoản và rollout",
+      "readingTime": "17 phút đọc",
+      "publishedDate": "25/12/2026",
+      "summary": "Threat-model the gateway, keep credentials centralized, rotate keys, patch dependencies, restrict egress, review privacy and provider terms; roll out with canaries and a defined rollback.",
+      "summaryVi": "Threat-model gateway giữ credential tập trung, xoay key, vá dependency, giới hạn egress, đánh giá privacy và điều khoản provider; rollout bằng canary cùng rollback rõ ràng.",
+      "tags": [
+        "9Router",
+        "AI Gateway",
+        "OpenAI-compatible",
+        "hardening"
+      ],
+      "sections": [
+        {
+          "heading": "1. Mental model",
+          "headingVi": "1. Mô hình tư duy",
+          "paragraphs": [
+            "Threat-model the gateway, keep credentials centralized, rotate keys, patch dependencies, restrict egress, review privacy and provider terms; roll out with canaries and a defined rollback.",
+            "9Router is infrastructure, not a model. It normalizes selected API surfaces and routes requests, while the upstream provider still performs inference and owns authoritative billing."
+          ],
+          "paragraphsVi": [
+            "Threat-model gateway giữ credential tập trung, xoay key, vá dependency, giới hạn egress, đánh giá privacy và điều khoản provider; rollout bằng canary cùng rollback rõ ràng.",
+            "9Router là hạ tầng, không phải model. Nó chuẩn hóa một số API surface và định tuyến request; upstream provider vẫn inference và quyết định billing chính thức."
+          ],
+          "codeTitle": "Architecture / configuration",
+          "codeLanguage": "text",
+          "codeContent": "RELEASE GATE\n[ ] Default password replaced\n[ ] Dashboard/API not publicly exposed\n[ ] Client keys scoped and rotated\n[ ] Provider terms and data policy reviewed\n[ ] Backups encrypted; restore tested\n[ ] Logs redacted; retention bounded\n[ ] Allowlisted providers/models only\n[ ] Failure, quota, billing, leak drills pass\n[ ] Canary and rollback tested",
+          "calloutType": "info",
+          "calloutTitle": "Separate responsibilities",
+          "calloutTitleVi": "Tách đúng trách nhiệm",
+          "calloutText": "Treat the client, gateway, upstream provider, and model as separate failure and trust domains.",
+          "calloutTextVi": "Xem client, gateway, upstream provider và model là các miền lỗi, miền tin cậy riêng."
+        },
+        {
+          "heading": "2. Implementation path",
+          "headingVi": "2. Lộ trình triển khai",
+          "paragraphs": [
+            "Start with one client, one provider, and one model. Verify non-streaming, streaming, errors, cancellation, and usage before adding aliases or fallback.",
+            "Keep configuration boring: stable names, explicit owners, bounded credentials, and a documented rollback."
+          ],
+          "paragraphsVi": [
+            "Bắt đầu bằng một client, một provider, một model. Kiểm tra non-streaming, streaming, lỗi, cancellation và usage trước khi thêm alias hoặc fallback.",
+            "Giữ cấu hình đơn giản: tên ổn định, owner rõ, credential giới hạn và rollback có tài liệu."
+          ],
+          "codeTitle": "Progressive rollout",
+          "codeLanguage": "text",
+          "codeContent": "1. Local-only gateway\n2. One test provider/account\n3. One client and model\n4. Compatibility checks\n5. Usage and cost reconciliation\n6. Alias with equivalent fallback\n7. Canary workload\n8. Production with rollback",
+          "calloutType": "tip",
+          "calloutTitle": "Prove one route first",
+          "calloutTitleVi": "Chứng minh một route trước",
+          "calloutText": "More providers increase resilience only when compatibility, quota, billing, and failure behavior are tested.",
+          "calloutTextVi": "Nhiều provider chỉ tăng resilience khi compatibility, quota, billing và failure behavior đã được kiểm thử."
+        },
+        {
+          "heading": "3. Security and failure checks",
+          "headingVi": "3. Kiểm tra bảo mật và lỗi",
+          "paragraphs": [
+            "The gateway centralizes valuable credentials and request data. Restrict who can access its dashboard, API, storage, backups, and logs.",
+            "Test invalid keys, exhausted quota, rate limits, provider outages, malformed streams, incompatible tool calls, and duplicate retries."
+          ],
+          "paragraphsVi": [
+            "Gateway tập trung credential và request data có giá trị. Giới hạn người truy cập dashboard, API, storage, backup và log.",
+            "Kiểm thử key sai, hết quota, rate limit, provider outage, stream lỗi, tool call không tương thích và retry trùng."
+          ],
+          "codeTitle": "Minimum checks",
+          "codeLanguage": "text",
+          "codeContent": "[ ] localhost/private bind\n[ ] strong dashboard password\n[ ] separate client API keys\n[ ] encrypted backup and tested restore\n[ ] secret and payload redaction\n[ ] timeout and retry budget\n[ ] provider/model allowlist\n[ ] cost and quota alerts",
+          "calloutType": "warning",
+          "calloutTitle": "Credentials are production data",
+          "calloutTitleVi": "Credential là dữ liệu production",
+          "calloutText": "A copied data directory or verbose log can be equivalent to an account compromise. Protect both accordingly.",
+          "calloutTextVi": "Thư mục dữ liệu hoặc log quá chi tiết bị sao chép có thể tương đương lộ tài khoản. Phải bảo vệ tương ứng."
+        },
+        {
+          "heading": "4. Validate the outcome",
+          "headingVi": "4. Xác thực kết quả",
+          "paragraphs": [
+            "A successful HTTP response is insufficient. Confirm the selected provider and model, output quality, fallback reason, latency, token accounting, and billed amount.",
+            "Pin the tested 9Router version and re-run compatibility checks after upgrades because provider APIs and client expectations evolve."
+          ],
+          "paragraphsVi": [
+            "HTTP thành công là chưa đủ. Xác nhận provider/model được chọn, chất lượng output, lý do fallback, latency, token accounting và số tiền bị tính.",
+            "Pin phiên bản 9Router đã test và chạy lại compatibility check sau upgrade vì API provider và yêu cầu client luôn thay đổi."
+          ],
+          "codeTitle": "Acceptance test",
+          "codeLanguage": "text",
+          "codeContent": "GIVEN an approved client key and route alias\nWHEN primary succeeds -> no fallback\nWHEN primary rate-limits -> approved fallback only\nWHEN all routes fail -> explicit error, bounded retries\nWHEN request contains secrets -> logs remain redacted\nTHEN usage reconciles with upstream records",
+          "calloutType": "warning",
+          "calloutTitle": "Compatibility is empirical",
+          "calloutTitleVi": "Tương thích phải được đo",
+          "calloutText": "OpenAI-compatible does not mean every OpenAI extension behaves identically across every provider. Test the exact workload.",
+          "calloutTextVi": "OpenAI-compatible không có nghĩa mọi extension hoạt động giống hệt trên mọi provider. Hãy test đúng workload."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}

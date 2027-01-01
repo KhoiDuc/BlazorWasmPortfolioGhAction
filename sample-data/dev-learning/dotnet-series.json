@@ -1,0 +1,361 @@
+{
+  "id": "dotnet-series",
+  "category": "backend",
+  "title": ".NET & C# Enterprise Engineering",
+  "titleVi": "Chuyên Đề .NET: Kỹ Thuật Lập Trình Doanh Nghiệp Chuyên Sâu",
+  "icon": "bi-filetype-cs",
+  "color": "#6366f1",
+  "badge": "5 Bài Viết",
+  "description": "A C# & .NET 10 engineering roadmap from Clean Architecture, Entity Framework Core optimization, and multi-level Caching to Memory Leak analysis in Production.",
+  "descriptionVi": "Lộ trình kỹ thuật C# & .NET 10 từ Clean Architecture, tối ưu hóa Entity Framework Core, Caching đa tầng đến phân tích Memory Leak trên Production.",
+  "articles": [
+    {
+      "id": "dotnet-bai-1-clean-arch",
+      "seriesId": "dotnet-series",
+      "lessonNumber": "Bài 1",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Enterprise-Grade Clean Architecture & Dependency Injection in .NET 10",
+      "titleVi": "Clean Architecture & Dependency Injection chuẩn doanh nghiệp trong .NET 10",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "12/10/2026",
+      "summary": "Organize a .NET 10 project with standard Clean Architecture: separate Domain, Application, Infrastructure, and Web API. Master Dependency Injection Lifetimes (Transient, Scoped, Singleton) and prevent the dangerous Captive Dependency.",
+      "summaryVi": "Tổ chức dự án .NET 10 chuẩn Clean Architecture: Phân tách Domain, Application, Infrastructure và Web API. Nắm vững Dependency Injection Lifetimes (Transient, Scoped, Singleton) và phòng chống Captive Dependency nguy hiểm.",
+      "tags": [
+        "dotnet",
+        "csharp",
+        "clean-architecture",
+        "dependency-injection",
+        "design-patterns"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Dependency Inversion Principle and the 4 Layers of Clean Architecture",
+          "headingVi": "1. Nguyên Lý Dependency Inversion và 4 Phân Tầng Clean Architecture",
+          "paragraphs": [
+            "In Clean Architecture (or Onion Architecture), the heart of the system is the **Domain Layer** (containing Entities, Value Objects, Domain Events, Enums), which is fully independent and does not depend on any third-party library (including EF Core or ASP.NET Core).",
+            "The immutable dependency rule: **dependency arrows always point inward, toward the center**:",
+            "- **Domain**: Pure C#, core business rules.",
+            "- **Application**: Use Cases, CQRS Handlers (MediatR), DTOs, contract Interfaces (for example `IOrderRepository`, `IEmailService`).",
+            "- **Infrastructure**: Concrete implementations of the Interfaces (`OrderRepository` using EF Core, `SendGridEmailService`, Redis, S3).",
+            "- **Web API / Presentation**: Controllers, Minimal APIs, Middleware, Swagger UI."
+          ],
+          "paragraphsVi": [
+            "Trong kiến trúc Clean Architecture (hoặc Onion Architecture), trái tim của hệ thống là **Domain Layer** (chứa Entities, Value Objects, Domain Events, Enums) hoàn toàn độc lập, không phụ thuộc vào bất kỳ thư viện bên thứ ba nào (kể cả EF Core hay ASP.NET Core).",
+            "Quy tắc phụ thuộc bất biến: **Chiều mũi tên phụ thuộc luôn hướng vào trong tâm**:",
+            "- **Domain**: Thuần C#, quy tắc kinh doanh cốt lõi.",
+            "- **Application**: Use Cases, CQRS Handlers (MediatR), DTOs, Interface hợp đồng (ví dụ `IOrderRepository`, `IEmailService`).",
+            "- **Infrastructure**: Triển khai cụ thể các Interface (`OrderRepository` dùng EF Core, `SendGridEmailService`, Redis, S3).",
+            "- **Web API / Presentation**: Controllers, Minimal APIs, Middleware, Swagger UI."
+          ],
+          "codeTitle": "Layered dependency model in Clean Architecture",
+          "codeLanguage": "text",
+          "codeContent": "┌────────────────────────────────────────────────────────┐\n│                      Web API Layer                     │\n│         (Controllers, Minimal APIs, Program.cs)        │\n└───────────────────────────┬────────────────────────────┘\n                            │ (Tham chiếu)\n                            ▼\n┌────────────────────────────────────────────────────────┐\n│                   Application Layer                    │\n│     (Use Cases, DTOs, FluentValidation, Interfaces)    │\n└─────────────▲────────────────────────────▲─────────────┘\n              │                            │\n              │ (Triển khai Interface)     │ (Tham chiếu)\n┌─────────────┴───────────────┐ ┌──────────┴─────────────┐\n│    Infrastructure Layer     │ │      Domain Layer      │\n│ (EF Core, DbContext, Redis, │ │ (Entities, ValueObjs,  │\n│  External Payment Gateways) │ │  Domain Exceptions)    │\n└─────────────────────────────┘ └────────────────────────┘",
+          "calloutType": "info",
+          "calloutTitle": "Testing benefit",
+          "calloutTitleVi": "Lợi ích kiểm thử",
+          "calloutText": "Because the Application Layer depends only on Interfaces (`IOrderRepository`), we can write 100% Unit Tests for business logic by Mocking the Interfaces without setting up a real Database.",
+          "calloutTextVi": "Nhờ Application Layer chỉ phụ thuộc vào các Interface (`IOrderRepository`), ta có thể viết 100% Unit Test cho nghiệp vụ kinh doanh bằng cách Mock các Interface mà không cần dựng Database thật."
+        },
+        {
+          "heading": "2. Dependency Injection Pitfalls: Distinguishing Lifetimes & Captive Dependency",
+          "headingVi": "2. Cạm Bẫy Dependency Injection: Phân Biệt Lifetimes & Captive Dependency",
+          "paragraphs": [
+            ".NET ships with a built-in IoC Container that supports 3 lifetimes (Lifetimes):",
+            "1. **Transient (`AddTransient`)**: Creates a new instance every time it is injected. Suitable for lightweight, stateless helpers.",
+            "2. **Scoped (`AddScoped`)**: Creates a single instance per HTTP Request lifetime. When the request ends, the instance is automatically Disposed. Typical example: EF Core's `DbContext`.",
+            "3. **Singleton (`AddSingleton`)**: Creates a single instance that lives for the entire application lifetime. Typical examples: Redis's `IConnectionMultiplexer`, the HttpClientFactory Client.",
+            "**What is a Captive Dependency?** It happens when a long-lived service (Singleton) holds a reference to a shorter-lived service (Scoped). Example: injecting `DbContext` (Scoped) into a Background Service `IHostedService` (Singleton). This means `DbContext` is never Disposed, causing a serious memory leak and a multithreading conflict error `InvalidOperationException: A second operation was started on this context`."
+          ],
+          "paragraphsVi": [
+            ".NET tích hợp sẵn IoC Container hỗ trợ 3 loại vòng đời (Lifetimes):",
+            "1. **Transient (`AddTransient`)**: Tạo instance mới mỗi khi được inject. Phù hợp cho các helper nhẹ, không lưu trạng thái.",
+            "2. **Scoped (`AddScoped`)**: Tạo 1 instance duy nhất cho mỗi vòng đời HTTP Request. Khi request kết thúc, instance tự động bị Dispose. Điển hình: `DbContext` của EF Core.",
+            "3. **Singleton (`AddSingleton`)**: Tạo 1 instance duy nhất tồn tại xuyên suốt vòng đời của cả ứng dụng. Điển hình: `IConnectionMultiplexer` của Redis, Client HttpClientFactory.",
+            "**Captive Dependency là gì?** Xảy ra khi một service có vòng đời dài (Singleton) lại giữ tham chiếu đến một service có vòng đời ngắn hơn (Scoped). Ví dụ: Inject `DbContext` (Scoped) vào một Background Service `IHostedService` (Singleton). Điều này dẫn đến `DbContext` không bao giờ được Dispose, gây rò rỉ bộ nhớ nghiêm trọng và lỗi đụng độ đa luồng `InvalidOperationException: A second operation was started on this context`."
+          ],
+          "codeTitle": "Safely handling a Scoped Service inside a Singleton Background Worker",
+          "codeLanguage": "csharp",
+          "codeContent": "public class OrderProcessingBackgroundService : BackgroundService\n{\n    // Inject IServiceScopeFactory thay vì inject trực tiếp DbContext\n    private readonly IServiceScopeFactory _scopeFactory;\n    private readonly ILogger<OrderProcessingBackgroundService> _logger;\n\n    public OrderProcessingBackgroundService(IServiceScopeFactory scopeFactory, ILogger<OrderProcessingBackgroundService> logger)\n    {\n        _scopeFactory = scopeFactory;\n        _logger = logger;\n    }\n\n    protected override async Task ExecuteAsync(CancellationToken stoppingToken)\n    {\n        while (!stoppingToken.IsCancellationRequested)\n        {\n            // Mở scope thủ công cho mỗi chu kỳ làm việc\n            using (var scope = _scopeFactory.CreateScope())\n            {\n                var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();\n                var pendingOrders = await dbContext.Orders.Where(o => o.Status == OrderStatus.Pending).ToListAsync(stoppingToken);\n                \n                // Xử lý đơn hàng an toàn, khi hết scope using dbContext sẽ được giải phóng lập tức\n            }\n\n            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);\n        }\n    }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Enable ValidateScopes checking",
+          "calloutTitleVi": "Bật kiểm tra ValidateScopes",
+          "calloutText": "In the Development environment, .NET enables `ValidateScopes: true` by default to throw an exception at startup as soon as a Captive Dependency is detected. Always check the startup logs carefully so you don't miss this error.",
+          "calloutTextVi": "Trong môi trường Development, .NET mặc định kích hoạt `ValidateScopes: true` để ném ngoại lệ ngay khi khởi động nếu phát hiện Captive Dependency. Hãy luôn kiểm tra kỹ các log khởi động để không bỏ lọt lỗi này."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "dotnet-bai-2-efcore",
+      "seriesId": "dotnet-series",
+      "lessonNumber": "Bài 2",
+      "level": "Intermediate",
+      "levelVi": "Trung cấp",
+      "levelOrder": 2,
+      "title": "Optimizing EF Core Performance & Generating Safe Idempotent SQL Migrations for CI/CD",
+      "titleVi": "Tối ưu hóa hiệu năng EF Core & Sinh SQL Migration Idempotent an toàn cho CI/CD",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "12/10/2026",
+      "summary": "Entity Framework Core optimization techniques for high-load applications: AsNoTracking, solving Cartesian Explosion with AsSplitQuery, handling N+1 Query, and exporting an Idempotent Migration SQL file that is safe for CI/CD Pipelines.",
+      "summaryVi": "Kỹ thuật tối ưu hóa Entity Framework Core trong ứng dụng tải cao: AsNoTracking, giải quyết Cartesian Explosion với AsSplitQuery, xử lý N+1 Query và xuất file Migration SQL Idempotent an toàn cho CI/CD Pipeline.",
+      "tags": [
+        "dotnet",
+        "efcore",
+        "database",
+        "performance",
+        "migrations"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Three Query Optimization Weapons: AsNoTracking, AsSplitQuery and Projection",
+          "headingVi": "1. Bộ 3 Vũ Khí Tối Ưu Truy Vấn: AsNoTracking, AsSplitQuery và Projection",
+          "paragraphs": [
+            "Entity Framework Core is a powerful ORM, but if used incorrectly it produces disastrous bottleneck queries:",
+            "1. **`AsNoTracking()`**: By default EF Core tracks every Entity change in the Change Tracker. For data-reading APIs (Read-only query), use `AsNoTracking()` to save up to 50% of execution time and 60% of RAM.",
+            "2. **Cartesian Explosion & `AsSplitQuery()`**: When you `Include` multiple child tables (1 Order has many Items and many PaymentLogs), a traditional SQL JOIN multiplies the row count exponentially (Cartesian Product), clogging DB network bandwidth. Using `AsSplitQuery()` safely splits it into separate `SELECT` statements.",
+            "3. **Projection (`Select`)**: Fetch only the columns the UI needs, instead of loading all 30 columns of the table into memory."
+          ],
+          "paragraphsVi": [
+            "Entity Framework Core là một ORM mạnh mẽ, nhưng nếu dùng sai cách sẽ tạo ra các truy vấn nghẽn cổ chai thảm họa:",
+            "1. **`AsNoTracking()`**: Mặc định EF Core theo dõi mọi thay đổi của Entity trong Change Tracker. Với các API đọc dữ liệu (Read-only query), hãy dùng `AsNoTracking()` để tiết kiệm tới 50% thời gian thực thi và 60% bộ nhớ RAM.",
+            "2. **Cartesian Explosion & `AsSplitQuery()`**: Khi `Include` nhiều bảng con (1 Order có nhiều Items và nhiều PaymentLogs), câu lệnh SQL JOIN truyền thống sẽ nhân số dòng theo cấp số nhân (Cartesian Product), gây nghẽn băng thông mạng DB. Dùng `AsSplitQuery()` sẽ tách thành các câu lệnh `SELECT` riêng biệt an toàn.",
+            "3. **Projection (`Select`)**: Chỉ lấy đúng các cột UI cần, thay vì nạp toàn bộ 30 cột của bảng vào bộ nhớ."
+          ],
+          "codeTitle": "Example of a highly optimized query in EF Core",
+          "codeLanguage": "csharp",
+          "codeContent": "public async Task<List<OrderDetailDto>> GetRecentOrdersAsync(int customerId, CancellationToken ct)\n{\n    return await _context.Orders\n        .AsNoTracking()\n        .Where(o => o.CustomerId == customerId)\n        .OrderByDescending(o => o.CreatedAt)\n        .Take(20)\n        // Dùng AsSplitQuery khi materialize nhiều collection con để tránh Cartesian Explosion\n        .AsSplitQuery()\n        .Select(o => new OrderDetailDto\n        {\n            OrderId = o.Id,\n            OrderDate = o.CreatedAt,\n            TotalAmount = o.TotalAmount,\n            Items = o.Items.Select(i => new OrderItemDto(i.ProductId, i.Quantity)).ToList(),\n            Payments = o.PaymentLogs.Select(p => new PaymentLogDto(p.TransactionId, p.Status)).ToList()\n        })\n        .ToListAsync(ct);\n}",
+          "calloutType": "tip",
+          "calloutTitle": "N+1 Query warning",
+          "calloutTitleVi": "Cảnh báo N+1 Query",
+          "calloutText": "Never iterate with a `foreach (var order in orders)` loop and then call `_context.Items.Where(i => i.OrderId == order.Id)`. Always eager-load with `Include` or use Projection in a single query.",
+          "calloutTextVi": "Tuyệt đối không bao giờ duyệt qua vòng lặp `foreach (var order in orders)` rồi gọi tiếp `_context.Items.Where(i => i.OrderId == order.Id)`. Hãy luôn eager-load bằng `Include` hoặc dùng Projection một lần duy nhất."
+        },
+        {
+          "heading": "2. Safe Migration Deployment Strategy: Absolutely Avoid Database.Migrate() in Production",
+          "headingVi": "2. Chiến Lược Triển Khai Migration An Toàn: Tuyệt Đối Tránh Database.Migrate() Trên Production",
+          "paragraphs": [
+            "Many projects call `context.Database.Migrate()` right inside `Main()` / `Program.cs`. When you scale the application to 5 Pods on Kubernetes, all 5 Pods starting at the same time compete to run the migration on the same Database, causing a Deadlock on the `__EFMigrationsHistory` table and crashing the entire Pod cluster.",
+            "The enterprise-standard solution for CI/CD: use the command `dotnet ef migrations script --idempotent` to generate a single SQL script file. This file skips any tables and columns that already exist (Idempotent), is carefully reviewed by a DBA, and runs in the release pipeline before the app is deployed."
+          ],
+          "paragraphsVi": [
+            "Nhiều dự án gọi `context.Database.Migrate()` ngay trong hàm `Main()` / `Program.cs`. Khi bạn scale ứng dụng lên 5 Pod trên Kubernetes, cả 5 Pod khởi động cùng lúc sẽ tranh nhau chạy migration trên cùng 1 Database, dẫn đến lỗi Deadlock bảng `__EFMigrationsHistory` và sập toàn bộ cụm Pod.",
+            "Giải pháp chuẩn doanh nghiệp cho CI/CD: Dùng lệnh `dotnet ef migrations script --idempotent` để sinh ra một file script SQL duy nhất. File này kiểm tra bảng nào, cột nào đã có thì bỏ qua (Idempotent), được DBA review kỹ càng và chạy trong release pipeline trước khi deploy app."
+          ],
+          "codeTitle": "CLI command to generate a safe idempotent SQL script",
+          "codeLanguage": "bash",
+          "codeContent": "# Sinh file script SQL Idempotent an toàn từ migration đầu tiên đến mới nhất\ndotnet ef migrations script --idempotent --output ./migrations/apply_prod_schema.sql --project ./src/Infrastructure --startup-project ./src/WebAPI",
+          "calloutType": "warning",
+          "calloutTitle": "What is an Idempotent Script?",
+          "calloutTitleVi": "Idempotent Script là gì?",
+          "calloutText": "A script with the `--idempotent` flag wraps each DDL command in the structure `IF NOT EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = '...')`. Thanks to that, you can run the script many times without ever hitting a 'Column already exists' error.",
+          "calloutTextVi": "Script có cờ `--idempotent` sẽ bao bọc từng lệnh DDL trong cấu trúc `IF NOT EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = '...')`. Nhờ đó bạn có thể chạy script nhiều lần mà không bao giờ gặp lỗi 'Column already exists'."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "dotnet-bai-3-caching",
+      "seriesId": "dotnet-series",
+      "lessonNumber": "Bài 3",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Multi-Level Caching Strategy with HybridCache & Distributed Redis in .NET 10",
+      "titleVi": "Chiến lược Caching Đa Tầng với HybridCache & Distributed Redis trong .NET 10",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "12/10/2026",
+      "summary": "Explore the brand-new HybridCache in .NET 9/10: a solution that combines the nanosecond speed of the L1 In-Memory Cache with the consistent sharing of the L2 Distributed Redis, and automatically eliminates Cache Stampede (Dog-piling).",
+      "summaryVi": "Khám phá HybridCache hoàn toàn mới trong .NET 9/10: Giải pháp kết hợp tốc độ nano-giây của In-Memory Cache L1 với khả năng chia sẻ nhất quán của Distributed Redis L2, tự động giải quyết triệt để Cache Stampede (Dog-piling).",
+      "tags": [
+        "dotnet",
+        "caching",
+        "hybridcache",
+        "redis",
+        "performance"
+      ],
+      "sections": [
+        {
+          "heading": "1. The L1 vs L2 Cache Problem & the Dangerous Cache Stampede Phenomenon",
+          "headingVi": "1. Bài Toán L1 vs L2 Cache & Hiện Tượng Cache Stampede Nguy Hiểm",
+          "paragraphs": [
+            "In distributed systems, traditional caching solutions all have limitations:",
+            "- **In-Memory Cache (L1)**: Extremely fast access (a few microseconds), but it lives separately in each node's RAM. When scaling out to many nodes, the cache is out of sync and consumes app RAM.",
+            "- **Distributed Cache such as Redis (L2)**: Data is centralized and shared across all nodes, but every read/write costs network latency (Network latency ~1-3ms) and JSON Serialization/Deserialization overhead.",
+            "- **Cache Stampede (Dog-piling)**: When a cache key with huge traffic (for example a Flash Sale product) expires, 10,000 requests hit in the same millisecond, see an empty cache, and all query the Database directly, instantly taking down the DB cluster.",
+            "**HybridCache** in .NET 9 & 10 is the savior that perfectly combines both the L1 (Memory) and L2 (Redis) layers with **automatic Locking (Stampede Protection)**."
+          ],
+          "paragraphsVi": [
+            "Trong các hệ thống phân tán, các giải pháp caching truyền thống đều có mặt hạn chế:",
+            "- **In-Memory Cache (L1)**: Truy xuất siêu nhanh (vài micro-giây), nhưng nằm riêng biệt trong RAM từng node. Khi scale ra nhiều node, cache không đồng bộ và ngốn RAM của app.",
+            "- **Distributed Cache như Redis (L2)**: Dữ liệu tập trung và chia sẻ cho mọi node, nhưng mỗi lần đọc/ghi đều phải tốn độ trễ mạng (Network latency ~1-3ms) và chi phí Serialization/Deserialization JSON.",
+            "- **Hiện tượng Cache Stampede (Dog-piling)**: Khi một cache key có traffic khủng (ví dụ Sản phẩm Flash Sale) bị hết hạn (expired), 10.000 request ập vào cùng 1 mili-giây, thấy cache trống nên đồng loạt query thẳng xuống Database, làm sập tức thì cụm DB.",
+            "**HybridCache** trong .NET 9 & 10 là vị cứu tinh kết hợp hoàn hảo cả hai tầng L1 (Memory) và L2 (Redis) kèm tính năng **Locking tự động (Stampede Protection)**."
+          ],
+          "codeTitle": "HybridCache processing flow architecture",
+          "codeLanguage": "text",
+          "codeContent": "Request đến\n    │\n    ▼\n┌────────────────────────┐  Cache Hit\n│ Tầng L1: In-Memory RAM ├───────────► Trả về tức thì (< 0.1ms)\n└───────────┬────────────┘\n            │ Cache Miss\n            ▼\n┌────────────────────────┐  Cache Hit\n│ Tầng L2: Redis Cluster ├───────────► Lưu ngược vào L1 & Trả về (~1ms)\n└───────────┬────────────┘\n            │ Cache Miss\n            ▼\n┌──────────────────────────────────────────────┐\n│ Khóa Lock Tự Động (Stampede Protection)       │\n│ Chỉ 1 request duy nhất được gọi Database      │\n│ 9.999 request khác xếp hàng đợi kết quả      │\n└──────────────────────┬───────────────────────┘\n                       ▼\n             PostgreSQL / SQL Server",
+          "calloutType": "info",
+          "calloutTitle": "The privilege of HybridCache",
+          "calloutTitleVi": "Đặc quyền của HybridCache",
+          "calloutText": "With the `GetOrCreateAsync` API, you never have to write the cumbersome `if (cache == null) lock(...)` structure. .NET handles the race condition internally with optimal performance.",
+          "calloutTextVi": "Với API `GetOrCreateAsync`, bạn không bao giờ phải viết cấu trúc `if (cache == null) lock(...)` rườm rà. .NET tự xử lý race-condition nội bộ với hiệu năng tối ưu nhất."
+        },
+        {
+          "heading": "2. Implementing HybridCache in Practice in .NET 10",
+          "headingVi": "2. Triển Khai HybridCache Thực Tế Trong .NET 10",
+          "paragraphs": [
+            "To use HybridCache with a Redis backend, you only need to register it via `AddHybridCache` and configure the Distributed Cache in the `Program.cs` file."
+          ],
+          "paragraphsVi": [
+            "Để sử dụng HybridCache với backend Redis, ta chỉ cần đăng ký qua `AddHybridCache` và cấu hình Distributed Cache trong file `Program.cs`."
+          ],
+          "codeTitle": "Registering and using HybridCache with CancellationToken and Tags",
+          "codeLanguage": "csharp",
+          "codeContent": "// 1. Đăng ký trong Program.cs\nbuilder.Services.AddStackExchangeRedisCache(options =>\n{\n    options.Configuration = builder.Configuration.GetConnectionString(\"Redis\");\n});\nbuilder.Services.AddHybridCache(options =>\n{\n    options.MaximumPayloadBytes = 1024 * 1024 * 10; // 10MB tối đa\n    options.DefaultEntryOptions = new HybridCacheEntryOptions\n    {\n        Expiration = TimeSpan.FromMinutes(30),\n        LocalCacheExpiration = TimeSpan.FromMinutes(5) // L1 hết hạn sau 5p\n    };\n});\n\n// 2. Sử dụng trong Service nghiệp vụ\npublic class ProductService\n{\n    private readonly HybridCache _cache;\n    private readonly AppDbContext _db;\n\n    public ProductService(HybridCache cache, AppDbContext db)\n    {\n        _cache = cache;\n        _db = db;\n    }\n\n    public async Task<ProductDto?> GetProductByIdAsync(int id, CancellationToken ct)\n    {\n        string key = $\"product:{id}\";\n        return await _cache.GetOrCreateAsync(key, async cancelToken =>\n        {\n            var entity = await _db.Products.FindAsync([id], cancelToken);\n            return entity is null ? null : new ProductDto(entity.Id, entity.Name, entity.Price);\n        },\n        tags: [\"products\", $\"product-category-{id}\"],\n        cancellationToken: ct);\n    }\n\n    public async Task InvalidateProductCacheAsync(int id)\n    {\n        // Xóa cache theo key hoặc tag nhóm cực kỳ tiện lợi\n        await _cache.RemoveByTagAsync($\"product-category-{id}\");\n    }\n}",
+          "calloutType": "tip",
+          "calloutTitle": "The RemoveByTag feature",
+          "calloutTitleVi": "Tính năng RemoveByTag",
+          "calloutText": "The ability to remove cache entries by Tag (`RemoveByTagAsync`) is a very powerful feature that lets you clear the entire cache of a product category with **just one line of code**, instead of having to remember and scan each individual key.",
+          "calloutTextVi": "Khả năng xóa cache theo Tag (`RemoveByTagAsync`) là một tính năng cực mạnh giúp bạn xóa toàn bộ cache của một danh mục sản phẩm chỉ với 1 dòng code duy nhất thay vì phải nhớ và quét từng key riêng lẻ."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "dotnet-bai-4-background-jobs",
+      "seriesId": "dotnet-series",
+      "lessonNumber": "Bài 4",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "High-Performance Background Processing: System.Threading.Channels & MassTransit",
+      "titleVi": "Xử lý tác vụ nền hiệu năng cao: System.Threading.Channels & MassTransit",
+      "readingTime": "15 phút đọc",
+      "publishedDate": "12/10/2026",
+      "summary": "Compare the architecture of In-Process asynchronous task handling (the ultra-light System.Threading.Channels with no memory allocation) and an Out-of-Process Message Bus (MassTransit with RabbitMQ/Kafka) for highly fault-tolerant distributed systems.",
+      "summaryVi": "So sánh kiến trúc xử lý tác vụ bất đồng bộ In-Process (System.Threading.Channels siêu nhẹ, không cấp phát bộ nhớ) và Out-of-Process Message Bus (MassTransit với RabbitMQ/Kafka) cho hệ thống phân tán chịu lỗi cao.",
+      "tags": [
+        "dotnet",
+        "background-jobs",
+        "channels",
+        "masstransit",
+        "concurrency"
+      ],
+      "sections": [
+        {
+          "heading": "1. In-Process Concurrency: The Superior Power of System.Threading.Channels",
+          "headingVi": "1. In-Process Concurrency: Sức Mạnh Vượt Trội Của System.Threading.Channels",
+          "paragraphs": [
+            "When you need to handle fast background tasks on the same server (such as recording Audit Logs, sending notification emails, resizing uploaded images), developers often use `BlockingCollection` or `ConcurrentQueue`. However, these structures block threads (blocking) or incur CPU synchronization costs.",
+            "**`System.Threading.Channels`** applies a fully asynchronous (async-native) Producer/Consumer model, allowing messages to be pushed and pulled at millions of messages per second while creating almost no garbage (Zero Allocation GC)."
+          ],
+          "paragraphsVi": [
+            "Khi cần xử lý các tác vụ nền nhanh trong cùng 1 máy chủ (như ghi nhận Audit Log, gửi email thông báo, resize ảnh upload), lập trình viên thường dùng `BlockingCollection` hoặc `ConcurrentQueue`. Tuy nhiên, các cấu trúc này khóa thread (blocking) hoặc tốn chi phí đồng bộ hóa CPU.",
+            "**`System.Threading.Channels`** áp dụng mô hình Producer/Consumer hoàn toàn bất đồng bộ (async-native), cho phép đẩy và rút thông điệp với hiệu năng hàng triệu thông điệp mỗi giây mà gần như không tạo rác (Zero Allocation GC)."
+          ],
+          "codeTitle": "A standard BoundedChannel queue for background task processing",
+          "codeLanguage": "csharp",
+          "codeContent": "public class AuditLogQueue\n{\n    private readonly Channel<AuditLogMessage> _channel;\n\n    public AuditLogQueue()\n    {\n        // Giới hạn 5.000 phần tử, nếu đầy thì Producer sẽ chờ async (Backpressure)\n        var options = new BoundedChannelOptions(5000)\n        {\n            FullMode = BoundedChannelFullMode.Wait,\n            SingleReader = true,\n            SingleWriter = false\n        };\n        _channel = Channel.CreateBounded<AuditLogMessage>(options);\n    }\n\n    public ValueTask EnqueueAsync(AuditLogMessage msg, CancellationToken ct = default)\n        => _channel.Writer.WriteAsync(msg, ct);\n\n    public IAsyncEnumerable<AuditLogMessage> ReadAllAsync(CancellationToken ct = default)\n        => _channel.Reader.ReadAllAsync(ct);\n}",
+          "calloutType": "tip",
+          "calloutTitle": "Natural Backpressure mechanism",
+          "calloutTitleVi": "Cơ chế Backpressure tự nhiên",
+          "calloutText": "By choosing `BoundedChannel` instead of `UnboundedChannel`, you protect the server from ever running out of RAM (OutOfMemory) when the incoming request rate exceeds the background worker's processing rate.",
+          "calloutTextVi": "Bằng cách chọn `BoundedChannel` thay vì `UnboundedChannel`, bạn bảo vệ máy chủ không bao giờ bị tràn RAM (OutOfMemory) khi tốc độ request gửi đến vượt quá tốc độ xử lý của worker nền."
+        },
+        {
+          "heading": "2. Out-of-Process Message Bus: MassTransit and RabbitMQ for Distribution",
+          "headingVi": "2. Out-of-Process Message Bus: MassTransit và RabbitMQ Cho Phân Tán",
+          "paragraphs": [
+            "The biggest limitation of an internal Channel is that if the server loses power or crashes, the messages sitting in RAM vanish completely.",
+            "For mission-critical operations (Order payment, Wallet point deduction), you must push messages to an external Message Broker (such as RabbitMQ, Amazon SQS, Apache Kafka). **MassTransit** is the #1 Message Bus library in the .NET ecosystem, with built-in automatic Retry, Dead Letter Queue (DLQ), and a transaction-safe Outbox Pattern."
+          ],
+          "paragraphsVi": [
+            "Hạn chế lớn nhất của Channel nội bộ là: Nếu server bị tắt nguồn hoặc crash, các thông điệp đang nằm trong RAM sẽ bị bốc hơi hoàn toàn.",
+            "Với các nghiệp vụ sống còn (Thanh toán đơn hàng, Trừ điểm ví tiền), bắt buộc phải đẩy thông điệp ra Message Broker bên ngoài (như RabbitMQ, Amazon SQS, Apache Kafka). **MassTransit** là thư viện Message Bus số 1 trong hệ sinh thái .NET, hỗ trợ sẵn tính năng Retry tự động, Dead Letter Queue (DLQ) và Outbox Pattern an toàn giao dịch."
+          ],
+          "codeTitle": "A MassTransit Consumer with Retry and DLQ policy",
+          "codeLanguage": "csharp",
+          "codeContent": "public class OrderSubmittedConsumer : IConsumer<OrderSubmittedEvent>\n{\n    private readonly ILogger<OrderSubmittedConsumer> _logger;\n\n    public OrderSubmittedConsumer(ILogger<OrderSubmittedConsumer> logger)\n    {\n        _logger = logger;\n    }\n\n    public async Task Consume(ConsumeContext<OrderSubmittedEvent> context)\n    {\n        var message = context.Message;\n        _logger.LogInformation(\"Bắt đầu xử lý đơn hàng: {OrderId}\", message.OrderId);\n        \n        // Thực thi logic trừ tiền và xuất hóa đơn...\n        await Task.CompletedTask;\n    }\n}\n\n// Đăng ký trong Program.cs với Retry Policy\nbuilder.Services.AddMassTransit(x =>\n{\n    x.AddConsumer<OrderSubmittedConsumer>();\n    x.UsingRabbitMq((ctx, cfg) =>\n    {\n        cfg.Host(\"rabbitmq://localhost\");\n        cfg.UseMessageRetry(r => r.Exponential(3, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(2)));\n        cfg.ConfigureEndpoints(ctx);\n    });\n});",
+          "calloutType": "info",
+          "calloutTitle": "Dead Letter Queue (DLQ)",
+          "calloutTitleVi": "Dead Letter Queue (DLQ)",
+          "calloutText": "If after 3 retries the consumer still throws an error (for example the credit card is blocked), MassTransit automatically moves the message to the `_error` queue (Dead Letter Queue) so technical staff can inspect and handle it without disrupting other orders.",
+          "calloutTextVi": "Nếu sau 3 lần retry mà consumer vẫn văng lỗi (ví dụ thẻ tín dụng bị khóa), MassTransit sẽ tự động chuyển message vào hàng đợi lỗi `_error` (Dead Letter Queue) để nhân viên kỹ thuật có thể kiểm tra và xử lý mà không làm gián đoạn các đơn hàng khác."
+        }
+      ],
+      "content": ""
+    },
+    {
+      "id": "dotnet-bai-5-memory-leak",
+      "seriesId": "dotnet-series",
+      "lessonNumber": "Bài 5",
+      "level": "Advanced",
+      "levelVi": "Nâng cao",
+      "levelOrder": 3,
+      "title": "Diagnosing Memory Leaks & 100% CPU with dotnet-dump and gcroot",
+      "titleVi": "Bắt bệnh rò rỉ bộ nhớ (Memory Leak) & CPU 100% bằng dotnet-dump và gcroot",
+      "readingTime": "16 phút đọc",
+      "publishedDate": "12/10/2026",
+      "summary": "A killer technique for diagnosing Production incidents: extract a Memory Dump in a Linux Container with dotnet-dump, analyze the Object Heap with SOS commands, and hunt down the memory leak culprit with gcroot.",
+      "summaryVi": "Tuyệt chiêu chẩn đoán sự cố Production: Trích xuất Memory Dump trên Linux Container bằng dotnet-dump, phân tích Object Heap bằng SOS command và truy tìm thủ phạm rò rỉ bộ nhớ bằng gcroot.",
+      "tags": [
+        "dotnet",
+        "troubleshooting",
+        "memory-leak",
+        "dotnet-dump",
+        "sos"
+      ],
+      "sections": [
+        {
+          "heading": "1. The Nature of Memory Leaks in the .NET Managed Heap",
+          "headingVi": "1. Bản Chất Memory Leak Trong Môi Trường .NET Managed Heap",
+          "paragraphs": [
+            "Many developers mistakenly believe that because .NET has an automatic Garbage Collector (GC), it never suffers memory leaks (Memory Leak). This is a deadly mistake!",
+            "An object is only cleaned up by the GC when it is **no longer referenced (Rooted)** by any live variable. The classic culprits behind memory leaks in .NET:",
+            "1. **Event Subscription without Unsubscribe**: An object that subscribes to an event of a Singleton Service (`eventHandler += OnEvent`) is held in RAM by that Singleton for the entire application lifetime.",
+            "2. **Unbounded Static Collections**: Storing data in a `static List<T>` or `static Dictionary<K, V>` as a buffer without any cleanup mechanism.",
+            "3. **Forgetting to Dispose Unmanaged Resources**: Streams, sockets, and bitmaps not wrapped in a `using` block."
+          ],
+          "paragraphsVi": [
+            "Nhiều lập trình viên lầm tưởng rằng .NET có bộ dọn rác Garbage Collector (GC) tự động nên không bao giờ bị rò rỉ bộ nhớ (Memory Leak). Đây là một sai lầm chết người!",
+            "Một đối tượng chỉ được GC dọn dẹp khi nó **không còn được tham chiếu (Rooted)** bởi bất kỳ biến sống nào. Các thủ phạm kinh điển gây memory leak trong .NET:",
+            "1. **Event Subscription không Unsubscribe**: Một đối tượng đăng ký lắng nghe sự kiện của một Singleton Service (`eventHandler += OnEvent`) sẽ bị Singleton đó giữ chặt trong RAM suốt đời ứng dụng.",
+            "2. **Static Collections không giới hạn**: Lưu dữ liệu vào `static List<T>` hoặc `static Dictionary<K, V>` làm bộ đệm mà không có cơ chế dọn dẹp.",
+            "3. **Quên Dispose Unmanaged Resources**: Luồng stream, socket, bitmap không bọc trong khối `using`."
+          ],
+          "codeTitle": "Example of classic code that causes a Memory Leak",
+          "codeLanguage": "csharp",
+          "codeContent": "public class DangerousEventManager\n{\n    // Singleton Service sống vĩnh viễn\n    public static event Action<OrderCreatedEvent>? OnOrderCreated;\n}\n\npublic class CustomerNotifier // Được tạo Scoped trong từng request\n{\n    public CustomerNotifier()\n    {\n        // ❌ NGUY HIỂM: Đăng ký event nhưng không bao giờ unsubscribe\n        DangerousEventManager.OnOrderCreated += SendNotification;\n    }\n\n    private void SendNotification(OrderCreatedEvent e) { /* ... */ }\n    \n    // CustomerNotifier sẽ KHÔNG BAO GIỜ được GC thu hồi vì DangerousEventManager còn giữ con trỏ delegate!\n}",
+          "calloutType": "warning",
+          "calloutTitle": "Symptoms in Production",
+          "calloutTitleVi": "Triệu chứng trên Production",
+          "calloutText": "The RAM chart in Grafana climbs steadily along a steep slope (the Sawtooth pattern disappears), and after a few days or weeks the application gets OOMKilled by the Linux Kernel.",
+          "calloutTextVi": "Biểu đồ RAM trong Grafana tăng dần đều theo đường dốc đứng (Sawtooth pattern bị biến mất), và sau vài ngày hoặc vài tuần ứng dụng sẽ bị Linux Kernel kích hoạt OOMKilled."
+        },
+        {
+          "heading": "2. Hands-On Diagnosis with dotnet-dump and the gcroot Command",
+          "headingVi": "2. Thực Chiến Bắt Bệnh với dotnet-dump và Lệnh gcroot",
+          "paragraphs": [
+            "When the application in Production is abnormally consuming 2GB of RAM, never rush to restart the app, because that wipes out the crime scene!",
+            "Use the command-line tool **`dotnet-dump`** to capture the entire memory picture (Memory Dump file) without interrupting the service, then analyze the objects holding RAM with the `dumpheap` command and find the reference chain with `gcroot`."
+          ],
+          "paragraphsVi": [
+            "Khi ứng dụng trên Production đang ngốn 2GB RAM bất thường, tuyệt đối đừng vội restart app vì sẽ xóa sạch hiện trường gây án!",
+            "Hãy dùng công cụ dòng lệnh **`dotnet-dump`** để chụp lại toàn bộ bức tranh bộ nhớ (Memory Dump file) mà không làm gián đoạn dịch vụ, sau đó phân tích các đối tượng chiếm giữ RAM bằng lệnh `dumpheap` và tìm chuỗi tham chiếu bằng `gcroot`."
+          ],
+          "codeTitle": "Process for extracting and analyzing a Dump file",
+          "codeLanguage": "bash",
+          "codeContent": "# 1. Cài đặt dotnet-dump trên VPS hoặc Container\ndotnet tool install -g dotnet-dump\n\n# 2. Tìm Process ID (PID) của ứng dụng .NET đang chạy\ndotnet-dump ps\n\n# 3. Chụp file crash dump vào đĩa cứng (Ví dụ PID là 42)\ndotnet-dump collect -p 42 -o /tmp/app_leak.dmp\n\n# 4. Mở phiên phân tích SOS tương tác\ndotnet-dump analyze /tmp/app_leak.dmp\n\n# 5. Các câu lệnh SOS bên trong phiên phân tích:\n# > dumpheap -stat                     # Thống kê loại object nào chiếm nhiều byte nhất\n# > dumpheap -type CustomerNotifier    # Liệt kê địa chỉ bộ nhớ các instance\n# > gcroot 0x00007f3b4c10a2f8          # Truy vết tại sao instance này không được GC dọn dẹp!",
+          "calloutType": "tip",
+          "calloutTitle": "What does the gcroot command tell you?",
+          "calloutTitleVi": "Lệnh gcroot cho bạn biết điều gì?",
+          "calloutText": "The command `gcroot <pointer address>` prints the entire reference tree (Reference Chain), pointing out exactly which static variable or service is holding on to this object, helping you pinpoint and fix the bug in just 5 minutes.",
+          "calloutTextVi": "Lệnh `gcroot <địa chỉ con trỏ>` sẽ in ra toàn bộ cây phả hệ tham chiếu (Reference Chain), chỉ đích danh biến static nào hoặc service nào đang níu giữ đối tượng này, giúp bạn khoanh vùng và sửa bug chỉ trong 5 phút."
+        }
+      ],
+      "content": ""
+    }
+  ]
+}
