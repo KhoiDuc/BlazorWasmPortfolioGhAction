@@ -119,7 +119,7 @@
             <!-- Voice Recording Lab -->
             <div class="toeic-voice-recorder">
                 <div style="display: flex; align-items: center; gap: 0.65rem;">
-                    @if (_recordingPromptPart == prompt.Part)
+                    @if (_recordingPromptId == prompt.Id)
                     {
                         <span class="toeic-rec-pulse"></span>
                         <span style="font-size: 0.88rem; font-weight: 700; color: #ef4444;">
@@ -141,25 +141,31 @@
                 </div>
 
                 <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                    @if (_recordedAudioUrls.TryGetValue(prompt.Part, out var audioUrl) && !string.IsNullOrEmpty(audioUrl))
+                    @if (_recordedAudioUrls.TryGetValue(prompt.Id, out var audioUrl) && !string.IsNullOrEmpty(audioUrl))
                     {
                         <audio controls src="@audioUrl" style="height: 36px; max-width: 220px;"></audio>
                     }
 
-                    @if (_recordingPromptPart == prompt.Part)
+                    @if (_recordingPromptId == prompt.Id)
                     {
-                        <button type="button" class="toeic-timer-btn primary" style="background: #ef4444; border-color: #ef4444;" @onclick="() => StopRecording(prompt.Part)">
+                        <button type="button" class="toeic-timer-btn primary" style="background: #ef4444; border-color: #ef4444;" @onclick="() => StopRecording(prompt.Id)">
                             <i class="bi bi-stop-circle-fill me-1"></i> @L["ToeicSpeaking_StopRecord"]
                         </button>
                     }
                     else
                     {
-                        <button type="button" class="toeic-timer-btn secondary" @onclick="() => StartRecording(prompt.Part)">
+                        <button type="button" class="toeic-timer-btn secondary" @onclick="() => StartRecording(prompt.Id)">
                             <i class="bi bi-record-circle text-danger me-1"></i> @(audioUrl != null ? L["ToeicSpeaking_RecordAgain"] : L["ToeicSpeaking_StartRecord"])
                         </button>
                     }
                 </div>
             </div>
+            @if (_recordingErrorPromptId == prompt.Id && !string.IsNullOrEmpty(_recordingError))
+            {
+                <div style="margin-top: 0.5rem; font-size: 0.82rem; color: #ef4444;" role="alert">
+                    <i class="bi bi-exclamation-circle me-1"></i> @_recordingError
+                </div>
+            }
 
             <!-- Tip -->
             <div style="font-size: 0.82rem; color: var(--color-text-muted); font-style: italic; margin-top: 0.85rem;">
@@ -180,8 +186,16 @@
     private int _speakTime = 30;
     private int _secondsRemaining = 45;
 
-    private string? _recordingPromptPart;
+    private string? _recordingPromptId;
+    private string? _recordingErrorPromptId;
+    private string? _recordingError;
     private Dictionary<string, string> _recordedAudioUrls = new();
+
+    private sealed class RecorderStartResult
+    {
+        public bool Ok { get; set; }
+        public string? Error { get; set; }
+    }
 
     protected override void OnInitialized()
     {
@@ -205,6 +219,11 @@
 
     private void StartTimer()
     {
+        if (_secondsRemaining <= 0)
+        {
+            _isPrepPhase = true;
+            _secondsRemaining = _prepTime;
+        }
         _timerRunning = true;
         _timer?.Dispose();
         _timer = new System.Threading.Timer(TimerTick, null, 1000, 1000);
@@ -256,62 +275,57 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("eval", "try{const ctx=new(window.AudioContext||window.webkitAudioContext)();const osc=ctx.createOscillator();const g=ctx.createGain();osc.connect(g);g.connect(ctx.destination);osc.frequency.value=880;g.gain.value=0.25;osc.start();setTimeout(()=>{osc.stop();ctx.close();},400);}catch(e){}");
+            await JS.InvokeVoidAsync("ToeicAudio.playBeep");
         }
         catch { }
     }
 
-    private async Task StartRecording(string promptPart)
+    private async Task StartRecording(string promptId)
     {
+        _recordingError = null;
+        _recordingErrorPromptId = null;
         try
         {
-            await JS.InvokeVoidAsync("eval", @"
-                if (!window.toeicRecorder) {
-                    window.toeicRecorder = {
-                        mediaRecorder: null,
-                        audioChunks: [],
-                        start: async function() {
-                            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                            this.audioChunks = [];
-                            this.mediaRecorder = new MediaRecorder(stream);
-                            this.mediaRecorder.ondataavailable = e => { if (e.data.size > 0) this.audioChunks.push(e.data); };
-                            this.mediaRecorder.start();
-                        },
-                        stop: function() {
-                            return new Promise(resolve => {
-                                this.mediaRecorder.onstop = () => {
-                                    const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
-                                    const url = URL.createObjectURL(blob);
-                                    resolve(url);
-                                };
-                                this.mediaRecorder.stop();
-                                this.mediaRecorder.stream.getTracks().forEach(t => t.stop());
-                            });
-                        }
-                    };
-                }
-            ");
-            await JS.InvokeVoidAsync("toeicRecorder.start");
-            _recordingPromptPart = promptPart;
+            var result = await JS.InvokeAsync<RecorderStartResult>("ToeicAudio.recorder.start");
+            if (result is { Ok: true })
+            {
+                _recordingPromptId = promptId;
+            }
+            else
+            {
+                _recordingErrorPromptId = promptId;
+                _recordingError = result?.Error == "unsupported"
+                    ? L["ToeicSpeaking_MicUnsupported"]
+                    : L["ToeicSpeaking_MicDenied"];
+            }
             StateHasChanged();
         }
-        catch { }
+        catch
+        {
+            _recordingErrorPromptId = promptId;
+            _recordingError = L["ToeicSpeaking_MicDenied"];
+            StateHasChanged();
+        }
     }
 
-    private async Task StopRecording(string promptPart)
+    private async Task StopRecording(string promptId)
     {
         try
         {
-            var url = await JS.InvokeAsync<string>("toeicRecorder.stop");
+            var url = await JS.InvokeAsync<string?>("ToeicAudio.recorder.stop");
             if (!string.IsNullOrEmpty(url))
             {
-                _recordedAudioUrls[promptPart] = url;
+                if (_recordedAudioUrls.TryGetValue(promptId, out var oldUrl) && !string.IsNullOrEmpty(oldUrl))
+                {
+                    try { await JS.InvokeVoidAsync("ToeicAudio.recorder.revokeUrl", oldUrl); } catch { }
+                }
+                _recordedAudioUrls[promptId] = url;
             }
         }
         catch { }
         finally
         {
-            _recordingPromptPart = null;
+            _recordingPromptId = null;
             StateHasChanged();
         }
     }
@@ -331,5 +345,17 @@
     public void Dispose()
     {
         _timer?.Dispose();
+        _ = CleanupRecorderAsync();
+    }
+
+    private async Task CleanupRecorderAsync()
+    {
+        try { await JS.InvokeVoidAsync("ToeicAudio.recorder.dispose"); } catch { }
+        foreach (var url in _recordedAudioUrls.Values)
+        {
+            if (string.IsNullOrEmpty(url)) continue;
+            try { await JS.InvokeVoidAsync("ToeicAudio.recorder.revokeUrl", url); } catch { }
+        }
+        _recordedAudioUrls.Clear();
     }
 }

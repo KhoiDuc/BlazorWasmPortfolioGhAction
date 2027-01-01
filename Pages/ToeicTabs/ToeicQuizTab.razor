@@ -1,6 +1,7 @@
 @using BlazorWasmPortfolioGhAction.Services.Toeic
 
 @inject IStringLocalizer<SharedResources> L
+@inject IJSRuntime JS
 
 <div class="toeic-fc-wrapper" tabindex="0" @onkeydown="OnKey" @ref="_root" style="outline: none;">
     <div class="toeic-fc-toolbar">
@@ -113,6 +114,7 @@
     private readonly Random _rng = new();
     private ElementReference _root;
     private bool _focusPending;
+    private bool _activityMarked;
 
     private List<ToeicWordItem> Pool => _catId == "all"
         ? Data.VocabCategories.SelectMany(c => c.Items).ToList()
@@ -175,6 +177,16 @@
         if (opt.Equals(_q!.Answer, StringComparison.OrdinalIgnoreCase)) { _correct++; _streak++; }
         else _streak = 0;
         _focusPending = true;
+        if (!_activityMarked)
+        {
+            _activityMarked = true;
+            _ = MarkActivityAsync();
+        }
+    }
+
+    private async Task MarkActivityAsync()
+    {
+        try { await JS.InvokeVoidAsync("toeicProgress.markToday"); } catch { }
     }
 
     private void Next()

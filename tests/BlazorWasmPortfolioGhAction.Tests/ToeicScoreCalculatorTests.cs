@@ -32,7 +32,15 @@ public class ToeicScoreCalculatorTests
     [Theory]
     [InlineData(650, "B1")]
     [InlineData(703, "B1")]
-    public void Cefr_maps_milestone_scores(int total, string expected) =>
+    [InlineData(945, "C1")]
+    [InlineData(944, "B2")]
+    [InlineData(785, "B2")]
+    [InlineData(784, "B1")]
+    [InlineData(550, "B1")]
+    [InlineData(549, "A2")]
+    [InlineData(225, "A2")]
+    [InlineData(224, "A1")]
+    public void Cefr_maps_official_ets_boundaries(int total, string expected) =>
         Assert.Equal(expected, ToeicScoreCalculator.Cefr(total));
 
     [Theory]

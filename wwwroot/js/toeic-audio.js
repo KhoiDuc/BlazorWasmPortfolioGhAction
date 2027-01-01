@@ -419,6 +419,97 @@ window.ToeicAudio = (() => {
             window.speechSynthesis.speak(u);
         },
 
+        playBeep() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.connect(g);
+                g.connect(ctx.destination);
+                osc.frequency.value = 880;
+                g.gain.value = 0.25;
+                osc.start();
+                setTimeout(() => {
+                    try { osc.stop(); ctx.close(); } catch { }
+                }, 400);
+            } catch { }
+        },
+
+        recorder: {
+            mediaRecorder: null,
+            stream: null,
+            audioChunks: [],
+
+            async start() {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+                    return { ok: false, error: "unsupported" };
+                }
+                try {
+                    this.dispose();
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    this.stream = stream;
+                    this.audioChunks = [];
+                    this.mediaRecorder = new MediaRecorder(stream);
+                    this.mediaRecorder.ondataavailable = e => {
+                        if (e.data && e.data.size > 0) this.audioChunks.push(e.data);
+                    };
+                    this.mediaRecorder.start();
+                    return { ok: true, error: null };
+                } catch (err) {
+                    this.dispose();
+                    return { ok: false, error: (err && err.name) ? err.name : "denied" };
+                }
+            },
+
+            stop() {
+                return new Promise(resolve => {
+                    if (!this.mediaRecorder || this.mediaRecorder.state === "inactive") {
+                        this.dispose();
+                        resolve(null);
+                        return;
+                    }
+                    const mr = this.mediaRecorder;
+                    mr.onstop = () => {
+                        try {
+                            const blob = new Blob(this.audioChunks, { type: "audio/webm" });
+                            const url = URL.createObjectURL(blob);
+                            this.dispose();
+                            resolve(url);
+                        } catch {
+                            this.dispose();
+                            resolve(null);
+                        }
+                    };
+                    mr.stop();
+                });
+            },
+
+            revokeUrl(url) {
+                try {
+                    if (url) URL.revokeObjectURL(url);
+                } catch { }
+            },
+
+            dispose() {
+                try {
+                    if (this.mediaRecorder && this.mediaRecorder.state !== "inactive") {
+                        this.mediaRecorder.onstop = null;
+                        this.mediaRecorder.stop();
+                    }
+                } catch { }
+                try {
+                    if (this.stream) {
+                        this.stream.getTracks().forEach(t => t.stop());
+                    }
+                } catch { }
+                this.mediaRecorder = null;
+                this.stream = null;
+                this.audioChunks = [];
+            }
+        },
+
         dispose() {
             stopInternal(false);
             if ("speechSynthesis" in window) {

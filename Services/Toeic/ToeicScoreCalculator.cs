@@ -41,12 +41,16 @@ public static class ToeicScoreCalculator
         return Math.Min(495, 475 + (raw - 95) * 4);
     }
 
+    /// <summary>
+    /// Maps a total TOEIC L&amp;R score (10-990) to its ETS CEFR band:
+    /// C1 >= 945, B2 >= 785, B1 >= 550, A2 >= 225, A1 &lt; 225.
+    /// </summary>
     public static string Cefr(float total)
     {
-        if (total >= 905) return "C1";
+        if (total >= 945) return "C1";
         if (total >= 785) return "B2";
         if (total >= 550) return "B1";
-        if (total >= 400) return "A2";
+        if (total >= 225) return "A2";
         return "A1";
     }
 

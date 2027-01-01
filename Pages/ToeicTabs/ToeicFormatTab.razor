@@ -109,8 +109,8 @@
                             <input type="range" min="0" max="100" class="form-range" style="width: 100%; accent-color: #3b82f6;" @bind="_rawListening" @bind:event="oninput" />
                             <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--color-text-muted);">
                                 <span>@L["ToeicFormat_ScaleMark", 0, 5]</span>
-                                <span>@L["ToeicFormat_ScaleMark", 50, "~265"]</span>
-                                <span>@L["ToeicFormat_ScaleMark", 75, "~400"]</span>
+                                <span>@L["ToeicFormat_ScaleMark", 50, ToeicScoreCalculator.ListeningScaled(50)]</span>
+                                <span>@L["ToeicFormat_ScaleMark", 75, ToeicScoreCalculator.ListeningScaled(75)]</span>
                                 <span>@L["ToeicFormat_ScaleMark", 100, 495]</span>
                             </div>
                         </div>
@@ -126,8 +126,8 @@
                             <input type="range" min="0" max="100" class="form-range" style="width: 100%; accent-color: #10b981;" @bind="_rawReading" @bind:event="oninput" />
                             <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--color-text-muted);">
                                 <span>@L["ToeicFormat_ScaleMark", 0, 5]</span>
-                                <span>@L["ToeicFormat_ScaleMark", 50, "~235"]</span>
-                                <span>@L["ToeicFormat_ScaleMark", 75, "~375"]</span>
+                                <span>@L["ToeicFormat_ScaleMark", 50, ToeicScoreCalculator.ReadingScaled(50)]</span>
+                                <span>@L["ToeicFormat_ScaleMark", 75, ToeicScoreCalculator.ReadingScaled(75)]</span>
                                 <span>@L["ToeicFormat_ScaleMark", 100, 495]</span>
                             </div>
                         </div>
@@ -250,55 +250,20 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr>
-                                        <td><b>@L["ToeicFormat_QuestionRange", "91 – 100"]</b></td>
-                                        <td><span class="text-primary fw-bold">470 – 495</span></td>
-                                        <td><span class="text-success fw-bold">455 – 495</span></td>
-                                        <td><b class="text-warning">925 – 990</b></td>
-                                        <td>@L["ToeicFormat_LevelNearNative"]</td>
-                                    </tr>
-                                    <tr>
-                                        <td><b>@L["ToeicFormat_QuestionRange", "81 – 90"]</b></td>
-                                        <td><span class="text-primary fw-bold">420 – 465</span></td>
-                                        <td><span class="text-success fw-bold">405 – 450</span></td>
-                                        <td><b class="text-warning">825 – 915</b></td>
-                                        <td>@L["ToeicFormat_LevelBusinessIntl"]</td>
-                                    </tr>
-                                    <tr>
-                                        <td><b>@L["ToeicFormat_QuestionRange", "71 – 80"]</b></td>
-                                        <td><span class="text-primary fw-bold">370 – 415</span></td>
-                                        <td><span class="text-success fw-bold">355 – 400</span></td>
-                                        <td><b class="text-warning">725 – 815</b></td>
-                                        <td>@L["ToeicFormat_LevelBusinessGood"]</td>
-                                    </tr>
-                                    <tr>
-                                        <td><b>@L["ToeicFormat_QuestionRange", "61 – 70"]</b></td>
-                                        <td><span class="text-primary fw-bold">315 – 365</span></td>
-                                        <td><span class="text-success fw-bold">300 – 350</span></td>
-                                        <td><b class="text-warning">615 – 715</b></td>
-                                        <td>@L["ToeicFormat_LevelCorporate"]</td>
-                                    </tr>
-                                    <tr>
-                                        <td><b>@L["ToeicFormat_QuestionRange", "51 – 60"]</b></td>
-                                        <td><span class="text-primary fw-bold">255 – 310</span></td>
-                                        <td><span class="text-success fw-bold">240 – 295</span></td>
-                                        <td><b class="text-warning">495 – 605</b></td>
-                                        <td>@L["ToeicFormat_LevelGraduate"]</td>
-                                    </tr>
-                                    <tr>
-                                        <td><b>@L["ToeicFormat_QuestionRange", "41 – 50"]</b></td>
-                                        <td><span class="text-primary fw-bold">195 – 250</span></td>
-                                        <td><span class="text-success fw-bold">180 – 235</span></td>
-                                        <td><b class="text-warning">375 – 485</b></td>
-                                        <td>@L["ToeicFormat_LevelBasicComm"]</td>
-                                    </tr>
-                                    <tr>
-                                        <td><b>@L["ToeicFormat_QuestionRange", "21 – 40"]</b></td>
-                                        <td><span class="text-primary fw-bold">75 – 190</span></td>
-                                        <td><span class="text-success fw-bold">65 – 175</span></td>
-                                        <td><b class="text-warning">140 – 365</b></td>
-                                        <td>@L["ToeicFormat_LevelBeginner"]</td>
-                                    </tr>
+                                    @foreach (var band in MatrixBands)
+                                    {
+                                        var lMin = ToeicScoreCalculator.ListeningScaled(band.Min);
+                                        var lMax = ToeicScoreCalculator.ListeningScaled(band.Max);
+                                        var rMin = ToeicScoreCalculator.ReadingScaled(band.Min);
+                                        var rMax = ToeicScoreCalculator.ReadingScaled(band.Max);
+                                        <tr>
+                                            <td><b>@L["ToeicFormat_QuestionRange", $"{band.Min} – {band.Max}"]</b></td>
+                                            <td><span class="text-primary fw-bold">@lMin – @lMax</span></td>
+                                            <td><span class="text-success fw-bold">@rMin – @rMax</span></td>
+                                            <td><b class="text-warning">@(lMin + rMin) – @(lMax + rMax)</b></td>
+                                            <td>@L[band.LevelKey]</td>
+                                        </tr>
+                                    }
                                 </tbody>
                             </table>
                         </div>
@@ -480,18 +445,25 @@
     private int ReadingScaledScore => ToeicScoreCalculator.ReadingScaled(_rawReading);
     private int TotalScaledScore => ListeningScaledScore + ReadingScaledScore;
 
-    private string CefrLevel
+    private static readonly (int Min, int Max, string LevelKey)[] MatrixBands =
     {
-        get
-        {
-            var total = TotalScaledScore;
-            if (total >= 905) return L["ToeicFormat_CefrC1"];
-            if (total >= 785) return L["ToeicFormat_CefrB2"];
-            if (total >= 550) return L["ToeicFormat_CefrB1"];
-            if (total >= 400) return L["ToeicFormat_CefrA2"];
-            return L["ToeicFormat_CefrA1"];
-        }
-    }
+        (91, 100, "ToeicFormat_LevelNearNative"),
+        (81, 90, "ToeicFormat_LevelBusinessIntl"),
+        (71, 80, "ToeicFormat_LevelBusinessGood"),
+        (61, 70, "ToeicFormat_LevelCorporate"),
+        (51, 60, "ToeicFormat_LevelGraduate"),
+        (41, 50, "ToeicFormat_LevelBasicComm"),
+        (21, 40, "ToeicFormat_LevelBeginner"),
+    };
+
+    private string CefrLevel => ToeicScoreCalculator.Cefr(TotalScaledScore) switch
+    {
+        "C1" => L["ToeicFormat_CefrC1"],
+        "B2" => L["ToeicFormat_CefrB2"],
+        "B1" => L["ToeicFormat_CefrB1"],
+        "A2" => L["ToeicFormat_CefrA2"],
+        _ => L["ToeicFormat_CefrA1"]
+    };
 
     private string ScoreAssessment
     {

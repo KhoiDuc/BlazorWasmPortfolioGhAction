@@ -1,7 +1,9 @@
 ﻿@using BlazorWasmPortfolioGhAction.Services.Toeic
+@using BlazorWasmPortfolioGhAction.Services.Localization
 @using System.Text.Json
 @implements IDisposable
 @inject IStringLocalizer<SharedResources> L
+@inject ICultureService CultureService
 @inject HttpClient Http
 
 @* Note: JSON of complex result (with Question objects) is stored; use plain progress export separately. *@
@@ -169,6 +171,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
+        _mockHistory.Clear();
         try
         {
             var learnedRaw = await JS.InvokeAsync<string?>("localStorage.getItem", "toeic_learned_words");
@@ -224,15 +227,16 @@
         catch { }
         finally
         {
+            var lang = CultureService.IsEnglish ? "en" : "vi";
             try
             {
-                var part56 = await Http.GetFromJsonAsync<ToeicPart56Data>("sample-data/toeic-part56.vi.json");
+                var part56 = await Http.GetFromJsonAsync<ToeicPart56Data>($"sample-data/toeic-part56.{lang}.json");
                 if (part56 != null) _part56Total = part56.WordGroups.Count + part56.CommonPhrases.Count;
             }
             catch { }
             try
             {
-                var part34 = await Http.GetFromJsonAsync<ToeicPart34Data>("sample-data/toeic-part34.vi.json");
+                var part34 = await Http.GetFromJsonAsync<ToeicPart34Data>($"sample-data/toeic-part34.{lang}.json");
                 if (part34 != null) _part34Total = part34.Items.Count;
             }
             catch { }

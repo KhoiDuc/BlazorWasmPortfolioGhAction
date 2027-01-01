@@ -1,5 +1,4 @@
 @using BlazorWasmPortfolioGhAction.Services.Toeic
-@using BlazorWasmPortfolioGhAction.Services.Trading.Broker
 @using System.Text.Json
 @implements IDisposable
 @inject IStringLocalizer<SharedResources> L
@@ -212,7 +211,6 @@
     }
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
-    [Inject] private IBrokerAuthService BrokerAuth { get; set; } = default!;
 
     private void Start()
     {
@@ -232,17 +230,20 @@
         _timer?.Dispose();
         _timer = new Timer(_ =>
         {
-            if (_phase != "test") return;
-            _timeLeft--;
-            if (_timeLeft <= 0)
+            _ = InvokeAsync(async () =>
             {
-                _timeLeft = 0;
-                _ = InvokeAsync(Submit);
-            }
-            else
-            {
-                _ = InvokeAsync(StateHasChanged);
-            }
+                if (_phase != "test") return;
+                _timeLeft--;
+                if (_timeLeft <= 0)
+                {
+                    _timeLeft = 0;
+                    await Submit();
+                }
+                else
+                {
+                    StateHasChanged();
+                }
+            });
         }, null, 1000, 1000);
     }
 
@@ -336,6 +337,7 @@
         try
         {
             await JS.InvokeVoidAsync("localStorage.setItem", HistoryKey, JsonSerializer.Serialize(_history));
+            await JS.InvokeVoidAsync("toeicProgress.markToday");
         }
         catch { }
 

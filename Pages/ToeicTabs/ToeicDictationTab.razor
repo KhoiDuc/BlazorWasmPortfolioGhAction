@@ -1,4 +1,5 @@
 @inject IStringLocalizer<SharedResources> L
+@inject IJSRuntime JS
 
 <div class="toeic-fc-wrapper" tabindex="0" @onkeydown="OnRootKey" @ref="_root" style="outline: none;">
     <div class="toeic-fc-toolbar">
@@ -107,7 +108,7 @@
         _needRootFocus = false;
     }
 
-    private bool _needSpeak, _needFocus, _needRootFocus;
+    private bool _needSpeak, _needFocus, _needRootFocus, _activityMarked;
     private ElementReference _inputRef, _root;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -149,6 +150,16 @@
         if (_wasCorrect) { _correct++; _streak++; _best = Math.Max(_best, _streak); }
         else _streak = 0;
         _needRootFocus = true;
+        if (!_activityMarked)
+        {
+            _activityMarked = true;
+            _ = MarkActivityAsync();
+        }
+    }
+
+    private async Task MarkActivityAsync()
+    {
+        try { await JS.InvokeVoidAsync("toeicProgress.markToday"); } catch { }
     }
 
     private void OnRootKey(KeyboardEventArgs e)

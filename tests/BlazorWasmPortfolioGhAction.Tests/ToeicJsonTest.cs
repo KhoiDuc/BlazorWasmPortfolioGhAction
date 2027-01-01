@@ -51,8 +51,12 @@ public class ToeicJsonTest
         Assert.NotNull(en);
 
         Assert.Equal(vi.VocabCategories.Count, en.VocabCategories.Count);
-        Assert.Equal(vi.Modules.Count, en.Modules.Count);
+        Assert.Equal(vi.ExamParts.Count, en.ExamParts.Count);
+        Assert.Equal(vi.TimeTimeline.Count, en.TimeTimeline.Count);
+        Assert.Equal(vi.GrammarTopics.Count, en.GrammarTopics.Count);
         Assert.Equal(vi.Traps.Count, en.Traps.Count);
+        Assert.Equal(vi.SpeakingPrompts.Count, en.SpeakingPrompts.Count);
+        Assert.Equal(vi.WritingTemplates.Count, en.WritingTemplates.Count);
         for (int c = 0; c < vi.VocabCategories.Count; c++)
         {
             Assert.Equal(vi.VocabCategories[c].Id, en.VocabCategories[c].Id);
@@ -301,5 +305,86 @@ public class ToeicJsonTest
         Assert.True(items.Count(i => i.Pos == "adv") >= 60, "Too few adverbs");
         Assert.True(items.Count(i => i.Pos == "adj") >= 200, "Too few adjectives");
         Assert.True(items.Count(i => i.Pos == "v") >= 300, "Too few verbs");
+    }
+
+    [Fact]
+    public void TestUnusedModulesRemovedFromBothLanguages()
+    {
+        foreach (var file in new[] { "toeic.vi.json", "toeic.en.json" })
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(FindDataPath(file)));
+            Assert.False(doc.RootElement.TryGetProperty("modules", out _), $"{file} should not contain unused 'modules'");
+        }
+    }
+
+    [Fact]
+    public void TestExamPartsTotal200Questions()
+    {
+        var data = LoadToeicData();
+        Assert.Equal(7, data.ExamParts.Count);
+        Assert.Equal(200, data.ExamParts.Sum(p => p.QuestionsCount));
+        Assert.Equal(8, data.TimeTimeline.Count);
+    }
+
+    [Theory]
+    [InlineData("toeic.vi.json")]
+    [InlineData("toeic.en.json")]
+    public void TestGrammarTopicsHaveValidMiniQuizzes(string file)
+    {
+        var data = JsonSerializer.Deserialize<ToeicData>(File.ReadAllText(FindDataPath(file)),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        Assert.Equal(12, data.GrammarTopics.Count);
+        foreach (var topic in data.GrammarTopics)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(topic.Id));
+            Assert.NotEmpty(topic.MiniQuiz);
+            foreach (var q in topic.MiniQuiz)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(q.Question));
+                Assert.True(q.Options.Count >= 2);
+                Assert.InRange(q.CorrectIndex, 0, q.Options.Count - 1);
+                Assert.False(string.IsNullOrWhiteSpace(q.Explanation));
+            }
+        }
+    }
+
+    [Fact]
+    public void TestTrapsMatchFilterParts()
+    {
+        var validParts = new HashSet<string> { "Part 1", "Part 2", "Part 3 & 4", "Part 5", "Part 6", "Part 7" };
+        var data = LoadToeicData();
+        Assert.Equal(10, data.Traps.Count);
+        foreach (var trap in data.Traps)
+        {
+            Assert.Contains(trap.Part, validParts);
+            Assert.False(string.IsNullOrWhiteSpace(trap.TrapChoice));
+            Assert.False(string.IsNullOrWhiteSpace(trap.CorrectChoice));
+        }
+    }
+
+    [Theory]
+    [InlineData("toeic.vi.json")]
+    [InlineData("toeic.en.json")]
+    public void TestWritingAndSpeakingTemplatesAreConsistent(string file)
+    {
+        var data = JsonSerializer.Deserialize<ToeicData>(File.ReadAllText(FindDataPath(file)),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+        var email = Assert.Single(data.WritingTemplates, w => w.Id == "wri-task2-email");
+        Assert.DoesNotContain("CARE15", string.Join(' ', email.StructureBlueprint));
+        Assert.Contains("SAVE15", email.SampleFullResponse);
+
+        var essay = Assert.Single(data.WritingTemplates, w => w.Id == "wri-task3-essay");
+        var wordCount = essay.SampleFullResponse.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+        Assert.True(wordCount >= 300, $"{file}: Task 3 sample essay has {wordCount} words, expected >= 300");
+
+        var spkIds = new HashSet<string>();
+        foreach (var spk in data.SpeakingPrompts)
+        {
+            Assert.True(spkIds.Add(spk.Id), $"{file}: duplicate speaking prompt id {spk.Id}");
+            Assert.True(spk.TimePrepSeconds > 0);
+            Assert.True(spk.TimeResponseSeconds > 0);
+            Assert.False(string.IsNullOrWhiteSpace(spk.SampleAnswer));
+        }
     }
 }
